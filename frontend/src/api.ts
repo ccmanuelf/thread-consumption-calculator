@@ -71,7 +71,8 @@ export interface OperationResult {
   ratio: number | null
   net_m: number
   positions: Record<string, number>
-  items: Record<string, number>
+  // The thread item of each position (needle, looper, cover); null where the operation uses none.
+  items: Record<string, string | null>
   weighed: boolean
   values: ValueUsed[]
   flags: string[]
@@ -156,7 +157,9 @@ export const api = {
   signIn: (username: string, password: string) => call<{ user: string, role: Role }>('POST', '/api/session', { username, password }),
   signOut: () => call<{ status: string }>('DELETE', '/api/session'),
   settings: () => call<SettingsAnswer>('GET', '/api/settings'),
-  saveSettings: (settings: Settings, note: string) => call<{ version: number }>('PUT', '/api/settings', { settings, note }),
+  // baseVersion is the version the draft started from; the server refuses the save (409) if another one came since.
+  saveSettings: (settings: Settings, note: string, baseVersion: number) =>
+    call<{ version: number }>('PUT', '/api/settings', { settings, note, base_version: baseVersion }),
   approveMeasured: (entry: { name: string, stitch_class: string, ratio: number, shares: Record<string, number>, weighed: boolean, note: string }) =>
     call<{ version: number, id: string }>('POST', '/api/measured', entry),
   run: (inputs: Inputs, oneRunChanges: OneRunChange[] = []) =>

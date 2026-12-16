@@ -6,6 +6,7 @@ result. Nothing here is ever updated in place except a user's last inputs and an
 
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -75,8 +76,17 @@ class LastInputs(Base):
     inputs: Mapped[str] = mapped_column(Text)
 
 
+class StaleSettings(Exception):
+    """The settings changed after the version a change was made from."""
+
+    def __init__(self, latest: int):
+        super().__init__(latest)
+        self.latest = latest
+
+
 class Store:
     def __init__(self, url: str | None = None):
+        self._settings_lock = threading.Lock()
         if url is None:
             path = Path(os.environ.get("THREAD_DB", DEFAULT_DB))
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -106,8 +116,13 @@ class Store:
             row = db.get(SettingsVersion, version)
             return None if row is None else json.loads(row.body)
 
-    def save_settings(self, body: dict[str, Any], who: str, note: str) -> int:
-        with self.session() as db:
+    def save_settings(self, body: dict[str, Any], who: str, note: str, base_version: int) -> int:
+        """Saves a new settings version made from base_version. If another version was saved since, nothing is
+        saved and StaleSettings names the latest one, so one person's change never silently undoes another's."""
+        with self._settings_lock, self.session() as db:
+            latest = db.scalars(select(SettingsVersion.id).order_by(SettingsVersion.id.desc()).limit(1)).one()
+            if latest != base_version:
+                raise StaleSettings(latest)
             row = SettingsVersion(created_at=now(), created_by=who, note=note[:300], body=json.dumps(body))
             db.add(row)
             db.commit()

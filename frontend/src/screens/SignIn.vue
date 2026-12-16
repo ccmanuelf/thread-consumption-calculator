@@ -23,7 +23,7 @@ async function signIn() {
   }
   catch (error) {
     problem.value = error instanceof ApiError
-      ? (error.status === 429 ? t('signIn.tooMany') : t('signIn.failed'))
+      ? (error.status === 429 ? t('signIn.tooMany') : error.status === 401 ? t('signIn.failed') : error.problems.join(' '))
       : String(error)
   }
 }

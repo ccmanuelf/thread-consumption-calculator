@@ -1,9 +1,12 @@
 """The API through the real wiring: a real server on a real port, the real database file, HTTP the way the page sends it."""
 
+import copy
 import csv
 import http.client
 import io
 import json
+import re
+import zlib
 from typing import Any
 
 import pytest
@@ -41,11 +44,24 @@ class Client:
         return status, json.loads(raw) if raw else None
 
 
+def pdf_text(raw: bytes) -> str:
+    """The text drawn on a PDF's pages: every content stream, decompressed, with the strings it shows."""
+    shown = []
+    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.S):
+        try:
+            content = zlib.decompress(stream)
+        except zlib.error:
+            content = stream
+        shown += re.findall(rb"\((.*?)(?<!\\)\)\s*Tj", content, re.S)
+    return " ".join(s.decode("latin-1") for s in shown)
+
+
 def seam_run(cone_price: float | None = None) -> dict[str, Any]:
     return {"inputs": {"order": {"name": "Example order 1", "quantity": 100}, "operations": [
         {"kind": "seam", "name": "Side seam", "stitch_class": "301", "length": {"value": 100, "unit": "cm"},
          "count": 1, "density": {"value": 5, "unit": "st/cm"}, "thickness": {"value": 1, "unit": "mm"},
-         "ratio_path": "parametric", "needle_item": "needle-example"}]}}
+         "ratio_path": "parametric", "needle_item": "needle-example",
+         "looper_item": "needle-example"}]}}
 
 
 # ----- solo mode -----
@@ -95,7 +111,8 @@ def test_a_settings_change_makes_a_new_version_and_results_record_it(server: tup
     _, current = client.json("GET", "/api/settings")
     settings = current["settings"]
     settings["defaults"]["waste_percent"]["value"] = 20
-    status, made = client.json("PUT", "/api/settings", {"settings": settings, "note": "waste 20"})
+    status, made = client.json("PUT", "/api/settings", {"settings": settings, "note": "waste 20",
+                                                              "base_version": current["version"]})
     assert status == 200
     assert made["version"] == current["version"] + 1
     _, saved = client.json("POST", "/api/runs", seam_run())
@@ -109,7 +126,7 @@ def test_settings_that_do_not_check_out_are_refused(server: tuple[str, int]) -> 
     _, current = client.json("GET", "/api/settings")
     settings = current["settings"]
     settings["shares"]["tables"]["coats"]["rows"]["301"] = {"needle": 60, "looper": 30, "cover": 0}
-    status, body = client.json("PUT", "/api/settings", {"settings": settings})
+    status, body = client.json("PUT", "/api/settings", {"settings": settings, "base_version": current["version"]})
     assert status == 422
     assert any("not 100%" in problem for problem in body["detail"])
 
@@ -143,6 +160,85 @@ def test_a_measured_ratio_is_approved_into_the_library(server: tuple[str, int]) 
     assert library[-1]["source"] == "measured"
 
 
+def test_a_settings_change_from_an_old_version_is_refused_and_saves_nothing(server: tuple[str, int]) -> None:
+    client = Client(server)
+    _, current = client.json("GET", "/api/settings")
+    first = copy.deepcopy(current["settings"])
+    first["defaults"]["waste_percent"]["value"] = 18
+    status, made = client.json("PUT", "/api/settings", {"settings": first, "base_version": current["version"]})
+    assert status == 200
+    stale = copy.deepcopy(current["settings"])
+    stale["defaults"]["waste_percent"]["value"] = 12
+    status, body = client.json("PUT", "/api/settings", {"settings": stale, "base_version": current["version"]})
+    assert status == 409
+    assert f"version {made['version']} is now the latest" in body["detail"]
+    _, after = client.json("GET", "/api/settings")
+    assert after["version"] == made["version"]
+    assert after["settings"]["defaults"]["waste_percent"]["value"] == 18
+
+
+def test_the_same_measured_ratio_is_not_approved_twice(server: tuple[str, int]) -> None:
+    client = Client(server)
+    entry = {"name": "Measured 301 twice", "stitch_class": "301", "ratio": 2.71, "shares": {"needle": 45, "looper": 55}}
+    status, _ = client.json("POST", "/api/measured", entry)
+    assert status == 200
+    status, body = client.json("POST", "/api/measured", {**entry, "name": "Measured 301 again"})
+    assert status == 409
+    assert "already in the library" in body["detail"]
+
+
+def measured_seam(stitch_class: str, library_id: str) -> dict[str, Any]:
+    run = seam_run()
+    op = run["inputs"]["operations"][0]
+    op.update({"stitch_class": stitch_class, "ratio_path": "measured",
+               "measured": {"method": "library", "id": library_id}})
+    return run
+
+
+def test_an_approved_measured_ratio_is_used_from_the_library(server: tuple[str, int]) -> None:
+    client = Client(server)
+    _, made = client.json("POST", "/api/measured", {"name": "Library 301", "stitch_class": "301", "ratio": 2.83,
+                                                     "shares": {"needle": 40, "looper": 60}})
+    status, saved = client.json("POST", "/api/runs", measured_seam("301", made["id"]))
+    assert status == 200
+    op = saved["results"]["operations"][0]
+    assert op["ratio"] == pytest.approx(2.83)
+    assert op["net_m"] == pytest.approx(1.0 * 2.83)
+    assert op["positions"]["needle"] == pytest.approx(2.83 * 0.40)
+    assert next(v for v in op["values"] if v["name"] == "ratio")["source"] == "measured"
+    # Not weighed: the item's waste % is added once.
+    waste = saved["results"]["items"][0]["waste_percent"]
+    assert saved["results"]["items"][0]["per_garment_m"] == pytest.approx(2.83 * (1 + waste / 100))
+
+
+def test_a_library_ratio_for_another_class_stops_the_run(server: tuple[str, int]) -> None:
+    client = Client(server)
+    _, made = client.json("POST", "/api/measured", {"name": "Library 301 only", "stitch_class": "301", "ratio": 2.91,
+                                                     "shares": {"needle": 50, "looper": 50}})
+    status, body = client.json("POST", "/api/runs", measured_seam("401", made["id"]))
+    assert status == 422
+    assert any("is for class 301, not 401" in problem for problem in body["detail"])
+
+
+def test_a_weighed_library_ratio_gets_no_waste(server: tuple[str, int]) -> None:
+    client = Client(server)
+    _, made = client.json("POST", "/api/measured", {"name": "Weighed 301", "stitch_class": "301", "ratio": 3.07,
+                                                     "shares": {"needle": 50, "looper": 50}, "weighed": True})
+    status, saved = client.json("POST", "/api/runs", measured_seam("301", made["id"]))
+    assert status == 200
+    item = saved["results"]["items"][0]
+    assert item["per_garment_m"] == pytest.approx(3.07)
+    assert any("waste is included" in w["flag"] for w in saved["results"]["warnings"])
+
+
+def test_a_blank_order_name_stays_blank(server: tuple[str, int]) -> None:
+    run = seam_run()
+    del run["inputs"]["order"]["name"]
+    status, saved = Client(server).json("POST", "/api/runs", run)
+    assert status == 200
+    assert saved["results"]["order"]["name"] == ""
+
+
 @pytest.mark.parametrize("fmt", ["csv", "xlsx", "pdf", "json"])
 def test_every_export_is_a_copy_of_a_saved_result(server: tuple[str, int], fmt: str) -> None:
     client = Client(server)
@@ -159,6 +255,7 @@ def test_every_export_is_a_copy_of_a_saved_result(server: tuple[str, int], fmt: 
                    if isinstance(cell.value, str))
     elif fmt == "pdf":
         assert raw.startswith(b"%PDF")
+        assert "Example needle thread" in pdf_text(raw)
     else:
         handoff = json.loads(raw)
         assert handoff["conventions_version"] == "1.1"
@@ -173,7 +270,7 @@ def test_the_handoff_file_never_carries_costs_even_for_an_admin(server: tuple[st
     _, current = client.json("GET", "/api/settings")
     settings = current["settings"]
     settings["catalog"][0]["cone_price"] = 10
-    client.json("PUT", "/api/settings", {"settings": settings})
+    client.json("PUT", "/api/settings", {"settings": settings, "base_version": current["version"]})
     _, saved = client.json("POST", "/api/runs", seam_run())
     assert "cost" in saved["results"]["items"][0]
     _, _, raw = client.call("GET", f"/api/runs/{saved['id']}/export?format=json")
@@ -290,7 +387,8 @@ def test_a_creator_runs_but_cannot_change_settings_or_make_one_run_changes(team_
     status, _ = creator.json("POST", "/api/runs", run)
     assert status == 403
     _, current = creator.json("GET", "/api/settings")
-    status, _ = creator.json("PUT", "/api/settings", {"settings": current["settings"]})
+    status, _ = creator.json("PUT", "/api/settings", {"settings": current["settings"],
+                                                         "base_version": current["version"]})
     assert status == 403
     status, _ = creator.json("POST", "/api/measured", {"name": "x", "stitch_class": "301", "ratio": 2,
                                                         "shares": {"needle": 100}})
@@ -302,7 +400,7 @@ def test_everyday_roles_never_see_rates_or_costs(team_server: tuple[str, int]) -
     _, current = admin.json("GET", "/api/settings")
     settings = current["settings"]
     settings["catalog"][0]["cone_price"] = 12
-    status, _ = admin.json("PUT", "/api/settings", {"settings": settings})
+    status, _ = admin.json("PUT", "/api/settings", {"settings": settings, "base_version": current["version"]})
     assert status == 200
     run = seam_run()
     run["one_run_changes"] = [{"path": "catalog.needle-example.cone_price", "value": 14}]
@@ -328,13 +426,19 @@ def test_everyday_roles_never_see_rates_or_costs(team_server: tuple[str, int]) -
             text = " ".join(str(c.value) for row in load_workbook(io.BytesIO(raw)).active.iter_rows() for c in row)
             assert "cost" not in text.lower()
             assert "cone_price" not in text
+        if fmt == "pdf":
+            text = pdf_text(raw)
+            assert "Example needle thread" in text
+            assert "cost" not in text.lower()
+            assert "cone_price" not in text
 
 
 def test_a_poweruser_changes_settings_but_not_accounts(team_server: tuple[str, int]) -> None:
     power = signed_in(team_server, "poweruser")
     _, current = power.json("GET", "/api/settings")
     assert current["editable"] is True
-    status, _ = power.json("PUT", "/api/settings", {"settings": current["settings"], "note": "no change"})
+    status, _ = power.json("PUT", "/api/settings", {"settings": current["settings"], "note": "no change",
+                                                   "base_version": current["version"]})
     assert status == 200
     status, _ = power.json("GET", "/api/users")
     assert status == 403

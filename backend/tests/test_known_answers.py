@@ -380,3 +380,53 @@ def test_cost_appears_only_when_a_price_is_given() -> None:
     item(s, "needle-example", cone_price=10)
     line = by_item(calculate({"operations": [seam("301", 10, "cm")]}, s))["needle-example"]
     assert line["cost"]["per_m"] == pytest.approx(0.002)
+
+
+def test_ka6b_a_split_given_as_fractions_is_rejected_too() -> None:
+    problems: list[str] = []
+    assert not check_split(problems, "Row 1", {"needle": 0.35, "looper": 0.65, "cover": 0})
+    assert "not 100%" in problems[0]
+
+
+# ----- special machines (SPEC Method › Special machines; AC5: mapped values are flagged) -----
+
+def with_machine() -> dict[str, Any]:
+    s = settings()
+    s["machines"] = [{"id": "example-machine", "name": "Example special machine", "maps_to": "401"}]
+    return s
+
+
+def test_a_special_machine_runs_as_its_mapped_class_and_is_flagged() -> None:
+    s = with_machine()
+    density = {"density": {"value": 5, "unit": "st/cm"}, "thickness": {"value": 1, "unit": "mm"}}
+    mapped = calculate({"operations": [seam("", 100, "cm", machine="example-machine", **density)]}, s)
+    plain = calculate({"operations": [seam("401", 100, "cm", **density)]}, s)
+    op = mapped["operations"][0]
+    assert op["stitch_class"] == "401"
+    assert op["ratio"] == pytest.approx(plain["operations"][0]["ratio"])
+    assert op["net_m"] == pytest.approx(plain["operations"][0]["net_m"])
+    stitch = next(v for v in op["values"] if v["name"] == "stitch class")
+    assert (stitch["value"], stitch["source"]) == ("401", "mapped")
+    assert any("mapped to class 401" in w["flag"] for w in mapped["warnings"])
+    assert not any("mapped" in w["flag"] for w in plain["warnings"])
+
+
+def test_a_machine_that_is_not_in_the_list_stops_the_run() -> None:
+    with pytest.raises(RunError, match="special machine 'other' is not in the machine list"):
+        calculate({"operations": [seam("", 100, "cm", machine="other")]}, with_machine())
+
+
+# ----- thread items: a missing looper or bobbin item is never borrowed from the needle item -----
+
+def test_a_missing_bobbin_item_stops_a_lockstitch_run() -> None:
+    op = seam("301", 100, "cm")
+    del op["looper_item"]
+    with pytest.raises(RunError, match="looper or bobbin thread item is missing"):
+        calculate({"operations": [op]}, settings())
+
+
+def test_a_needle_only_event_needs_no_bobbin_item() -> None:
+    r = calculate({"operations": [{"kind": "event", "event": "button", "count": 4, "needle_item": "needle-example"}]},
+                  settings())
+    assert r["positions_total_m"]["needle"] == pytest.approx(0.22 * 4)
+    assert [line["item"] for line in r["items"]] == ["needle-example"]

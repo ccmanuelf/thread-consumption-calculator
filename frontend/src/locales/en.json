@@ -45,6 +45,8 @@
     "remove": "Remove",
     "removeRow": "Remove operation {row}",
     "name": "Name",
+    "machine": "Special machine",
+    "noMachine": "None: pick a stitch class",
     "stitchClass": "Stitch class",
     "useDefault": "Default",
     "defaultHint": "default",

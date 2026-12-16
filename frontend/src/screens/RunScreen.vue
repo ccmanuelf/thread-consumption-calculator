@@ -26,6 +26,8 @@ const classOptions = computed(() => {
 })
 const eventOptions = computed(() => ((props.settings.events ?? []) as { id: string, name: string }[])
   .map(e => ({ value: e.id, label: e.name })))
+const machineOptions = computed(() => ((props.settings.machines ?? []) as { id: string, name: string, maps_to: string }[])
+  .map(m => ({ value: m.id, label: `${m.name} (${m.maps_to})` })))
 const libraryOptions = computed(() => ((props.settings.measured_library ?? []) as { id: string, name: string, stitch_class: string }[])
   .map(m => ({ value: m.id, label: `${m.name} (${m.stitch_class})` })))
 const lengthUnits = ['in', 'cm', 'mm', 'm', 'yd'].map(u => ({ value: u, label: u }))
@@ -104,6 +106,7 @@ async function run() {
     return
   }
   running.value = true
+  saved.value = null
   try {
     const oneRun = changes.value.filter(c => c.path.trim()).map(c => ({ path: c.path.trim(), value: changeValue(c.value) }))
     saved.value = await api.run(toInputs(orderName.value, quantity.value, rows.value), oneRun)
@@ -142,8 +145,11 @@ async function run() {
             <Input :id="id" v-model="row.name" />
           </Field>
           <template v-if="row.kind === 'seam'">
+            <Field v-if="machineOptions.length" v-slot="{ id }" :label="t('run.machine')">
+              <NativeSelect :id="id" v-model="row.machine" :options="[{ value: '', label: t('run.noMachine') }, ...machineOptions]" />
+            </Field>
             <Field v-slot="{ id }" :label="t('run.stitchClass')">
-              <NativeSelect :id="id" v-model="row.stitchClass" :options="classOptions" />
+              <NativeSelect :id="id" v-model="row.stitchClass" :options="classOptions" :disabled="!!row.machine" />
             </Field>
             <Field v-slot="{ id }" :label="t('run.field.length')">
               <div class="flex gap-1">

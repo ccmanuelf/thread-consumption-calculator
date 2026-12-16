@@ -12,6 +12,25 @@ describe('reading what the user typed', () => {
     expect(numberOf('abc')).toBeNaN()
   })
 
+  it('a comma followed by exactly three digits could be thousands, so it is unreadable, not 1.2', () => {
+    expect(numberOf('1,200')).toBeNaN()
+    expect(numberOf('-1,500')).toBeNaN()
+    expect(numberOf('1,2,3')).toBeNaN()
+    expect(numberOf('1,20')).toBe(1.2)
+    expect(numberOf('1,2000')).toBe(1.2)
+    expect(numberOf('0,125')).toBe(0.125)
+    expect(numberOf('1234,567')).toBe(1234.567)
+  })
+
+  it('a row on a special machine sends the machine and no stitch class, and reads back', () => {
+    const row = { ...newRow('seam', units, items), machine: 'example-machine', stitchClass: '301', length: '10' }
+    const op = toOperation(row) as unknown as Record<string, unknown>
+    expect(op.machine).toBe('example-machine')
+    expect(op).not.toHaveProperty('stitch_class')
+    const back = fromInputs(toInputs('Order', '10', [row]), newRow('seam', units, items))
+    expect(back.rows[0].machine).toBe('example-machine')
+  })
+
   it('names the unreadable fields with their row, and leaves blanks to the engine', () => {
     const row = { ...newRow('seam', units, items), length: 'ten', density: '' }
     expect(unreadableFields('x', [row])).toEqual([{ row: 0, field: 'quantity' }, { row: 1, field: 'length' }])

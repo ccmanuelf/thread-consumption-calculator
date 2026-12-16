@@ -51,6 +51,8 @@ function approvable(op: OperationResult) {
 }
 
 const approving = ref<number | null>(null)
+// Rows approved in this view, so the button goes away instead of offering the same ratio again.
+const approved = ref<number[]>([])
 async function approve(op: OperationResult) {
   const shares = op.values.find(v => v.name === 'shares')?.value as Record<string, number> | undefined
   approving.value = op.row
@@ -64,6 +66,7 @@ async function approve(op: OperationResult) {
       note: t('result.approvedNote', { id: props.saved.id, row: op.row }),
     })
     toast.success(t('result.approved', { version: answer.version }))
+    approved.value.push(op.row)
     emit('approved')
   }
   catch (error) {
@@ -195,7 +198,7 @@ async function approve(op: OperationResult) {
                       </li>
                     </ol>
                   </details>
-                  <div v-if="approvable(op)">
+                  <div v-if="approvable(op) && !approved.includes(op.row)">
                     <Button size="sm" :disabled="approving === op.row" @click="approve(op)">
                       {{ t('result.approve') }}
                     </Button>

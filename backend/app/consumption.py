@@ -23,6 +23,7 @@ CM_PER_INCH = 2.54
 SHARE_SUM_TOLERANCE = 0.01
 # No length, count, quantity or setting is larger than this. A guard against absurd input, not a spec value.
 MAX_NUMBER = 1e9
+MAX_ORDER_NAME = 120  # a guard against absurd input, not a spec value
 
 
 class RunError(Exception):
@@ -129,9 +130,9 @@ def amann_shares(share_rows: dict[str, Any], stitch_class: str, st_per_cm: float
 
 
 def check_split(problems: list[str], where: str, shares: dict[str, float]) -> bool:
-    """Shares must add to 100 (SPEC KA-6b). A split given as fractions (0.35 + 0.50) is read the same way."""
+    """Shares must add to 100 (SPEC KA-6b)."""
     total = sum(shares.values())
-    if abs(total - 100) > SHARE_SUM_TOLERANCE and abs(total - 1) > SHARE_SUM_TOLERANCE / 100:
+    if abs(total - 100) > SHARE_SUM_TOLERANCE:
         problems.append(f"{where} shares add to {total:g}, not 100%; the split is rejected")
         return False
     return True
@@ -278,17 +279,35 @@ class Calculator:
             self._value(op, "stitch class", stitch_class, "ISO 4915", "entered")
         return stitch_class
 
-    def _items(self, problems: list[str], where: str, raw: dict[str, Any], second: str) -> dict[str, str] | None:
+    def _items(self, problems: list[str], where: str, raw: dict[str, Any], second: str) -> dict[str, str | None] | None:
+        """The needle item is required. The looper (or bobbin) item may be left out only when the operation puts no
+        thread in that position; that is checked once the shares are known (_check_second_item)."""
         needle = raw.get("needle_item")
-        if not needle:
+        if needle in (None, ""):
             problems.append(f"{where}: needle thread item is missing")
             return None
-        looper = raw.get("looper_item") or needle
-        for item in {needle, looper}:
+        looper = raw.get("looper_item")
+        if looper == "":
+            looper = None
+        for label, item in (("needle", needle), ("looper", looper)):
+            if item is None:
+                continue
+            if not isinstance(item, str):
+                problems.append(f"{where}: the {label} thread item must be an item id")
+                return None
             if item not in self.catalog:
                 problems.append(f"{where}: thread item {item!r} is not in the sewing-thread catalog")
                 return None
         return {"needle": needle, second: looper}
+
+    @staticmethod
+    def _check_second_item(problems: list[str], where: str, op: "OpResult") -> bool:
+        """A missing looper or bobbin item stops the run when that position gets thread; it is never borrowed from
+        the needle item."""
+        if op.items.get("looper") is None and any(op.positions[p] > 0 for p in POSITIONS if p != "needle"):
+            problems.append(f"{where}: looper or bobbin thread item is missing")
+            return False
+        return True
 
     def _share_table(self) -> tuple[str, dict[str, Any]]:
         active = self.s["shares"]["active"]["value"]
@@ -358,12 +377,12 @@ class Calculator:
             return None
         if not check_split(problems, f"{where}: {stitch_class}", shares):
             return None
-        if abs(sum(shares.values()) - 1) <= SHARE_SUM_TOLERANCE / 100:
-            shares = {p: v * 100 for p, v in shares.items()}
         op.ratio = ratio
         op.net_m = length_m * count * ratio
         op.positions = {p: op.net_m * shares.get(p, 0) / 100 for p in POSITIONS}
         op.trace.append(f"net = {length_m:g} m × {count:g} × {ratio:.4f} = {op.net_m:.4f} m")
+        if not self._check_second_item(problems, where, op):
+            return None
         return op
 
     def _parametric(self, op: OpResult, stitch_class: str, s_mm: float, t_mm: float,
@@ -398,6 +417,8 @@ class Calculator:
     def _table(self, op: OpResult, raw: dict[str, Any], stitch_class: str,
                density: tuple[float, str]) -> tuple[float, dict[str, float]]:
         name = raw.get("table") or self.d["ratio_table"]["value"]
+        if not isinstance(name, str):
+            raise KeyError("the ratio table must be given by name")
         table = self.s["tables"].get(name)
         if table is None:
             raise KeyError(f"ratio table {name!r} is not defined")
@@ -501,6 +522,9 @@ class Calculator:
                 return None
             meters = {}
             for p, g in grams.items():
+                if items.get(p) is None:
+                    problems.append(f"{where}: looper or bobbin thread item is missing, needed to weigh it")
+                    return None
                 item = self.catalog[items[p]]
                 tex = item.get("tex")
                 if tex is None:
@@ -543,6 +567,8 @@ class Calculator:
         op.items = items
         op.net_m = event["value_m"] * count
         op.positions = {p: op.net_m * shares[p] / 100 for p in POSITIONS}
+        if not self._check_second_item(problems, where, op):
+            return None
         self._value(op, "event", event["name"], "", "default")
         self._value(op, "count per garment", count, "per garment", "default" if count_raw is None else "entered")
         self._value(op, "thread per event", event["value_m"], "m", event["source"], event.get("note", ""),
@@ -562,6 +588,12 @@ class Calculator:
         order = inputs.get("order") or {}
         if not isinstance(order, dict):
             raise RunError(["The order must be a group with a quantity"])
+        order_name = order.get("name")
+        if order_name is None:
+            order_name = ""
+        if not isinstance(order_name, str) or len(order_name) > MAX_ORDER_NAME:
+            problems.append(f"Order name must be text of at most {MAX_ORDER_NAME} characters")
+            order_name = ""
         quantity_raw = order.get("quantity")
         quantity = _number(problems, "Order quantity",
                            self.d["order_quantity"]["value"] if quantity_raw is None else quantity_raw)
@@ -646,7 +678,7 @@ class Calculator:
         per_garment_total = sum(line["per_garment_m"] for line in items_out)
         warnings = [{"row": op.row, "name": op.name, "flag": flag} for op in ops for flag in op.flags]
         return {
-            "order": {"name": order.get("name") or "Example order 1", "quantity": quantity,
+            "order": {"name": order_name.strip(), "quantity": quantity,
                       "quantity_source": "default" if quantity_raw is None else "entered", "unit": "garments"},
             "operations": [
                 {"row": op.row, "name": op.name, "kind": op.kind, "stitch_class": op.stitch_class, "path": op.path,

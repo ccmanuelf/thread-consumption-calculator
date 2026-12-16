@@ -9,6 +9,7 @@ export type MeasuredMethod = 'ratio' | 'unravel' | 'weighing' | 'library'
 export interface Row {
   kind: 'seam' | 'event'
   name: string
+  machine: string
   stitchClass: string
   length: string
   lengthUnit: string
@@ -38,6 +39,7 @@ export function newRow(kind: Row['kind'], unitsFor: { length: string, density: s
   return {
     kind,
     name: '',
+    machine: '',
     stitchClass: '',
     length: '',
     lengthUnit: unitsFor.length,
@@ -64,11 +66,16 @@ export function newRow(kind: Row['kind'], unitsFor: { length: string, density: s
   }
 }
 
-// A number the user typed, or null for a blank or unreadable field. A comma is read as a decimal point.
+// A number the user typed: null for a blank field, NaN for an unreadable one. A comma is read as a decimal point,
+// except a comma followed by exactly three digits ("1,200"), which could be a thousands separator: that is
+// unreadable, so the page names the field instead of guessing 1.2 or 1200.
 export function numberOf(text: string): number | null {
-  const cleaned = text.trim().replace(',', '.')
-  if (!cleaned)
+  const trimmed = text.trim()
+  if (!trimmed)
     return null
+  if (/^[+-]?[1-9]\d{0,2},\d{3}$/.test(trimmed))
+    return Number.NaN
+  const cleaned = trimmed.replace(',', '.')
   const value = Number(cleaned)
   return Number.isFinite(value) ? value : Number.NaN
 }
@@ -113,7 +120,8 @@ export function toOperation(row: Row): Operation {
   const op: Operation = {
     kind: 'seam',
     name: row.name.trim() || undefined,
-    stitch_class: row.stitchClass.trim() || undefined,
+    // A special machine is mapped to its stitch class by the engine, so the class is not sent beside it.
+    ...(row.machine ? { machine: row.machine } : { stitch_class: row.stitchClass.trim() || undefined }),
     length: measure(row.length, row.lengthUnit),
     ...(count === undefined ? {} : { count }),
     ...items,
@@ -152,6 +160,7 @@ export function fromInputs(inputs: Inputs, fallback: Row): { name: string, quant
       row.event = text(op.event)
       return row
     }
+    row.machine = text(op.machine)
     row.stitchClass = text(op.stitch_class)
     row.length = text(op.length?.value)
     row.lengthUnit = op.length?.unit ?? fallback.lengthUnit

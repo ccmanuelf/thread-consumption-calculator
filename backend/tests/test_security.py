@@ -95,7 +95,7 @@ def test_xlsx_text_that_looks_like_a_formula_is_stored_as_text(server: tuple[str
 # ----- input: absurd numbers and wrong shapes are refused with a message, never a server error -----
 
 @pytest.mark.parametrize("where", ["length", "quantity"])
-@pytest.mark.parametrize("value", [MAX_NUMBER * 10, 10**400])
+@pytest.mark.parametrize("value", [1e10, 10**400])
 def test_absurdly_large_numbers_are_refused(server: tuple[str, int], where: str, value: float) -> None:
     run = seam_run()
     if where == "length":
@@ -107,9 +107,21 @@ def test_absurdly_large_numbers_are_refused(server: tuple[str, int], where: str,
     assert any("larger than" in problem for problem in body["detail"])
 
 
+def _seam_with(**fields: Any) -> dict[str, Any]:
+    op = {"kind": "seam", "stitch_class": "301", "length": {"value": 10, "unit": "cm"},
+          "needle_item": "needle-example", "looper_item": "looper-example"}
+    op.update(fields)
+    return {"operations": [op]}
+
+
 @pytest.mark.parametrize("inputs", [{"order": "x", "operations": []},
                                     {"operations": [{"kind": "seam", "stitch_class": "301",
-                                                     "length": {"value": 10, "unit": ["cm"]}}]}])
+                                                     "length": {"value": 10, "unit": ["cm"]}}]},
+                                    _seam_with(needle_item=["needle-example"]),
+                                    _seam_with(looper_item={"id": "looper-example"}),
+                                    _seam_with(ratio_path="table", table=["coats"]),
+                                    {**_seam_with(), "order": {"name": ["Example"], "quantity": 10}},
+                                    {**_seam_with(), "order": {"name": "x" * 500, "quantity": 10}}])
 def test_wrong_shapes_in_a_run_are_refused(server: tuple[str, int], inputs: dict[str, Any]) -> None:
     status, _ = Client(server).json("POST", "/api/runs", {"inputs": inputs})
     assert status == 422
@@ -124,7 +136,9 @@ def test_a_one_run_change_that_is_not_a_change_is_refused(server: tuple[str, int
 def test_settings_in_the_wrong_shape_are_refused_not_a_server_error(server: tuple[str, int]) -> None:
     broken = copy.deepcopy(SEED)
     broken["shares"]["active"]["value"] = []
-    status, body = Client(server).json("PUT", "/api/settings", {"settings": broken})
+    client = Client(server)
+    _, current = client.json("GET", "/api/settings")
+    status, body = client.json("PUT", "/api/settings", {"settings": broken, "base_version": current["version"]})
     assert status == 422
     assert "expected shape" in body["detail"][0]
 

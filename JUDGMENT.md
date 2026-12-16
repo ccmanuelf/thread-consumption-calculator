@@ -30,3 +30,25 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
   - Decision: the headers now say "the owner", settled by the agent as wording. The note's copy is left out and its
     public form is the owner's decision, listed in the pull request; `CLAUDE.md`, `SPEC.md` and the README name the
     note without linking a file.
+
+- **2026-12-16 — Separate review of the first pull request: findings fixed** (the first pull request)
+  - Produced: a settings save with no base version, a lockstitch run that silently used the needle item for the
+    bobbin, a blank order name replaced by "Example order 1", a split given as fractions accepted, server errors on
+    wrongly shaped item and table names, a special machine the page could not choose, a page that read "1,200" as
+    1.2, a measured ratio that could be approved twice, a sign-in screen that blamed the password for every failure,
+    an old result left on screen while a new run worked, and a PDF export test that only checked the file type.
+  - Wrong: two people editing settings could overwrite each other; a run could show thread on an item nobody chose;
+    the special-machine rule in the spec was unreachable from the page; a thousands comma became a decimal point.
+  - Caught by: a separate read-only review following `.claude/agents/reviewer.md`, run by a subagent because the
+    headless reviewer cannot sign in inside this container. One review pass, as the rules say; the fixes were not
+    reviewed again.
+  - Decision: settled by the agent. A settings save sends the version it started from and is refused with 409 when
+    another version came since; the bobbin or looper item is required when its position carries thread; a blank order
+    name stays blank; a split must add to 100; "1,200" and other comma-then-three-digit numbers are unreadable and
+    named, so the user types 1200 or 1.2; a duplicate approval is refused; the page offers the special-machine list
+    when settings hold one; sign-in shows the server's message except for a wrong password or too many tries; the
+    PDF test reads the page text and checks that an everyday role sees no cost. Each new rule has a test, and the
+    tests for the run, settings and shape fixes were shown failing on the pushed code first. Kept, with the reason:
+    the starter's unused grid and chart parts stay, because they are the approved visual standard every app from the
+    starter carries; a browser test for the machine picker is not added, because the picker is covered by a unit test
+    and the mapping by backend tests.

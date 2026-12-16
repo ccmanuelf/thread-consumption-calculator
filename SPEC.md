@@ -90,7 +90,8 @@ Thread:
 - per garment (m) = sum per item × (1 + that item's waste % / 100) — 【M】 waste lives on each thread item, 15% to start,
   applied once
 - per order = per garment × order quantity; yards = m / 0.9144; grams = m × tex / 1000; pounds = grams / 453.59237
-- cones = per order ÷ cone length, exact and rounded up; cost per m = cone price ÷ cone length (PowerUser and Admin)
+- cones = per order ÷ cone length, exact and rounded up (the exact count is rounded to 9 decimals before rounding up, so a
+  floating-point remainder such as 2.0000000001 does not add a cone); cost per m = cone price ÷ cone length (PowerUser and Admin)
 
 The ratio is never multiplied by SPI; density enters only through s.
 

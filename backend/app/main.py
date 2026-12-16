@@ -17,7 +17,7 @@ from app import auth, exports
 from app.consumption import (RunError, apply_one_run_changes, calculate, differences, strip_cost_changes,
                              strip_costs)
 from app.settings_check import check_settings, strip_setting_costs
-from app.store import Store, User
+from app.store import StaleSettings, Store, User
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 MAX_BODY_BYTES = 256_000
@@ -50,6 +50,7 @@ class RunRequest(Strict):
 
 class SettingsRequest(Strict):
     settings: dict[str, Any]
+    base_version: int
     note: str = Field(default="", max_length=300)
 
 
@@ -178,6 +179,13 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     # ----- settings -----
 
+    def save_or_409(body: dict[str, Any], who: str, note: str, base: int) -> int:
+        try:
+            return store.save_settings(body, who, note, base)
+        except StaleSettings as stale:
+            raise HTTPException(409, f"The settings changed since version {base}; version {stale.latest} is now "
+                                     "the latest. Reload them and make your change again.") from None
+
     @app.get("/api/settings")
     def get_settings(user: auth.Who = Depends(who)) -> dict[str, Any]:
         version, body = store.latest_settings()
@@ -190,25 +198,31 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         problems = check_settings(request.settings)
         if problems:
             raise HTTPException(422, problems)
-        version = store.save_settings(request.settings, user.username, request.note or "Settings changed")
+        version = save_or_409(request.settings, user.username, request.note or "Settings changed",
+                              request.base_version)
         return {"version": version}
 
     @app.post("/api/measured")
     def approve_measured(body: MeasuredRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
-        _, settings = store.latest_settings()
+        base, settings = store.latest_settings()
+        shares = {p: body.shares.get(p, 0) for p in ("needle", "looper", "cover")}
+        for m in settings["measured_library"]:
+            if (str(m["stitch_class"]), m["ratio"], m["shares"], bool(m.get("weighed"))) == \
+                    (body.stitch_class, body.ratio, shares, body.weighed):
+                raise HTTPException(409, f"This measured ratio is already in the library as {m['name']!r}")
         existing = {m["id"] for m in settings["measured_library"]}
         number = len(existing) + 1
         while f"measured-{number}" in existing:
             number += 1
         entry = {"id": f"measured-{number}", "name": body.name, "stitch_class": body.stitch_class,
-                 "ratio": body.ratio, "shares": {p: body.shares.get(p, 0) for p in ("needle", "looper", "cover")},
+                 "ratio": body.ratio, "shares": shares,
                  "weighed": body.weighed, "source": "measured",
                  "note": body.note or ("by weighing" if body.weighed else "measured")}
         settings["measured_library"].append(entry)
         problems = check_settings(settings)
         if problems:
             raise HTTPException(422, problems)
-        version = store.save_settings(settings, user.username, f"Measured ratio approved: {body.name}")
+        version = save_or_409(settings, user.username, f"Measured ratio approved: {body.name}", base)
         return {"version": version, "id": entry["id"]}
 
     # ----- runs and saved results -----

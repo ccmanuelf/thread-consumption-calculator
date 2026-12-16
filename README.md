@@ -10,7 +10,7 @@ These are estimates, not measurements: real use depends on thread type, tension,
 
 ## Install
 
-You need Node.js, at a version `frontend/package.json` allows, and uv 0.13.5.
+You need Node.js, at a version `frontend/package.json` allows, and uv 0.11.32 or later.
 
 ```sh
 cd backend
@@ -124,7 +124,7 @@ same change: `npm test` fails until it does.
 
 ## Updating the Python pins
 
-`backend/requirements.txt` and `backend/requirements-dev.txt` are generated from the two `.in` files with uv 0.13.5,
+`backend/requirements.txt` and `backend/requirements-dev.txt` are generated from the two `.in` files with uv 0.11.32,
 with a cutoff that keeps out any release younger than two weeks.
 
 ```sh

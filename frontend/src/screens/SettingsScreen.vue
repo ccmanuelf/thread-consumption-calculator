@@ -44,7 +44,10 @@ function setValue(target: Record<string, any>, key: string, value: string | numb
 
 function addItem() {
   const d = draft.value.defaults ?? {}
-  const n = (draft.value.catalog?.length ?? 0) + 1
+  const taken = new Set((draft.value.catalog ?? []).map((item: Record<string, unknown>) => item.id))
+  let n = (draft.value.catalog?.length ?? 0) + 1
+  while (taken.has(`item-${n}`))
+    n += 1
   const item: Record<string, unknown> = {
     id: `item-${n}`,
     name: `Item ${n}`,
@@ -72,7 +75,7 @@ function applyJson() {
 async function save() {
   problems.value = []
   try {
-    const answer = await api.saveSettings(draft.value, note.value.trim())
+    const answer = await api.saveSettings(draft.value, note.value.trim(), props.answer.version)
     toast.success(t('settings.saved', { version: answer.version }))
     note.value = ''
     emit('saved')

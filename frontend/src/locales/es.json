@@ -45,6 +45,8 @@
     "remove": "Quitar",
     "removeRow": "Quitar la operación {row}",
     "name": "Nombre",
+    "machine": "Máquina especial",
+    "noMachine": "Ninguna: elegir clase de puntada",
     "stitchClass": "Clase de puntada",
     "useDefault": "Por defecto",
     "defaultHint": "por defecto",
