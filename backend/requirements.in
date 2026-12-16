@@ -1,0 +1,6 @@
+# What the backend asks for directly. requirements.txt is generated from this: see the README.
+fastapi==0.162.0
+uvicorn==0.54.0
+sqlalchemy==2.1.9
+openpyxl==3.1.5
+fpdf2==2.9.0

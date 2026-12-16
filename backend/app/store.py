@@ -1,0 +1,168 @@
+"""Storage: one SQLite file through SQLAlchemy, using nothing SQLite-only, so another database is a connection string.
+
+Settings are versioned: a saved change is a new version, with who and when. Results are add-only: a rerun is a new
+result. Nothing here is ever updated in place except a user's last inputs and an account's role or password.
+"""
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
+SEED_FILE = Path(__file__).resolve().parent / "seed_settings.json"
+DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "thread.sqlite"
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def stamp(moment: datetime) -> str:
+    """Times are stored in UTC; some databases hand them back without the zone, so it is put back here."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.isoformat()
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class SettingsVersion(Base):
+    __tablename__ = "settings_versions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(80))
+    note: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(80), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    role: Mapped[str] = mapped_column(String(20))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SavedResult(Base):
+    __tablename__ = "saved_results"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(80))
+    settings_version: Mapped[int] = mapped_column(ForeignKey("settings_versions.id"))
+    inputs: Mapped[str] = mapped_column(Text)
+    one_run_changes: Mapped[str] = mapped_column(Text)
+    results: Mapped[str] = mapped_column(Text)
+
+
+class LastInputs(Base):
+    __tablename__ = "last_inputs"
+    username: Mapped[str] = mapped_column(String(80), primary_key=True)
+    inputs: Mapped[str] = mapped_column(Text)
+
+
+class Store:
+    def __init__(self, url: str | None = None):
+        if url is None:
+            path = Path(os.environ.get("THREAD_DB", DEFAULT_DB))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            url = f"sqlite:///{path}"
+        self.engine = create_engine(url)
+        Base.metadata.create_all(self.engine)
+        self.session = sessionmaker(self.engine, expire_on_commit=False)
+        with self.session() as db:
+            if db.scalar(select(SettingsVersion.id).limit(1)) is None:
+                seed = json.loads(SEED_FILE.read_text())
+                db.add(SettingsVersion(created_at=now(), created_by="seed", note="Seed file", body=json.dumps(seed)))
+                db.commit()
+
+    # ----- settings -----
+
+    @staticmethod
+    def seed() -> dict[str, Any]:
+        return json.loads(SEED_FILE.read_text())
+
+    def latest_settings(self) -> tuple[int, dict[str, Any]]:
+        with self.session() as db:
+            row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id.desc()).limit(1)).one()
+            return row.id, json.loads(row.body)
+
+    def settings_version(self, version: int) -> dict[str, Any] | None:
+        with self.session() as db:
+            row = db.get(SettingsVersion, version)
+            return None if row is None else json.loads(row.body)
+
+    def save_settings(self, body: dict[str, Any], who: str, note: str) -> int:
+        with self.session() as db:
+            row = SettingsVersion(created_at=now(), created_by=who, note=note[:300], body=json.dumps(body))
+            db.add(row)
+            db.commit()
+            return row.id
+
+    def settings_history(self) -> list[dict[str, Any]]:
+        with self.session() as db:
+            rows = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id.desc())).all()
+            return [{"version": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
+                     "note": r.note} for r in rows]
+
+    # ----- results -----
+
+    def save_result(self, who: str, version: int, inputs: dict[str, Any], changes: list[dict[str, Any]],
+                    results: dict[str, Any]) -> dict[str, Any]:
+        with self.session() as db:
+            row = SavedResult(created_at=now(), created_by=who, settings_version=version, inputs=json.dumps(inputs),
+                              one_run_changes=json.dumps(changes), results=json.dumps(results))
+            db.add(row)
+            db.commit()
+            return self._result(row)
+
+    @staticmethod
+    def _result(row: SavedResult) -> dict[str, Any]:
+        return {"id": row.id, "created_at": stamp(row.created_at), "created_by": row.created_by,
+                "settings_version": row.settings_version, "inputs": json.loads(row.inputs),
+                "one_run_changes": json.loads(row.one_run_changes), "results": json.loads(row.results)}
+
+    def result(self, result_id: int) -> dict[str, Any] | None:
+        with self.session() as db:
+            row = db.get(SavedResult, result_id)
+            return None if row is None else self._result(row)
+
+    def results(self) -> list[dict[str, Any]]:
+        with self.session() as db:
+            rows = db.scalars(select(SavedResult).order_by(SavedResult.id.desc())).all()
+            return [{"id": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
+                     "settings_version": r.settings_version,
+                     "order": json.loads(r.results)["order"]} for r in rows]
+
+    # ----- last inputs -----
+
+    def last_inputs(self, username: str) -> dict[str, Any] | None:
+        with self.session() as db:
+            row = db.get(LastInputs, username)
+            return None if row is None else json.loads(row.inputs)
+
+    def keep_last_inputs(self, username: str, inputs: dict[str, Any]) -> None:
+        with self.session() as db:
+            row = db.get(LastInputs, username)
+            if row is None:
+                db.add(LastInputs(username=username, inputs=json.dumps(inputs)))
+            else:
+                row.inputs = json.dumps(inputs)
+            db.commit()
+
+    def db(self) -> Session:
+        return self.session()

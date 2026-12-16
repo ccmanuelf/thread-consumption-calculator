@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { fromInputs, newRow, numberOf, toInputs, toOperation, unreadableFields } from '@/lib/operations'
+
+const units = { length: 'in', density: 'SPI', thickness: 'in' }
+const items = { needle: 'needle-example', looper: 'looper-example' }
+
+describe('reading what the user typed', () => {
+  it('a blank is null, a comma is a decimal point, text is unreadable', () => {
+    expect(numberOf('  ')).toBeNull()
+    expect(numberOf('2,5')).toBe(2.5)
+    expect(numberOf('12')).toBe(12)
+    expect(numberOf('abc')).toBeNaN()
+  })
+
+  it('names the unreadable fields with their row, and leaves blanks to the engine', () => {
+    const row = { ...newRow('seam', units, items), length: 'ten', density: '' }
+    expect(unreadableFields('x', [row])).toEqual([{ row: 0, field: 'quantity' }, { row: 1, field: 'length' }])
+  })
+})
+
+describe('rows to operations and back', () => {
+  it('a seam leaves blank density and thickness out, so the engine uses and names its defaults', () => {
+    const row = { ...newRow('seam', units, items), stitchClass: '301', length: '20', count: '2' }
+    expect(toOperation(row)).toEqual({
+      kind: 'seam',
+      name: undefined,
+      stitch_class: '301',
+      length: { value: 20, unit: 'in' },
+      count: 2,
+      needle_item: 'needle-example',
+      looper_item: 'looper-example',
+    })
+  })
+
+  it('a blank length is sent as missing, so the engine stops and names it', () => {
+    expect(toOperation(newRow('seam', units, items)).length).toEqual({ value: null, unit: 'in' })
+  })
+
+  it('a measured unravel row carries its sample and lengths', () => {
+    const row = { ...newRow('seam', units, items), length: '10', path: 'measured' as const, method: 'unravel' as const, sample: '15', needleLength: '19.5', looperLength: '62', sampleUnit: 'cm' }
+    expect(toOperation(row).measured).toEqual({
+      method: 'unravel',
+      sample: { value: 15, unit: 'cm' },
+      needle: { value: 19.5, unit: 'cm' },
+      looper: { value: 62, unit: 'cm' },
+    })
+  })
+
+  it('an event row is sent as an event with its count', () => {
+    const row = { ...newRow('event', units, items), event: 'button', count: '6' }
+    expect(toOperation(row)).toEqual({ kind: 'event', name: undefined, event: 'button', count: 6, needle_item: 'needle-example', looper_item: 'looper-example' })
+  })
+
+  it('inputs read back into the same rows', () => {
+    const fallback = newRow('seam', units, items)
+    const rows = [
+      { ...fallback, name: 'Side seam', stitchClass: '504', length: '30', density: '10', path: 'table' as const },
+      { ...fallback, path: 'measured' as const, method: 'weighing' as const, length: '5', sewn: '100', needleGrams: '0.4' },
+      { ...newRow('event', units, items), event: 'button', count: '4' },
+    ]
+    const inputs = toInputs('Example order 1', '200', rows)
+    const back = fromInputs(inputs, fallback)
+    expect(back.name).toBe('Example order 1')
+    expect(back.quantity).toBe('200')
+    expect(toInputs(back.name, back.quantity, back.rows)).toEqual(inputs)
+  })
+})
