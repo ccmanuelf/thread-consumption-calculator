@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: backend/.python-version
+      - name: Install
+        working-directory: backend
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements-dev.txt
+      - name: Tests (engine, known answers, API, exports, CLI)
+        working-directory: backend
+        run: .venv/bin/python -m pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: backend/.python-version
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the backend the browser tests start
+        working-directory: backend
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements.txt
+      - name: Install the page
+        working-directory: frontend
+        run: npm ci
+      - name: Typecheck
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+      - name: Browser
+        working-directory: frontend
+        run: npm run test:browser-install -- --with-deps
+      - name: Browser tests (real backend, real build)
+        working-directory: frontend
+        run: npm run test:e2e
+
+  owner-decisions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Owner decisions closed
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          grep -q '^## Decisions for the owner' <<< "$BODY" || { echo "no Decisions for the owner section"; exit 1; }
+          open=$(printf '%s\n' "$BODY" | awk '/^[[:space:]]*(```|~~~)/{c=!c;next} c{next}
+            /^## Decisions for the owner/{f=1;next} /^##? /{f=0}
+            f && /^[[:space:]]*(>[[:space:]]*)*([-*+]|[0-9]+[.)])[[:space:]]+\[ \]/' | wc -l)
+          test "$open" -eq 0 || { echo "$open owner decision(s) open"; exit 1; }

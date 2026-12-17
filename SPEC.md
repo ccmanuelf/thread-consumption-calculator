@@ -1,0 +1,303 @@
+# SPEC — Thread consumption calculator
+
+**Status:** approved (2026-12-16). The owner answered the spec's last questions and gave the go to build on that date;
+this file is the build's copy of that spec, with public values only.
+
+Provenance: 【M】 the owner said it · 【C】 an agent's inference, removable while a draft. The marks stay when the SPEC
+is published.
+
+## Problem
+
+A garment's thread has to be bought and listed on its bill of materials before the garment is sewn, but the amount
+depends on each seam: its stitch class, its length, its stitch density and the material it goes through. Estimating it
+by hand, or with a single figure per garment, hides where the thread goes and which number was guessed.
+
+【M】 The aim, in the owner's words: "not intended to be perfect, exact neither the whole truth but a very good approach
+for realistic estimates as long as these are flexible to be configurable, starting by good default values."
+
+## Who it is for (enterprise | personal | didactic)
+
+Enterprise and didactic. 【M】 Its purpose is BOM usage or capacity planning (CRP). For BOM it gives thread per garment
+for each thread item; for CRP it gives the thread a demand plan needs, in yards, pounds and cones per order. Labor and
+machine capacity stay with other apps. Thread is a material quantity, never time.
+
+【M】 Two tiers of user. Everyday users (engineers, supervisors, leaders, shop floor staff; account roles Creator and
+Reader) enter a style's operations and quantities. Configurators (higher-level staff who own costing, rates and
+planning; PowerUser and Admin) set rates, costs, plant constants and defaults.
+
+## Scenarios
+
+### S1 — Thread for a style's BOM
+Given a list of seams (stitch class, length and count per garment, density, thickness, thread items) and event counts
+(buttons, bartacks and the like), When a Creator runs the calculation, Then the app shows thread per operation, per
+garment and per order for each thread item, in yards and pounds (meters and grams under the metric switch), BOM lines
+in pounds per garment, cones exact and rounded up, and the source of every value.
+
+### S2 — Buying cones for an order
+Given S1 and an order quantity, When the run finishes, Then each thread item shows its order length, the exact cone
+count and the whole cones to buy, with each item's own waste % applied once.
+
+### S3 — A measured ratio
+Given an operation whose thread was unraveled from a sample (thread length per sample length) or weighed before and
+after a run, When the Creator enters it as measured, Then that operation uses it for that run only, tagged measured;
+a weighed value adds no waste %. A PowerUser or Admin can approve it into the measured library.
+
+### S4 — Settings
+Given a PowerUser or Admin, When they change a coefficient, a catalog item (tex, cone length, waste %, cone price),
+the event library, a safety-stitch factor, a machine mapping or the calibration range, Then a new settings version is
+saved with who and when, and later results name the version they used. A Creator or Reader sees non-cost settings
+read-only and never sees a cone price or cost.
+
+### S5 — Saved results and exports
+Given a finished run, Then it is saved, add-only, with its inputs, results, settings version, one-run changes, who
+and when; it can be reopened, and exported as CSV, XLSX, PDF and the JSON hand-off file. Everyday users' exports carry
+no rate or cost; the hand-off file never does, whoever exports it.
+
+### S6 — Errors
+- A required input is missing (a seam length, a thread item, a tex): the run stops with a message naming the row and
+  the input. It is never read as 0.
+- A value that is not a number: the page names the row and the field and sends nothing.
+- The table path is asked for a class the table does not hold: the run stops, naming the class and the table. No
+  neighbor class's value is borrowed.
+- A share split that does not add to 100: rejected.
+- Density or thickness outside the calibration range, a table value used away from its published density, and every
+  mapped, derived or estimated value: the result is flagged.
+
+## Expectations
+
+- Estimates, not measurements. Real use depends on thread type, tension, machine and operator.
+- The parametric fit is exact only at 1 mm and 4–6 st/cm (about 10–15 SPI); outside that the result is flagged.
+- For overlock and coverstitch (5xx, 6xx) the B term mostly carries seam width, so thickness above 1 mm inflates
+  results. Thickness stays 1 mm by default and is flagged above it.
+- Safety-stitch factors, machine mappings and event values are derived or estimated, and flagged until verified.
+- No rounding inside a chain of calculations; values are rounded only for display.
+
+### Method
+
+Stitch length: s (mm) = 25.4 / SPI, or 10 / (st/cm).
+
+Ratio R (thread length per seam length), by path:
+
+- parametric: R = A + B × t / s, t the thickness in mm. 【M】 The default path for every job.
+- table: the published value at its stated density and basis.
+- measured: thread length unraveled ÷ sample seam length; or by weighing, R = (grams used × 1,000 / tex) ÷ seam length
+  sewn (m), with no waste % added.
+
+Thread:
+
+- net per operation (m) = seam length (m) × count × R; net per event (m) = thread per event × event count
+- per thread item = net × that item's share
+- per garment (m) = sum per item × (1 + that item's waste % / 100) — 【M】 waste lives on each thread item, 15% to start,
+  applied once
+- per order = per garment × order quantity; yards = m / 0.9144; grams = m × tex / 1000; pounds = grams / 453.59237
+- cones = per order ÷ cone length, exact and rounded up (the exact count is rounded to 9 decimals before rounding up, so a
+  floating-point remainder such as 2.0000000001 does not add a cone); cost per m = cone price ÷ cone length (PowerUser and Admin)
+
+The ratio is never multiplied by SPI; density enters only through s.
+
+Default coefficients (AMANN fit, a straight line through AMANN's printed totals at 4 and 6 st/cm, 1 mm):
+
+| Class | A | B | Basis |
+|---|---|---|---|
+| 101 | 2.00 | 2.80 | Reference page only; no free maker source |
+| 103 | 4.01 | 2.80 | AMANN at 2 and 3 st/cm |
+| 301 | 1.90 | 1.80 | AMANN fit |
+| 401 | 3.80 | 3.35 | AMANN fit |
+| 406 | 5.99 | 17.15 | AMANN fit, 5 mm width |
+| 407 | 8.52 | 21.05 | AMANN fit, 6 mm width |
+| 503 | 2.28 | 25.05 | AMANN fit, 5 mm width |
+| 504 | 3.39 | 25.60 | AMANN fit, 5 mm width |
+| 512 | 4.52 | 30.15 | AMANN fit, 7 mm width |
+| 514 | 4.35 | 36.30 | AMANN fit, 7 mm width |
+| 602 | 5.72 | 24.50 | AMANN fit, 4 mm width |
+| 605 | 7.88 | 34.10 | AMANN fit 【M】; Coats table switchable |
+| 607 | 10.26 | 42.30 | AMANN fit, 7 mm width |
+
+Shares (needle / looper or bobbin / cover %, AMANN, at 4 st/cm and 6 st/cm), interpolated in between and held at the
+end value outside 【C】:
+
+| Class | Needle | Looper or bobbin | Cover |
+|---|---|---|---|
+| 301 | 50 (50) | 50 (50) | |
+| 401 | 31 (35) | 69 (65) | |
+| 406 | 25 (25) | 75 (75) | |
+| 407 | 28 (29) | 72 (71) | |
+| 503 | 53 (53) | 47 (47) | |
+| 504 | 12 (11) | 88 (89) | |
+| 512 | 19 (18) | 81 (82) | |
+| 514 | 17 (15) | 83 (85) | |
+| 602 | 21 (20) | 52 (50) | 27 (30) |
+| 605 | 23 (22) | 51 (49) | 26 (29) |
+| 607 | 24 (23) | 52 (50) | 24 (27) |
+
+101 and 103 are 100% needle.
+
+Coats table (switchable), one ratio per class at 7 st/cm: 101 4.0 (100/0), 301 2.5 (50/50), 304 7.0 (50/50), 401 5.5
+(25/75), 406 18.0 (30/70), 503 12.0 (55/45), 504 14.0 (20/80), 512 18.0 (25/75), 516 20.0 (20/80), 602 25.0 (20/80),
+605 28.0 (30/70). Coats counts cover thread with the looper.
+
+Safety stitches 【M】: each part by formula, added, times a correction factor, flagged as derived.
+R(516) = (R401 + R504) × 0.7285, calibrated to Coats' 20.0 at 7 st/cm and 1 mm. R(515) = (R401 + R503) × 0.6741,
+calibrated to a published reference table's 17.5 on the same basis.
+
+Special machines 【M】: a configurator maps each one to its nearest stitch class, and its results are flagged as mapped.
+
+Count-based operations 【M】: thread per event × event count, from an event library with one starting value per event
+type, flagged as estimated until verified. Starting values come from published machine stitch counts (Juki), through
+thread per event (mm) = A × P + B × t × n (n stitches, P stitch path in mm, t thickness in mm; 301 coefficients for
+lockstitch, 101 for single-thread chainstitch): button 0.22 m (100/0), buttonhole 0.85, eyelet-shape bartack 0.25,
+straight bartack 0.34, round bartack 0.53, square 0.27, lunar bartack 0.46, X-box 0.53, belt loop bartack 0.48,
+drawstring exit 0.68 (all 50/50).
+
+## Goals
+
+- Thread per garment and per order for each thread item, with the source of every value shown.
+- Every default configurable at its tier; every one-run change marked.
+- The shared thread math (unit conversions, weight from tex, waste applied once, the cone count rule) written once, in
+  `backend/app/shared_thread_math.py`, with its own known-answer tests, for the embroidery calculator to copy.
+
+## Approaches considered
+
+1. **Parametric formula by default, table and measured as visible overrides** — chosen 【M】. Right when most jobs have
+   no measured ratio and the classes in use go beyond what one published table covers.
+2. **One published table only (Coats)** — right when every class in use is in the table and work runs near its
+   published density (7 st/cm); it stops with an error for classes it does not hold. Kept as a switchable path.
+3. **Measured ratios only** — right for a plant that unravels or weighs every style; too slow for quoting. Kept as a
+   per-run override that a configurator can approve into the library.
+
+## Acceptance criteria
+
+| ID | Criterion (observable) | Verified by |
+|---|---|---|
+| AC1 | Every known answer below matches within its tolerance on every build | `backend/tests/test_known_answers.py`, `test_shared_thread_math.py` |
+| AC2 | The worked example typed through the page gives the same per-garment, per-order and cone figures as the engine | `frontend/tests/e2e/calculator.spec.ts`; `test_known_answers.py` worked-example tests |
+| AC3 | A missing required input stops the run and names the row and input; nothing is read as 0 | `test_known_answers.py`, `test_api.py`, e2e |
+| AC4 | No value is borrowed from a neighboring class | `test_known_answers.py` (KA-5, class without coefficients) |
+| AC5 | Values outside the calibration range, table values away from their basis, and mapped, derived or estimated values are flagged | `test_known_answers.py` (KA-7, KA-U, density, events) |
+| AC6 | A Creator or Reader cannot change a setting or see a cone price or cost, through the page or the API | `test_api.py` |
+| AC7 | A one-run value stays with that run until a PowerUser or Admin approves it into the library | `test_api.py` |
+| AC8 | Results are add-only; a saved result is never edited; each records its settings version and its differences from default | `test_api.py` |
+| AC9 | CSV, XLSX, PDF and the hand-off file are copies of a saved result; everyday users' exports carry no cost; the hand-off file never carries a rate or cost | `test_api.py`, e2e |
+| AC10 | Every route the page calls exists in the backend, and every backend route has a caller | `frontend/tests/unit/api-routes.test.ts` |
+| AC11 | Each User Guide worked example, read from the guide's own text, matches the engine, in both languages | `backend/tests/test_user_guide.py`, `frontend/tests/unit/guide.test.ts` |
+| AC12 | Solo mode needs no sign-in and acts as Admin; team mode needs sign-in and applies the four roles | `test_api.py`, `test_cli.py`, e2e |
+| AC13 | The pounds on a BOM line and in the hand-off file come from the same calculation as the per-order pounds | `test_api.py` (hand-off), `test_known_answers.py` (KA-LB) |
+
+## Known-answer checks
+
+Expected values are in meters unless marked. Tolerance is plus or minus half a unit in the last decimal shown.
+
+| Input | Expected | Tolerance | Source |
+|---|---|---|---|
+| Reference example 1: 301, 100 in, 10 SPI, 1 mm, 10% waste | R 2.6087; 7.2886 m (7.971 yd) | last decimal | Reference page (Sources) |
+| Reference example 2: 504, 50 in, 12 SPI, 2 mm, 20% | R 27.579; 42.030 m (45.965 yd) | last decimal | Reference page |
+| Reference example 3: example 1 × 1,000, 5,000 m cone | 7,288.6 m; 2 cones | last decimal | Reference page |
+| Each AMANN class at 4 and 6 st/cm, 1 mm | AMANN's printed totals | ± 0.01 | AMANN (Sources) |
+| KA-1 measured: 401, 19.5 and 62.0 cm of thread in a 15 cm sample, 100 cm seam, 15% | 624.833 cm | ± 0.0005 cm | Arithmetic on the method |
+| KA-2 table: Coats 401 5.5, 25/75, 100 cm, 15% | 632.5 cm (needle 137.5, looper 412.5 net) | exact | Coats (Sources) |
+| KA-3: Coats ratios, 301 4 m, 504 3 m, 401 0.75 m, 503 0.95 m, 101 0.10 m | 67.925 m net; 78.11375 m with 15% | ± 0.0005 | Coats |
+| KA-3b: KA-3 in yards | 85.426 yd | ± 0.0005 | Coats |
+| KA-4: Coats 406, 10 cm, 5% waste | R 18.0; 189 cm | exact | Coats |
+| KA-5: 315, 515, 103, 514 or 607 on the Coats table | error naming the class and the table; no neighbor value | no rule applies | Coats |
+| KA-6: a 150 cm step with ratio 20, beside a step that changes | 30.0 m, unmoved | exact | Arithmetic |
+| KA-6b: a split of 0.35 + 0.50 | rejected | no rule applies | Shares must add to 100 |
+| KA-7: 301 table 2.5 at 7 st/cm used at 10 SPI | 25 in for 10 in, flagged basis mismatch | exact | Coats |
+| KA-8: 100 m at tex 40 | 4 g; 109.361 yd | last decimal | Tex definition; yard = 0.9144 m |
+| Worked example (below) | every value in the table below | last decimal | Method above |
+| KA-W: worked example, needle item 10%, looper and cover item 20% | 8.8201 m and 43.3873 m per garment | last decimal | Method |
+| KA-516: 516, 7 st/cm, 1 mm | 6.145 + 21.310 = 27.455; R 20.00 | last decimal | Coats 20.0 |
+| KA-515: 515, 7 st/cm, 1 mm | 6.145 + 19.815 = 25.960; R 17.50 | last decimal | Reference table 17.5 |
+| KA-E1: 6 belt loop bartacks at 0.48 m, 50/50, 15% | 2.88 m net (1.44 / 1.44); 3.312 m with waste | last decimal | Event library |
+| KA-E2: straight bartack, 42 stitches, P 100 mm, t 2 mm, 301 coefficients | 0.3412 m | last decimal | Juki stitch count + method |
+| KA-U: 514, 12 SPI, t 0.0394 in, then 0.04 in | R 21.5126, no flag; R 21.7740, flagged | last decimal | Method |
+| KA-LB: 11,065.22 m at tex 27 | 298.7609 g; 0.6587 lb | last decimal | Tex definition; lb = 453.59237 g |
+
+Worked example: a generic T-shirt, size M, four operations (not a full garment). 12 SPI, t = 1 mm, 15% waste on each
+item, default coefficients, shares interpolated at 4.72 st/cm.
+
+| Operation | Class | Length × count | R | Net (m) | Needle | Looper or bobbin | Cover |
+|---|---|---|---|---|---|---|---|
+| Shoulder join | 514 | 12 cm × 2 | 21.4996 | 5.1599 | 0.8398 | 4.3201 | |
+| Side seam close | 514 | 50 cm × 2 | 21.4996 | 21.4996 | 3.4992 | 18.0004 | |
+| Bottom hem | 602 | 100 cm × 1 | 17.2948 | 17.2948 | 3.5693 | 8.8680 | 4.8575 |
+| Label attach | 301 | 8 cm × 1 | 2.7504 | 0.2200 | 0.1100 | 0.1100 | |
+| Net per garment | | | | 44.1743 | 8.0183 | 31.2985 | 4.8575 |
+| With 15% waste | | | | 50.8005 | 9.2210 | 35.9933 | 5.5862 |
+
+Order of 1,200 with 5,000 m cones; needle thread as one item (example tex 27), looper and cover as another (example
+tex 18): needle 11,065.22 m (12,101.07 yd), 0.6587 lb, 2.21 cones, 3 to buy; looper and cover 49,895.38 m
+(54,566.25 yd), 1.9800 lb, 9.98 cones, 10 to buy.
+
+【M】 The same tests run again in the private check against the owner's real values, which live outside this
+repository (*Stack and deployment*).
+
+## Where data goes
+
+Nothing leaves the machine, as far as the app's code paths and its dependencies show: the backend listens on
+127.0.0.1, keeps settings and results in one local SQLite file (`backend/data/`, or the file `THREAD_DB` names), and
+makes no outgoing call. Exports are files the user downloads.
+
+## Out of scope
+
+- Reading operations from a sequence app, and any other connection to a core app beyond the JSON hand-off file
+  (version 1 links are files).
+- The owner's per-needle chart for special machines, which waits for two checks on that chart; machines are mapped to
+  their nearest class.
+- Embroidery thread (its own calculator and catalog); thread time effects (bobbin and cone changes); thread selection
+  advice; costing beyond cone price; fabric consumption.
+- The sharing model between owners and users, and the integration with core apps, both held until each app is
+  defined.
+
+## Stack and deployment
+
+Follows Calculator conventions note v1.1 (public edition: `docs/CONVENTIONS.md`).
+
+Delivery rung: 1 user space, no admin.
+Licence: MIT (`LICENSE`), the owner's choice on 2026-12-17.
+Interface language: US English and Spanish, switchable. The engine's messages, flags and trace are English only.
+Platforms: Linux (this build's checks and CI, Ubuntu); Chromium for the browser tests. macOS install not yet tried.
+Web interface: follows the visual standard; started from the web starter.
+
+- Local kind: a FastAPI backend and one SQLite file through SQLAlchemy, with no SQLite-only features.
+- Two ways to run: solo (no sign-in; the one person is Admin) and team (sign-in; Creator, Reader, PowerUser, Admin).
+- Ports: backend 8711, page 5711.
+- Units: yards, inches and pounds by default, with a metric switch (meters, mm and grams).
+- Defaults ship as `backend/app/seed_settings.json`: published figures and placeholders (example thread items, no
+  price). The settings store is never committed.
+- Private check: real values and their known answers live in an unshared folder outside every repository; the check
+  reads them by path, runs the same tests, and is never committed. A pre-push scan with a private word list, kept
+  outside the repository, blocks names that must never appear and any file from that folder.
+
+## Open questions
+
+None.
+
+## Approval
+
+Approved on 2026-12-16 by the owner's go to build. Changes after approval: this copy leaves out the alternatives the
+owner did not pick and values that live only in the private check.
+
+## Sources
+
+- Reference page, sewing thread consumption calculator, retrieved 2026-12-14:
+  https://textileapex.com/sewing-thread-consumption-calculator/
+- AMANN, stitch types and sewing thread requirement, retrieved 2026-12-10:
+  https://www.amann.com/fileadmin/user_upload/AMANN_stitch_types_sewing_thread_requirement_EN_dp.pdf
+- AMANN, stitch types and thread consumption, retrieved 2026-12-10:
+  https://www.amann.com/knowledgehub/amann-wiki/industrial-stitch-types-explained-sewing-thread-consumption-and-iso-4915/
+- Coats, thread consumption, retrieved 2026-12-15: https://coats.com/en/?p=13061
+- Coats, T2T thread sheet (cone lengths), retrieved 2026-12-10:
+  https://cdn.coats.com/wp-content/uploads/Coats-T2T-Threads-One-Pager.pdf
+- American & Efird, Estimating Thread Consumption bulletin, retrieved 2026-12-15:
+  https://www.amefird.com/wp-content/uploads/2012/09/Estimating-Thread-Consumption-.pdf
+- Juki LK-1900A instruction manual (bartack, eyelet and belt-loop stitch counts), retrieved 2026-12-15:
+  https://manualmachine.com/juki/lk1900a/14988118-instruction-manual
+- Juki MB-1800 instruction manual (button stitch counts), retrieved 2026-12-15:
+  https://manualmachine.com/juki/mb1800/1212955-instruction-manual
+- Juki LBH-1790A catalog, retrieved 2026-12-15: https://www.juki.co.jp/industrial_e/download_e/catalog_e/lbh1790a.pdf
+- INTI, thread consumption note, retrieved 2026-12-10: https://app.inti.gob.ar/textil/consumoHilo.pdf
+- AUTEX Research Journal studies, retrieved 2026-12-10:
+  https://www.degruyterbrill.com/document/doi/10.2478/aut-2019-0022/html and
+  https://www.degruyterbrill.com/document/doi/10.2478/aut-2020-0044/pdf
+- Bag maker's guide (weighing before and after a run), retrieved 2026-12-16:
+  https://namphatplastic.com/en/how-to-accurately-calculate-the-amount-of-sewing-thread-required-for-1000-bags

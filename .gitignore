@@ -1,0 +1,7 @@
+# This machine's settings stay out of git; .env.example shows the names. See the README's Ports section.
+.env
+.env.*
+!.env.example
+
+# The local database: results and settings stay on this machine.
+backend/data/

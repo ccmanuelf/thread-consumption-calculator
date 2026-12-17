@@ -1,1 +1,145 @@
 # Thread consumption calculator
+
+Turns a list of sewing operations into thread quantities: yards (meters under the metric switch) per operation, per
+garment and per order for each thread item, pounds for the bill of materials, and whole cones to buy. It serves BOM
+usage or capacity planning, and shows where every value came from (default, entered, table, measured, mapped, derived
+or estimated). The formulas, defaults and their sources are in [SPEC.md](SPEC.md); the app explains them in its own
+User Guide tab, in English and Spanish.
+
+These are estimates, not measurements: real use depends on thread type, tension, machine and operator.
+
+## Install
+
+You need Node.js, at a version `frontend/package.json` allows, and uv 0.11.32 or later.
+
+```sh
+cd backend
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+
+cd ../frontend
+npm ci
+npm run test:browser-install
+```
+
+`uv venv` uses the Python version in `backend/.python-version` (3.13), and downloads it if needed. The browser for the
+tests goes inside `frontend/node_modules`. To run the app without its tests, `backend/requirements.txt` is enough.
+
+## Run
+
+The built page and the API together, on 127.0.0.1:8711:
+
+```sh
+cd frontend
+npm run build
+npm run backend
+```
+
+Then open http://127.0.0.1:8711. The backend serves the built page, so it stops at startup if `frontend/dist` isn't
+there.
+
+While working on the page, keep that backend running and start the page in a second terminal (port 5711); requests to
+`/api` go to the backend.
+
+```sh
+cd frontend
+npm run dev
+```
+
+### Solo and team
+
+- **Solo** (the default, `THREAD_MODE=solo`): no sign-in; the one person is Admin.
+- **Team** (`THREAD_MODE=team`): sign-in, with four roles. Reader views results; Creator enters inputs and runs;
+  PowerUser also changes settings, cone prices and costs; Admin also manages accounts. Only PowerUser and Admin see
+  cone prices and costs. Make the first Admin, then start the backend in team mode:
+
+  ```sh
+  cd backend
+  .venv/bin/python -m app.cli create-admin <user name>
+  cd ../frontend
+  THREAD_MODE=team npm run backend
+  ```
+
+  The password is typed at a prompt. More accounts are made in the app's Accounts tab.
+
+- **Host names.** The backend answers only when the page or browser names it as `localhost`, `127.0.0.1` or `::1`.
+  To reach it under another name, such as a team server behind a proxy, list the names in `THREAD_ALLOWED_HOSTS`,
+  comma separated (`THREAD_ALLOWED_HOSTS=thread.example`). Solo mode has no sign-in, so keep it on your own machine.
+
+### Where your data is kept
+
+Settings, the thread catalog, the event library and every saved result are in one SQLite file,
+`backend/data/thread.sqlite`, made on first run and never committed. Set `THREAD_DB` to a file path to use another
+one. On first run the settings load from `backend/app/seed_settings.json`, which holds published figures and two
+example thread items with no price: replace them with your own in the Settings tab. As far as the app's code shows,
+nothing leaves the machine: the backend listens on 127.0.0.1 and makes no outgoing call.
+
+## Ports
+
+The backend uses 8711 and the page 5711, with their defaults in `.env.example`. To change them on your machine, copy
+`.env.example` to `.env` at the repository's root and edit it. `.env` is not committed. A variable set in your shell
+wins over `.env`, for one run: `BACKEND_PORT=8811 npm run test:e2e`.
+
+## Test
+
+```sh
+cd backend
+.venv/bin/python -m pytest
+
+cd ../frontend
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+The backend tests include every known answer in SPEC.md and the User Guide's worked examples, read from the guide's
+own text. `npm run test:e2e` builds the page, starts the real backend with an empty database of its own and drives the
+page in a browser; it needs the backend's port free, so stop your own backend first.
+
+## Exports and the hand-off file
+
+Every saved result can be exported as CSV, XLSX, PDF and a JSON hand-off file, each a copy of that saved result.
+Creators and Readers get no cost column in any format, and the hand-off file never carries a rate or cost, whoever
+exports it.
+
+The hand-off file follows section 6 of the calculator conventions note v1.1
+(`docs/CONVENTIONS.md`), so
+another app can read it later; this app calls no other app while it runs. Its fields:
+
+- `format_version` (1), `conventions_version` ("1.1"), `calculator`, `app_version`.
+- `purpose`: `bom` (each material line is per piece) or `crp` (for the whole order).
+- `created_at`, `settings_version`, `order` (`name`, `quantity`, `unit`).
+- `work_lines`: empty in this calculator, since thread is a material and has no minutes.
+- `material_lines`: one per thread item, with `item`, `unit` and `quantity` (yards, or meters under the metric
+  switch), `pounds` (or `grams`), `waste_percent` and `source`.
+- `flags`: the result's warnings, by row.
+
+An example: [examples/handoff-example-order-1.json](examples/handoff-example-order-1.json), the User Guide's first
+example as a BOM export.
+
+## Adding or changing a dependency
+
+`DOCS-SOURCES.md` lists every direct dependency with the version it was checked at and its official docs. A change that
+adds a dependency, removes one or moves one to a new major version (a new minor one, for 0.x) updates its row in the
+same change: `npm test` fails until it does.
+
+## Updating the Python pins
+
+`backend/requirements.txt` and `backend/requirements-dev.txt` are generated from the two `.in` files with uv 0.11.32,
+with a cutoff that keeps out any release younger than two weeks.
+
+```sh
+cd backend
+# On Linux: CUTOFF="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+CUTOFF="$(date -u -v-14d +%Y-%m-%dT%H:%M:%SZ)"
+uv pip compile requirements.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements.txt
+uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements-dev.txt
+```
+
+## Author
+
+Manuel Campos.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
