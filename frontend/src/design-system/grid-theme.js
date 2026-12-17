@@ -1,4 +1,4 @@
-// Visual standard, batch 3: AG Grid theme. Approved by the owner, 2026-11-03.
+// Visual standard, batch 3: AG Grid theme. Approved by Manuel, 2026-11-03.
 // Its colors come from the batch 1 tokens (tokens.css), so light and dark follow the .dark class with no
 // second theme. For AG Grid Community 36 (Theming API). Rows are fixed at 32px (rule 4).
 import { themeQuartz } from 'ag-grid-community'

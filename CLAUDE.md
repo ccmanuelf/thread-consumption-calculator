@@ -11,8 +11,7 @@ buying. It serves BOM usage or capacity planning. Every value shows its source, 
 are saved add-only and export as CSV, XLSX, PDF and a JSON hand-off file. It runs solo (no sign-in, the one person is
 Admin) or in team mode with four roles; only PowerUser and Admin see cone prices and costs. `SPEC.md` holds the
 approved scope, formulas and known answers. The calculator conventions note v1.1 governs the stack, roles, saved
-results, exports, the hand-off file, units and ports; its word-for-word copy is left out of this repository until the
-owner settles a public text for it, because its current text names private places and planning ids.
+results, exports, the hand-off file, units and ports; its public edition is `docs/CONVENTIONS.md`.
 
 ## Definition of done
 

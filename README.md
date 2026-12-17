@@ -102,7 +102,8 @@ Every saved result can be exported as CSV, XLSX, PDF and a JSON hand-off file, e
 Creators and Readers get no cost column in any format, and the hand-off file never carries a rate or cost, whoever
 exports it.
 
-The hand-off file follows section 6 of the calculator conventions note v1.1, so
+The hand-off file follows section 6 of the calculator conventions note v1.1
+(`docs/CONVENTIONS.md`), so
 another app can read it later; this app calls no other app while it runs. Its fields:
 
 - `format_version` (1), `conventions_version` ("1.1"), `calculator`, `app_version`.
@@ -134,3 +135,7 @@ CUTOFF="$(date -u -v-14d +%Y-%m-%dT%H:%M:%SZ)"
 uv pip compile requirements.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements.txt
 uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements-dev.txt
 ```
+
+## Author
+
+Manuel Campos.

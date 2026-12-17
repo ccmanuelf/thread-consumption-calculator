@@ -1,6 +1,6 @@
 """Who is asking, and what they may do.
 
-Two modes (conventions note 1.1, section 1). Solo: no sign-in, the one person is Admin. Team: sign-in, four roles.
+Two modes (conventions note 1.1, section 3). Solo: no sign-in, the one person is Admin. Team: sign-in, four roles.
 Passwords are hashed with scrypt; a sign-in token lives only in an HttpOnly cookie and only its hash is stored.
 """
 

@@ -1,4 +1,4 @@
-"""Exports of a saved result: CSV, XLSX, PDF and the JSON hand-off file (conventions note 1.1, section 3).
+"""Exports of a saved result: CSV, XLSX, PDF and the JSON hand-off file (conventions note 1.1, section 6).
 
 An export is a copy of a saved result, never a new calculation. Rates and costs appear only for PowerUser and Admin,
 and the hand-off file never carries them, whoever exports it.

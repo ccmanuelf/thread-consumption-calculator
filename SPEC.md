@@ -250,7 +250,7 @@ makes no outgoing call. Exports are files the user downloads.
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.1.
+Follows Calculator conventions note v1.1 (public edition: `docs/CONVENTIONS.md`).
 
 Delivery rung: 1 user space, no admin.
 Licence: the owner's call, by the portfolio rule; not decided in this spec.

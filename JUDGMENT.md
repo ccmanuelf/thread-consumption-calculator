@@ -52,3 +52,15 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     the starter's unused grid and chart parts stay, because they are the approved visual standard every app from the
     starter carries; a browser test for the machine picker is not added, because the picker is covered by a unit test
     and the mapping by backend tests.
+
+- **2026-12-17 — The conventions note's public edition added, and the author's name restored** (the first pull
+  request)
+  - Produced: the conventions note had been held back from the first push, and two visual standard headers said "the
+    owner" in place of the author's name.
+  - Wrong: nothing in the code; the repository lacked the note its files cite, and the owner said on 2026-12-17 that
+    public text names no company or client but keeps his name as the author.
+  - Caught by: the owner's answer on how public text should read.
+  - Decision: `docs/CONVENTIONS.md` is a public edition of the note v1.1: the same rules, with no company, client,
+    private place or planning record, and the author named. CLAUDE.md, SPEC.md and README.md link it; the two headers
+    name the author again; two code comments that cited the wrong section of the note now cite sections 3 and 6.
+    Settled by the agent as wording, after the private-data scan.
