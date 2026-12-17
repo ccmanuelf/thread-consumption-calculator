@@ -22,7 +22,8 @@ const editable = computed(() => props.answer.editable)
 const showsPrices = computed(() => (draft.value.catalog ?? []).some((item: Record<string, unknown>) => 'cone_price' in item))
 
 watch(() => props.answer, (answer) => {
-  draft.value = structuredClone(answer.settings)
+  // A JSON copy: the settings are plain JSON, and structuredClone refuses the reactive proxy the prop arrives in.
+  draft.value = JSON.parse(JSON.stringify(answer.settings))
   json.value = JSON.stringify(answer.settings, null, 2)
 }, { immediate: true })
 

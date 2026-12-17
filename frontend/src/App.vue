@@ -68,7 +68,7 @@ onMounted(load)
     </p>
     <SignIn v-else-if="me && !signedIn" :needs-admin="me.needs_admin" @signed-in="load" />
     <Tabs v-else-if="me && settings" v-model="tab" :unmount-on-hide="false">
-      <TabsList>
+      <TabsList class="max-w-full flex-wrap group-data-horizontal/tabs:h-auto">
         <TabsTrigger v-if="canRun" value="run">
           {{ t('tabs.run') }}
         </TabsTrigger>

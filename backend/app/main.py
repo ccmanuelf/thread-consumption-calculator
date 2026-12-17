@@ -3,7 +3,10 @@
 Every route here has a caller in the page (frontend/src/api.ts); none is left for later.
 """
 
+import base64
+import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import SplitResult, urlsplit
@@ -26,9 +29,21 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                                "font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
+    "Content-Security-Policy": ("default-src 'self'; script-src 'self'{scripts}; img-src 'self' data:; "
+                                "style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-ancestors 'none'; "
+                                "base-uri 'none'; form-action 'self'"),
 }
+
+
+def inline_script_hashes(frontend_dist: Path) -> list[str]:
+    """The CSP hash of each inline script in the built page (the dark-mode script that runs before the first paint),
+    so the policy allows exactly those scripts and no other inline code."""
+    index = frontend_dist / "index.html"
+    if not index.is_file():
+        return []
+    page = index.read_text(encoding="utf-8")
+    return [f"'sha256-{base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()}'"
+            for body in re.findall(r"<script>(.*?)</script>", page, re.S)]
 EXPORT_TYPES = {"csv": "text/csv; charset=utf-8",
                 "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "pdf": "application/pdf", "json": "application/json"}
@@ -95,6 +110,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     address_limiter = auth.RateLimiter(auth.MAX_ADDRESS_FAILURES)
     hosts = auth.allowed_hosts()
     run_mode = run_mode or auth.mode()
+    scripts = "".join(f" {h}" for h in inline_script_hashes(frontend_dist))
+    headers = {**SECURITY_HEADERS,
+               "Content-Security-Policy": SECURITY_HEADERS["Content-Security-Policy"].format(scripts=scripts)}
     if run_mode not in ("solo", "team"):
         raise ValueError("The mode is solo or team")
 
@@ -113,7 +131,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
                 return JSONResponse({"detail": "Cross-site requests are refused"}, status_code=403)
         response = await call_next(request)
-        for name, value in SECURITY_HEADERS.items():
+        for name, value in headers.items():
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"

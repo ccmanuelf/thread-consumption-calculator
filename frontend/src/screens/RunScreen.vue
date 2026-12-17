@@ -140,7 +140,7 @@ async function run() {
             {{ t('run.remove') }}
           </Button>
         </div>
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-6">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 [&>*]:min-w-0">
           <Field v-slot="{ id }" :label="t('run.name')">
             <Input :id="id" v-model="row.name" />
           </Field>
@@ -251,7 +251,7 @@ async function run() {
       </p>
       <div v-for="(change, index) in changes" :key="index" class="mb-2 flex flex-wrap items-end gap-2">
         <Field v-slot="{ id }" :label="t('run.oneRun.path')">
-          <Input :id="id" v-model="change.path" class="w-80" placeholder="catalog.needle-example.waste_percent" />
+          <Input :id="id" v-model="change.path" class="w-full sm:w-80" placeholder="catalog.needle-example.waste_percent" />
         </Field>
         <Field v-slot="{ id }" :label="t('run.oneRun.value')">
           <Input :id="id" v-model="change.value" class="w-32" />

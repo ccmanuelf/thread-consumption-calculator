@@ -1,9 +1,12 @@
 """Findings of the security audit, each pinned by a test through the real server."""
 
+import base64
 import copy
+import hashlib
 import http.client
 import io
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -13,7 +16,7 @@ from openpyxl import load_workbook
 
 from app import auth
 from app.consumption import MAX_NUMBER, RunError, calculate
-from app.main import create_app, host_name
+from app.main import create_app, host_name, inline_script_hashes
 from app.settings_check import check_settings
 from app.store import Store
 from tests.conftest import serve
@@ -178,3 +181,31 @@ def test_one_address_is_stopped_after_many_failures_across_names(own_team_server
         assert status == 401
     status, _ = client.json("POST", "/api/session", {"username": "admin-person", "password": "admin-password-1"})
     assert status == 429
+
+
+def test_the_policy_allows_the_page_inline_script_by_its_hash_and_nothing_else(tmp_path: Path) -> None:
+    # The page's dark-mode script runs before the first paint, inline; the policy names its hash, so that script runs
+    # and no other inline script does.
+    body = "document.documentElement.classList.add('dark')"
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(f"<!doctype html><head><script>{body}</script></head>"
+                                     "<script type=\"module\" src=\"/assets/app.js\"></script>")
+    expected = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+    assert inline_script_hashes(dist) == [f"'sha256-{expected}'"]
+    for app_server in serve(create_app(dist, Store(f"sqlite:///{tmp_path / 'thread.sqlite'}"), "solo")):
+        _, headers, _ = Client(app_server).call("GET", "/")
+        policy = headers["content-security-policy"]
+        assert f"script-src 'self' 'sha256-{expected}';" in policy
+        assert "unsafe-inline" not in policy.split("script-src")[1].split(";")[0]
+
+
+def test_a_page_with_no_inline_script_allows_only_its_own_files(server: tuple[str, int]) -> None:
+    _, headers, _ = Client(server).call("GET", "/api/health")
+    assert "script-src 'self';" in headers["content-security-policy"]
+
+
+def test_the_real_page_has_exactly_one_inline_script() -> None:
+    # The source page, as Vite copies it; the hash above is taken from the built copy of this file.
+    page = (Path(__file__).resolve().parents[2] / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert len(re.findall(r"<script>(.*?)</script>", page, re.S)) == 1

@@ -36,22 +36,6 @@ watchEffect(() => {
             :label="t(health === 'connected' ? 'shell.apiConnected' : 'shell.apiUnreachable')"
           />
         </div>
-        <slot name="actions" />
-        <ToggleGroup
-          v-model="units"
-          type="single"
-          variant="outline"
-          size="sm"
-          :aria-label="t('shell.units')"
-          data-testid="units"
-        >
-          <ToggleGroupItem value="us" :aria-label="t('shell.us')">
-            yd · lb
-          </ToggleGroupItem>
-          <ToggleGroupItem value="metric" :aria-label="t('shell.metric')">
-            m · g
-          </ToggleGroupItem>
-        </ToggleGroup>
         <ToggleGroup
           v-model="language"
           type="single"
@@ -77,6 +61,26 @@ watchEffect(() => {
         </Button>
       </div>
     </header>
+    <!-- The units switch and the team-mode account controls sit in their own bar, so the app bar keeps the
+         starter's fit at phone width: title, API status, language and theme. -->
+    <div class="flex flex-wrap items-center justify-end gap-2 border-b border-border bg-card px-4 py-2">
+      <slot name="actions" />
+      <ToggleGroup
+        v-model="units"
+        type="single"
+        variant="outline"
+        size="sm"
+        :aria-label="t('shell.units')"
+        data-testid="units"
+      >
+        <ToggleGroupItem value="us" :aria-label="t('shell.us')">
+          yd · lb
+        </ToggleGroupItem>
+        <ToggleGroupItem value="metric" :aria-label="t('shell.metric')">
+          m · g
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </div>
     <main class="flex-1 p-4">
       <TooltipProvider>
         <slot />
