@@ -253,7 +253,7 @@ makes no outgoing call. Exports are files the user downloads.
 Follows Calculator conventions note v1.1 (public edition: `docs/CONVENTIONS.md`).
 
 Delivery rung: 1 user space, no admin.
-Licence: the owner's call, by the portfolio rule; not decided in this spec.
+Licence: MIT (`LICENSE`), the owner's choice on 2026-12-17.
 Interface language: US English and Spanish, switchable. The engine's messages, flags and trace are English only.
 Platforms: Linux (this build's checks and CI, Ubuntu); Chromium for the browser tests. macOS install not yet tried.
 Web interface: follows the visual standard; started from the web starter.

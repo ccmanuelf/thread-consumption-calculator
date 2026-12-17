@@ -139,3 +139,7 @@ uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOF
 ## Author
 
 Manuel Campos.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
