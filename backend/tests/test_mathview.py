@@ -1,0 +1,128 @@
+"""The math behind every number: each formula, worked from the numbers as they are shown, lands on the number the
+calculation produced, at the decimals it is shown with (visual standard rule 16; conventions note v1.3, section 8)."""
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from app import mathview
+from app.consumption import calculate
+
+SEED = json.loads((Path(__file__).resolve().parents[1] / "app" / "seed_settings.json").read_text())
+
+
+def settings(priced: bool = True) -> dict:
+    s = copy.deepcopy(SEED)
+    for k, item in enumerate(s["catalog"], start=1):
+        item["cone_price"] = 10.0 * k if priced else None
+    return s
+
+
+def seam(cls="301", length=(150, "cm"), count=20, density=(12, "SPI"), thickness=(0.0394, "in"), **extra):
+    op = {"kind": "seam", "name": f"Seam {cls}", "stitch_class": cls, "length": {"value": length[0], "unit": length[1]},
+          "count": count, "density": {"value": density[0], "unit": density[1]},
+          "thickness": {"value": thickness[0], "unit": thickness[1]}, "needle_item": "needle-example",
+          "looper_item": "looper-example"}
+    op.update(extra)
+    return op
+
+
+def event(event_id, count=4):
+    return {"kind": "event", "event": event_id, "count": count, "needle_item": "needle-example",
+            "looper_item": "looper-example"}
+
+
+EVENTS = [e["id"] for e in SEED["events"]]
+CLASSES = sorted(set(SEED["coefficients"]["rows"]) | set(SEED["safety"]))
+
+CASES = {
+    "worked example": [seam()],
+    "every class": [seam(c, length=(37.25, "in"), count=1) for c in CLASSES],
+    "metric inputs": [seam("504", length=(0.83, "m"), density=(4, "st/cm"), thickness=(1.5, "mm"))],
+    "yards and mm": [seam("401", length=(1.7, "yd"), density=(5.5, "st/cm"), thickness=(2, "mm"))],
+    "table path": [seam(c, ratio_path="table") for c in ("301", "401", "504", "516", "602", "605")],
+    "measured ratio": [seam("602", ratio_path="measured", measured={"method": "ratio", "ratio": 11.76})],
+    "unravel": [seam("401", ratio_path="measured",
+                     measured={"method": "unravel", "sample": {"value": 10, "unit": "cm"},
+                               "needle": {"value": 25.1, "unit": "cm"}, "looper": {"value": 33.4, "unit": "cm"}})],
+    "weighing": [seam("301", ratio_path="measured",
+                      measured={"method": "weighing", "sewn": {"value": 50, "unit": "m"},
+                                "needle_grams": 3.1, "looper_grams": 2.2})],
+    "every event": [event(e, 3) for e in EVENTS],
+    "seams and events": [seam(), seam("516", length=(84, "cm"), count=2), event(EVENTS[0], 6)],
+    "one item for both": [dict(seam("401"), looper_item="needle-example")],
+}
+QUANTITIES = (1, 1200, 99999)
+
+
+def run(ops, quantity, priced=True):
+    s = settings(priced)
+    return calculate({"order": {"name": "Test", "quantity": quantity}, "operations": ops}, s), s
+
+
+@pytest.mark.parametrize("units", ["us", "metric"])
+@pytest.mark.parametrize("quantity", QUANTITIES)
+@pytest.mark.parametrize("case", list(CASES))
+def test_every_formula_lands_on_the_calculated_number(case, quantity, units):
+    results, s = run(CASES[case], quantity)
+    b = mathview.build(results, "en", units, shows_costs=True)
+    checked = 0
+    for step in b.steps:
+        for f in step["formulas"]:
+            # The chain uses shown numbers, so the last shown digit may differ from the exact figure by one, and a
+            # per-garment figure shown to 6 decimals carries its rounding into the order total.
+            unit = 10.0 ** -(f.decimals if f.decimals is not None else 9)
+            assert abs(f.value - f.exact) <= unit + 1e-6 * abs(f.exact), \
+                f"{case}: {f.label} = {f.value}, calculated {f.exact}"
+            checked += 1
+    assert checked >= 8
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_the_answer_matches_the_results_at_its_decimals(case):
+    results, s = run(CASES[case], 1200)
+    by_code = {f.code: f.value for st in mathview.build(results, "en", "us", True).steps for f in st["formulas"]}
+    assert by_code["total_garment"] == round(sum(i["per_garment_yd"] for i in results["items"]), 2)
+    assert by_code["total_cones"] == sum(i["cones_to_buy"] for i in results["items"])
+    assert by_code["total_cost_cones"] == round(sum(i["cost"]["cones_to_buy"] for i in results["items"]), 2)
+
+
+def test_every_group_and_name_sits_in_parentheses():
+    results, s = run(CASES["worked example"], 1)
+    ratio = next(f for st in mathview.build(results, "en", "us", True).steps for f in st["formulas"]
+                 if f.code == "ratio_r1")
+    p = ratio.parts("en")
+    assert mathview.as_text(p["formula"]) == (
+        "Thread per seam length, row 1 = ((Coefficient A, class 301, row 1) + ((Coefficient B, class 301, row 1) × "
+        "((Material thickness, row 1 (mm)) ÷ (Stitch length, row 1 (mm)))))")
+    assert mathview.as_text(p["values"]) == "= ((1.9) + ((1.8) × ((1.00076) ÷ (2.116667)))) = 2.75104"
+
+
+def test_costs_stay_out_for_everyday_users():
+    results, s = run(CASES["worked example"], 100)
+    keys = [st["key"] for st in mathview.build(results, "en", "us", shows_costs=False).steps]
+    assert "cost" not in keys
+    codes = [f.code for st in mathview.build(results, "en", "us", False).steps for f in st["formulas"]]
+    assert not any(c.startswith(("cost", "cone_price", "total_cost")) for c in codes)
+
+
+def test_no_price_means_no_cost_step():
+    results, s = run(CASES["worked example"], 100, priced=False)
+    assert "cost" not in [st["key"] for st in mathview.build(results, "en", "us", True).steps]
+
+
+def test_spanish_words():
+    results, s = run(CASES["worked example"], 1)
+    titles = [st["title"] for st in mathview.steps(results, "es", "metric", True)]
+    assert titles[0] == "Fila 1: Seam 301, clase 301"
+    assert "Todos los hilos juntos" in titles
+
+
+def test_excel_formula_uses_names_and_keeps_parentheses():
+    results, s = run(CASES["worked example"], 1)
+    f = next(f for st in mathview.build(results, "en", "us", True).steps for f in st["formulas"]
+             if f.code == "ratio_r1")
+    names = {q: q for q in ("coef_a_r1", "coef_b_r1", "t_mm_r1", "s_mm_r1")}
+    assert mathview.excel(f.term, names) == "((coef_a_r1)+((coef_b_r1)*((t_mm_r1)/(s_mm_r1))))"

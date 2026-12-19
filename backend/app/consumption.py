@@ -49,6 +49,9 @@ class OpResult:
     values: list[dict[str, Any]] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     trace: list[str] = field(default_factory=list)
+    # The numbers the math view writes out (mathview.py): the inputs as typed, with their units, and each step's
+    # coefficients. Nothing here changes a result.
+    basis: dict[str, Any] = field(default_factory=dict)
 
 
 def plain_number(value: Any) -> bool:
@@ -360,6 +363,11 @@ class Calculator:
         s_mm = stitch_length_mm(*density)
         t_mm = thickness_in_mm(*thickness)
         st_per_cm = 10 / s_mm
+        length = raw.get("length")
+        op.basis.update({"length_value": length.get("value"), "length_unit": length.get("unit"), "length_m": length_m,
+                         "count": count, "density": density[0], "density_unit": density[1], "s_mm": s_mm,
+                         "thickness": thickness[0], "thickness_unit": thickness[1], "t_mm": t_mm,
+                         "st_per_cm": st_per_cm})
         op.trace.append(f"s = {s_mm:.4f} mm ({st_per_cm:.4f} st/cm); t = {t_mm:.5f} mm")
         try:
             if path == "parametric":
@@ -399,6 +407,10 @@ class Calculator:
             factor = safety["factor"]
             ratio = total * factor
             positions = {p: sum(r * sh[p] for _, r, sh in parts) / total for p in POSITIONS}
+            op.basis.update({"ratio_kind": "safety", "factor": factor, "table": coefficients["name"],
+                             "parts": [{"class": part, "A": coefficients["rows"][part]["A"],
+                                        "B": coefficients["rows"][part]["B"], "ratio": r, "shares": sh}
+                                       for part, r, sh in parts]})
             op.trace.append(" + ".join(f"R{part} {r:.4f}" for part, r, _ in parts)
                             + f" = {total:.4f}; × factor {factor:g} = {ratio:.4f}")
             self._value(op, "ratio", ratio, "m/m", "derived",
@@ -408,6 +420,7 @@ class Calculator:
             return ratio, positions
         ratio = parametric_ratio(coefficients, stitch_class, s_mm, t_mm)
         row = coefficients["rows"][stitch_class]
+        op.basis.update({"ratio_kind": "parametric", "A": row["A"], "B": row["B"], "table": coefficients["name"]})
         op.trace.append(f"R = A + B × t / s = {row['A']:g} + {row['B']:g} × {t_mm:.5f} / {s_mm:.4f} = {ratio:.4f}")
         self._value(op, "ratio", ratio, "m/m", "table", "R = A + B × t / s", table=coefficients["name"])
         shares, share_table = self._shares_for(stitch_class, st_per_cm)
@@ -428,6 +441,7 @@ class Calculator:
                            "no number is given and no neighboring class is used")
         ratio = row["ratio"]
         shares = {"needle": row["needle"], "looper": row["looper"], "cover": row.get("cover", 0)}
+        op.basis.update({"ratio_kind": "table", "table": table["name"], "basis_st_per_cm": table["basis_st_per_cm"]})
         self._value(op, "ratio", ratio, "m/m", "table", f"published at {table['basis_st_per_cm']:g} st/cm",
                     table=table["name"])
         self._value(op, "shares", shares, "%", "table", table=table["name"])
@@ -461,6 +475,7 @@ class Calculator:
             self._value(op, "shares", {p: round(v, 4) for p, v in shares.items()}, "%", "table", table=share_table)
             op.trace.append(f"R = {ratio:g}, measured")
             op.flags.append("measured ratio, used for this run only until a PowerUser or Admin approves it")
+            op.basis.update({"ratio_kind": "measured_ratio"})
             return ratio, shares
         if method == "library":
             entry = next((m for m in self.s["measured_library"] if m["id"] == measured.get("id")), None)
@@ -475,6 +490,7 @@ class Calculator:
             self._value(op, "ratio", entry["ratio"], "m/m", "measured", entry.get("note", ""), table=entry["name"])
             self._value(op, "shares", shares, "%", "measured", table=entry["name"])
             op.trace.append(f"R = {entry['ratio']:.4f} from the approved measurement {entry['name']}")
+            op.basis.update({"ratio_kind": "library", "entry": entry["name"]})
             if entry.get("weighed"):
                 op.weighed = True
                 op.flags.append("measured by weighing: waste is included, so no waste % is added to it")
@@ -499,6 +515,7 @@ class Calculator:
                 return None
             ratio = total / sample
             shares = {p: lengths.get(p, 0) / total * 100 for p in POSITIONS}
+            op.basis.update({"ratio_kind": "unravel", "sample_m": sample, "lengths_m": lengths})
             self._value(op, "ratio", ratio, "m/m", "measured", "unraveled thread ÷ sample length, this run only")
             self._value(op, "shares", {p: round(v, 4) for p, v in shares.items()}, "%", "measured")
             op.trace.append(" + ".join(f"{p} {v:g} m" for p, v in lengths.items())
@@ -533,6 +550,8 @@ class Calculator:
                 meters[p] = sm.meters_from_grams(g, tex)
             total = sum(meters.values())
             ratio = total / sewn
+            op.basis.update({"ratio_kind": "weighing", "sewn_m": sewn, "grams": grams,
+                             "tex": {p: self.catalog[items[p]]["tex"] for p in grams}, "meters": meters})
             shares = {p: meters.get(p, 0) / total * 100 for p in POSITIONS}
             self._value(op, "ratio", ratio, "m/m", "measured", "by weighing; waste included, no waste % added")
             self._value(op, "shares", {p: round(v, 4) for p, v in shares.items()}, "%", "measured")
@@ -566,6 +585,7 @@ class Calculator:
             return None
         op.items = items
         op.net_m = event["value_m"] * count
+        op.basis.update({"value_m": event["value_m"], "count": count})
         op.positions = {p: op.net_m * shares[p] / 100 for p in POSITIONS}
         if not self._check_second_item(problems, where, op):
             return None
@@ -683,7 +703,8 @@ class Calculator:
             "operations": [
                 {"row": op.row, "name": op.name, "kind": op.kind, "stitch_class": op.stitch_class, "path": op.path,
                  "ratio": op.ratio, "net_m": op.net_m, "positions": op.positions, "items": op.items,
-                 "weighed": op.weighed, "values": op.values, "flags": op.flags, "trace": op.trace}
+                 "weighed": op.weighed, "values": op.values, "flags": op.flags, "trace": op.trace,
+                 "basis": op.basis}
                 for op in ops
             ],
             "positions_total_m": {p: sum(op.positions[p] for op in ops) for p in POSITIONS},

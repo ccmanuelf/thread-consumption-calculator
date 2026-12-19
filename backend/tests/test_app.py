@@ -49,7 +49,7 @@ def test_the_built_frontend_is_served(server: tuple[str, int]) -> None:
 def test_the_app_has_exactly_the_routes_the_page_calls(site: Path) -> None:
     # Each of these has its caller in frontend/src/api.ts; tests/unit/api-routes.test.ts checks that side.
     routes = sorted({route.path for route in create_app(site).routes if isinstance(route, APIRoute)})
-    assert routes == sorted(["/api/health", "/api/me", "/api/session", "/api/settings", "/api/measured", "/api/runs",
+    assert routes == sorted(["/api/health", "/api/me", "/api/session", "/api/settings", "/api/measured", "/api/preview", "/api/runs",
                              "/api/runs/{result_id}", "/api/runs/{result_id}/export", "/api/last-inputs",
                              "/api/users", "/api/users/{user_id}"])
 

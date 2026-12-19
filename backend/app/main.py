@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import auth, exports
+from app import auth, exports, mathview
 from app.consumption import (RunError, apply_one_run_changes, calculate, differences, strip_cost_changes,
                              strip_costs)
 from app.settings_check import check_settings, strip_setting_costs
@@ -152,11 +152,36 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             return user
         return check
 
-    def for_viewer(saved: dict[str, Any], user: auth.Who) -> dict[str, Any]:
-        if user.sees_costs:
-            return saved
-        return {**saved, "results": strip_costs(saved["results"]),
-                "one_run_changes": strip_cost_changes(saved["one_run_changes"])}
+    def for_viewer(saved: dict[str, Any], user: auth.Who, lang: str = "en", units: str = "us") -> dict[str, Any]:
+        """A result as this person may see it, with the math behind every number in their language and units."""
+        shown = saved if user.sees_costs else {**saved, "results": strip_costs(saved["results"]),
+                                               "one_run_changes": strip_cost_changes(saved["one_run_changes"])}
+        return {**shown, "math": mathview.steps(shown["results"], lang, units, user.sees_costs)}
+
+    def calculated(body: "RunRequest", user: auth.Who) -> tuple[int, dict[str, Any]]:
+        """One run's results with the settings it used; nothing is saved here."""
+        operations = body.inputs.get("operations")
+        if isinstance(operations, list) and len(operations) > MAX_OPERATIONS:
+            raise HTTPException(422, [f"A run takes at most {MAX_OPERATIONS} operations"])
+        if body.one_run_changes and not user.at_least("poweruser"):
+            raise HTTPException(403, "Only a PowerUser or Admin may change a setting for one run")
+        version, settings = store.latest_settings()
+        try:
+            used = apply_one_run_changes(settings, body.one_run_changes) if body.one_run_changes else settings
+        except RunError as error:
+            raise HTTPException(422, error.problems) from error
+        problems = check_settings(used)
+        if problems:
+            raise HTTPException(422, problems)
+        try:
+            results = calculate(body.inputs, used)
+        except RunError as error:
+            raise HTTPException(422, error.problems) from error
+        # The result lists every value that differs from the seed defaults (conventions note 1.1, section 4),
+        # and the one-run changes on their own, so a reader sees what this run used.
+        results["settings_differences"] = differences(store.seed(), used)
+        results["one_run_changes"] = body.one_run_changes
+        return version, results
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -245,32 +270,22 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     # ----- runs and saved results -----
 
+    @app.post("/api/preview")
+    def preview(body: RunRequest, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
+                user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
+        """The live answer while the person types: calculated, never saved."""
+        version, results = calculated(body, user)
+        return for_viewer({"id": None, "created_at": None, "created_by": user.username, "settings_version": version,
+                           "inputs": body.inputs, "one_run_changes": body.one_run_changes, "results": results},
+                          user, lang, units)
+
     @app.post("/api/runs")
-    def run(body: RunRequest, user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
-        operations = body.inputs.get("operations")
-        if isinstance(operations, list) and len(operations) > MAX_OPERATIONS:
-            raise HTTPException(422, [f"A run takes at most {MAX_OPERATIONS} operations"])
-        if body.one_run_changes and not user.at_least("poweruser"):
-            raise HTTPException(403, "Only a PowerUser or Admin may change a setting for one run")
-        version, settings = store.latest_settings()
-        try:
-            used = apply_one_run_changes(settings, body.one_run_changes) if body.one_run_changes else settings
-        except RunError as error:
-            raise HTTPException(422, error.problems) from error
-        problems = check_settings(used)
-        if problems:
-            raise HTTPException(422, problems)
-        try:
-            results = calculate(body.inputs, used)
-        except RunError as error:
-            raise HTTPException(422, error.problems) from error
-        # The result lists every value that differs from the seed defaults (conventions note 1.1, section 4),
-        # and the one-run changes on their own, so a reader sees what this run used.
-        results["settings_differences"] = differences(store.seed(), used)
-        results["one_run_changes"] = body.one_run_changes
+    def run(body: RunRequest, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
+            user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
+        version, results = calculated(body, user)
         store.keep_last_inputs(user.username, body.inputs)
         saved = store.save_result(user.username, version, body.inputs, body.one_run_changes, results)
-        return for_viewer(saved, user)
+        return for_viewer(saved, user, lang, units)
 
     @app.get("/api/runs")
     def list_runs(user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
@@ -283,8 +298,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return saved
 
     @app.get("/api/runs/{result_id}")
-    def get_run(result_id: int, user: auth.Who = Depends(who)) -> dict[str, Any]:
-        return for_viewer(find(result_id), user)
+    def get_run(result_id: int, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
+                user: auth.Who = Depends(who)) -> dict[str, Any]:
+        return for_viewer(find(result_id), user, lang, units)
 
     @app.get("/api/runs/{result_id}/export")
     def export(result_id: int, format: Literal["csv", "xlsx", "pdf", "json"],
