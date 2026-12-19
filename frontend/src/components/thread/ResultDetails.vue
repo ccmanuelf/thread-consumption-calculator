@@ -271,7 +271,7 @@ h4 { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
 .muted { color: var(--muted-foreground); font-size: 14px; }
 .mread { font-size: 14px; color: var(--muted-foreground); margin: 0 0 8px; max-width: 70ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.dchip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); }
+.dchip { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .dchip b { color: var(--foreground); font-weight: 600; }
 .wl { margin: 0; padding-left: 20px; font-size: 15px; }
 .wl li { margin: 4px 0; }

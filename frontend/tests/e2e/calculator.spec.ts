@@ -272,7 +272,11 @@ test.describe('at the narrowest phone width', () => {
         await page.getByRole('button', { name: 'Spanish' }).click()
       await expect(editor(page).locator('li').first()).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      expect(overflow).toBe(0)
+      // On a failure, name the elements that reach past the screen's edge, so the cause is in the report.
+      const wide = overflow === 0 ? [] : await page.evaluate(() => [...document.querySelectorAll('body *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+        .slice(-6).map(el => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}[${el.getAttribute('data-testid') ?? ''}]`))
+      expect(overflow, wide.join(' | ')).toBe(0)
     })
   }
 })
