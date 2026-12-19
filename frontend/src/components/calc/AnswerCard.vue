@@ -52,12 +52,15 @@ watch(() => props.value, (now, before) => {
 })
 
 onMounted(() => {
-  if (typeof IntersectionObserver !== 'function' || !number.value)
+  if (typeof IntersectionObserver !== 'function')
     return
+  // Made even while there is no answer yet (an answer worked out by the server arrives after the card mounts), so the
+  // number is watched as soon as it appears.
   observer = new IntersectionObserver(([entry]) => {
     showSlim.value = !entry.isIntersecting && entry.boundingClientRect.top < 0
   })
-  observer.observe(number.value)
+  if (number.value)
+    observer.observe(number.value)
 })
 // The number leaves the page while there is no answer and comes back as a new element: watch the new one.
 watch(number, (el, old) => {
