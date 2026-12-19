@@ -44,23 +44,25 @@ test('the API status sits in a live region that is there before the answer arriv
 test('rule 10: the theme toggle sets .dark and survives a reload', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator(html)).not.toHaveClass(/dark/)
+  const dark = page.getByRole('button', { name: 'Dark', exact: true })
+  await expect(dark).toHaveAttribute('aria-pressed', 'false')
 
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await dark.click()
   await expect(page.locator(html)).toHaveClass(/dark/)
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 18, 24)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 16, 22)')
 
   await page.reload()
   await expect(page.locator(html)).toHaveClass(/dark/)
-  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible()
+  await expect(dark).toHaveAttribute('aria-pressed', 'true')
 
-  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await dark.click()
   await page.reload()
   await expect(page.locator(html)).not.toHaveClass(/dark/)
 })
 
 test('rule 10: a reload in dark mode is already dark on first paint', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await expect(page.locator(html)).toHaveClass(/dark/)
 
   // Hold the app's script back until the test has looked, so only the page itself can have set the class by then.
@@ -83,7 +85,7 @@ test('rule 10: a reload in dark mode is already dark on first paint', async ({ p
 
   expect(atFirstPaint.appRan).toBe(false)
   expect(atFirstPaint.dark).toBe(true)
-  expect(atFirstPaint.background).toBe('rgb(15, 18, 24)')
+  expect(atFirstPaint.background).toBe('rgb(13, 16, 22)')
   await expect(page.locator('h1')).toBeVisible()
 })
 
@@ -104,7 +106,7 @@ test('with storage blocked, the app opens in light and the toggle still works', 
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
   await expect(page.locator(html)).not.toHaveClass(/dark/)
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await expect(page.locator(html)).toHaveClass(/dark/)
   expect(errors).toEqual([])
 })
@@ -115,34 +117,38 @@ test.describe('with a system set to dark', () => {
   test('rule 10: the app still opens in light mode', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator(html)).not.toHaveClass(/dark/)
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(244, 245, 247)')
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   })
 })
 
 test('the language switch changes the text and survives a reload', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator(html)).toHaveAttribute('lang', 'en')
-  await expect(page.getByRole('button', { name: 'Calculate', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
-  await expect(page.getByRole('button', { name: 'Calcular', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Calcular', exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Resultados guardados' })).toBeVisible()
   await expect(page).toHaveTitle('Calculadora de consumo de hilo')
 
   await page.reload()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
-  await expect(page.getByRole('button', { name: 'Calcular', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Calcular', exact: true })).toBeVisible()
 })
 
-test('Inter really loads, in the three weights the tokens use', async ({ page }) => {
+test('Source Sans 3 and Archivo really load, in the weights the page uses', async ({ page }) => {
   await page.goto('/')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  const loaded = await page.evaluate(() => [...document.fonts]
-    .filter(font => font.family.replace(/["']/g, '') === 'Inter' && font.status === 'loaded')
-    .map(font => font.weight))
-  expect(new Set(loaded)).toEqual(new Set(['400', '500', '600']))
-  await expect(page.locator('body')).toHaveCSS('font-family', /^Inter/)
+  const loaded = (family: string) => page.evaluate(name => [...document.fonts]
+    .filter(font => font.family.replace(/["']/g, '') === name && font.status === 'loaded')
+    .map(font => font.weight), family)
+  // A browser fetches a face only when text uses it, so these are the weights this page shows.
+  expect(new Set(await loaded('Source Sans 3'))).toEqual(new Set(['400', '500', '600', '700']))
+  expect(await loaded('Archivo')).toEqual(expect.arrayContaining(['700', '800']))
+  await expect(page.locator('body')).toHaveCSS('font-family', /^"Source Sans 3"/)
+  await expect(page.locator('h1')).toHaveCSS('font-family', /^Archivo/)
 })
 
 test('the page loads with nothing in the console', async ({ page }) => {

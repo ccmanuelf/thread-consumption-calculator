@@ -3,30 +3,43 @@ import { expect, test } from '@playwright/test'
 
 // The calculator through its real wiring: the page, the API, the engine and the SQLite file, started by
 // playwright.config.ts on a database of its own. The worked example is the User Guide's first one (SPEC, known answer 1).
+// Tests share that database, so none relies on what another saved: each starts from the sample or from its own order.
 
 test.describe.configure({ mode: 'serial' })
 
 const editor = (page: Page) => page.getByTestId('operations-editor')
 const row = (page: Page, n: number) => editor(page).locator(`li[data-row="${n}"]`)
+const field = (target: Locator, key: string) => target.locator(`[data-key="${key}"]`)
 
-async function startEmpty(page: Page) {
-  await page.addInitScript(() => localStorage.setItem('units', 'metric'))
+async function open(page: Page, units: 'us' | 'metric' = 'metric') {
+  await page.addInitScript(u => localStorage.setItem('units', u), units)
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Calculate', exact: true })).toBeVisible()
-  // The Run screen brings back the last inputs; clear them so each test types its own.
-  const remove = editor(page).getByRole('button', { name: /^Remove operation/ })
-  while (await remove.count() > 0)
-    await remove.first().click()
+  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
+  await expect(editor(page).locator('li').first()).toBeVisible()
+}
+
+// The sample order, whatever the page opened with: a returning user gets their last order instead.
+async function toSample(page: Page) {
+  if (await page.getByTestId('load-sample').isVisible())
+    await page.getByTestId('load-sample').click()
+  await expect(page.getByTestId('start-own')).toBeVisible()
+}
+
+// An empty order of the person's own: one blank seam row.
+async function startEmpty(page: Page) {
+  await toSample(page)
+  await page.getByTestId('start-own').click()
+  await expect(editor(page).locator('li')).toHaveCount(1)
 }
 
 async function seam(target: Locator, cls: string, length: string, count: string) {
   await target.getByLabel('Stitch class', { exact: true }).selectOption(cls)
-  await target.getByLabel('Seam length', { exact: true }).fill(length)
+  await field(target, 'length').fill(length)
   await target.getByLabel('Seam length unit').selectOption('cm')
-  await target.getByLabel('Count per garment', { exact: true }).fill(count)
-  await target.getByLabel('Stitch density', { exact: true }).fill('12')
+  await field(target, 'count').fill(count)
+  await field(target, 'density').fill('12')
   await target.getByLabel('Stitch density unit').selectOption('SPI')
-  await target.getByLabel('Material thickness', { exact: true }).fill('1')
+  await field(target, 'thickness').fill('1')
   await target.getByLabel('Material thickness unit').selectOption('mm')
 }
 
@@ -35,85 +48,101 @@ async function typeTheGuideExample(page: Page) {
   await page.getByLabel('Order quantity').fill('1200')
   const seams: [string, string, string][] = [['514', '12', '2'], ['514', '50', '2'], ['602', '100', '1'], ['301', '8', '1']]
   for (const [index, [cls, length, count]] of seams.entries()) {
-    await page.getByRole('button', { name: 'Add a seam' }).click()
+    if (index > 0)
+      await page.getByTestId('add-seam').click()
     await seam(row(page, index + 1), cls, length, count)
   }
 }
 
-test('the guide\'s first worked example, typed into the page, gives the guide\'s answers', async ({ page }) => {
-  await startEmpty(page)
-  await typeTheGuideExample(page)
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
+const itemRow = (page: Page, id: string) => page.getByTestId('items').locator(`tr[data-item="${id}"]`)
 
-  const result = page.getByTestId('result')
-  await expect(result).toContainText('Example order 1')
-  await expect(result).toContainText('Net thread per garment 44.1743 m; with waste 50.8005 m.')
-  const needle = page.getByTestId('items').locator('tr[data-item="needle-example"]')
-  const looper = page.getByTestId('items').locator('tr[data-item="looper-example"]')
-  await expect(needle.locator('[data-col="per-garment"]')).toContainText('9.2210 m')
-  await expect(looper.locator('[data-col="per-garment"]')).toContainText('41.5795 m')
-  await expect(needle.locator('[data-col="per-order"]')).toContainText('11,065.22 m')
-  await expect(looper.locator('[data-col="per-order"]')).toContainText('49,895.38 m')
-  await expect(needle.locator('[data-col="cones"]')).toHaveText('3')
-  await expect(looper.locator('[data-col="cones"]')).toHaveText('10')
+test('a new person meets the sample order with its note, and any change makes it their own', async ({ page }) => {
+  await open(page)
+  await toSample(page)
+  await expect(editor(page).locator('li')).toHaveCount(4)
+  await expect(page.getByTestId('sample-note')).toContainText('Based on a published study')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  await expect(page.getByTestId('guide-hint')).toContainText('sample order')
+
+  await field(row(page, 1), 'length').fill('12')
+  await expect(page.getByTestId('sample-note')).toContainText('The system is configurable')
+  await expect(page.getByTestId('load-sample')).toBeVisible()
 })
 
-test('the units switch shows the same saved result in yards and pounds', async ({ page }) => {
+test('the guide\'s first worked example, typed into the page, gives the guide\'s answers while typing', async ({ page }) => {
+  await open(page)
   await startEmpty(page)
   await typeTheGuideExample(page)
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
-  const needle = page.getByTestId('items').locator('tr[data-item="needle-example"]')
-  await expect(needle.locator('[data-col="per-order"]')).toContainText('11,065.22 m')
 
+  await expect(page.getByTestId('result')).toContainText('Net thread per garment 44.1743 m; with waste 50.8005 m.')
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="per-garment"]')).toContainText('9.2210 m')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="per-garment"]')).toContainText('41.5795 m')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="per-order"]')).toContainText('11,065.22 m')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="per-order"]')).toContainText('49,895.38 m')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="cones"]')).toHaveText('3')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="cones"]')).toHaveText('10')
+  // Nothing is saved until Save, so there are no exports yet.
+  await expect(page.getByTestId('exports')).toHaveCount(0)
+})
+
+test('the math view writes out every number, and See the math goes there', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await page.getByTestId('see-math').click()
+  const math = page.getByTestId('math')
+  await expect(math.getByRole('heading', { name: 'The math behind every number' })).toBeFocused()
+  expect(await math.getByTestId('math-step').count()).toBeGreaterThan(5)
+  await expect(math).toContainText('Stitch length, row 1 (mm)')
+  await expect(math).toContainText('2.116667')
+  await expect(math).toContainText('Thread per garment, all items (m)')
+})
+
+test('the units switch shows the same answer in yards and pounds', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  const perOrder = itemRow(page, 'needle-example').locator('[data-col="per-order"]')
+  await expect(perOrder).toContainText('11,065.22 m')
   await page.getByRole('button', { name: 'Yards and pounds' }).click()
-  // 11065.22 m ÷ 0.9144 = 12101.07 yd.
-  await expect(needle.locator('[data-col="per-order"]')).toContainText('12,101.07 yd')
-  await expect(needle.locator('[data-col="per-order"]')).toContainText('lb')
+  // 11,065.22 m ÷ 0.9144 = 12,101.07 yd; 50.8005 m ÷ 0.9144 = 55.56 yd.
+  await expect(perOrder).toContainText('12,101.07 yd')
+  await expect(page.getByTestId('answer-value')).toHaveText('55.56')
   await page.getByRole('button', { name: 'Meters and grams' }).click()
-  await expect(needle.locator('[data-col="per-order"]')).toContainText('11,065.22 m')
+  await expect(perOrder).toContainText('11,065.22 m')
 })
 
-test('a field that is not a number stops the run and is named, before anything is sent', async ({ page }) => {
+test('a field that is not a number is named, and nothing is sent', async ({ page }) => {
+  await open(page)
   await startEmpty(page)
-  await page.getByLabel('Order quantity').fill('10')
-  await page.getByRole('button', { name: 'Add a seam' }).click()
-  await row(page, 1).getByLabel('Seam length', { exact: true }).fill('ten')
-  let runs = 0
+  let calls = 0
   page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url().endsWith('/api/runs'))
-      runs += 1
+    if (request.method() === 'POST' && /\/api\/(preview|runs)/.test(request.url()))
+      calls += 1
   })
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
-  await expect(page.getByTestId('problems')).toContainText('Row 1: Seam length is not a number.')
-  expect(runs).toBe(0)
+  await field(row(page, 1), 'length').fill('ten')
+  await expect(page.getByTestId('problems')).toContainText('Seam length')
+  await expect(page.getByTestId('answer-empty')).toBeVisible()
+  expect(calls).toBe(0)
 })
 
-test('a missing input stops the run, and the engine names it', async ({ page }) => {
+test('with a seam length missing, the answer waits and the guide names the row', async ({ page }) => {
+  await open(page)
   await startEmpty(page)
-  await page.getByLabel('Order quantity').fill('10')
-  await page.getByRole('button', { name: 'Add a seam' }).click()
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
-  await expect(page.getByTestId('problems')).toContainText('length')
-  await expect(page.getByTestId('result')).toHaveCount(0)
+  await expect(page.getByTestId('answer-empty')).toContainText('Enter a seam length')
+  await expect(page.getByTestId('guide-hint')).toContainText('row 1')
+  await field(row(page, 1), 'length').fill('50')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
 })
 
-test('a run is saved, listed and opens again from Saved results', async ({ page }) => {
-  await startEmpty(page)
-  await typeTheGuideExample(page)
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
-  await expect(page.getByTestId('result')).toBeVisible()
-
-  await page.getByRole('tab', { name: 'Saved results' }).click()
-  const list = page.getByTestId('saved-list')
-  await expect(list).toContainText('Example order 1')
-  await list.getByRole('button', { name: /^Open result/ }).first().click()
-  await expect(page.locator('[data-testid="result"]:visible')).toContainText('Net thread per garment 44.1743 m')
-})
-
-test('every export is a copy of the saved result, and the hand-off file carries no rate or cost', async ({ page }) => {
+test('a run is saved, listed, opens again from Saved results and exports copies of itself', async ({ page }) => {
+  await open(page)
   await startEmpty(page)
   await typeTheGuideExample(page)
-  await page.getByRole('button', { name: 'Calculate', exact: true }).click()
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await page.getByTestId('save').click()
   const exports = page.getByTestId('exports')
   await expect(exports).toBeVisible()
 
@@ -122,31 +151,127 @@ test('every export is a copy of the saved result, and the hand-off file carries 
   const answers = await Promise.all(links.map(link => page.request.get(link)))
   for (const answer of answers)
     expect(answer.status()).toBe(200)
-  const [csv, xlsx, pdf, json] = answers
-  expect(await csv!.text()).toContain('Example order 1')
-  expect((await xlsx!.body()).subarray(0, 2).toString()).toBe('PK')
+  const [pdf, xlsx, csv, json] = answers
   expect((await pdf!.body()).subarray(0, 5).toString()).toBe('%PDF-')
-
+  expect((await xlsx!.body()).subarray(0, 2).toString()).toBe('PK')
+  expect(await csv!.text()).toContain('Example order 1')
   const handoff = await json!.json()
-  expect(handoff.format_version).toBe(1)
-  expect(handoff.conventions_version).toBe('1.1')
-  expect(handoff.calculator).toBe('thread-consumption-calculator')
+  expect(handoff.conventions_version).toBe('1.3')
   expect(handoff.order).toEqual({ name: 'Example order 1', quantity: 1200, unit: 'pieces' })
   expect(JSON.stringify(handoff)).not.toMatch(/cost|price|rate/i)
+
+  await page.getByRole('tab', { name: 'Saved results' }).click()
+  const list = page.getByTestId('saved-list')
+  await expect(list).toContainText('Example order 1')
+  await list.getByRole('button', { name: /^Open result/ }).first().click()
+  await expect(page.locator('[data-testid="result"]:visible')).toContainText('Net thread per garment 44.1743 m')
+})
+
+test('clearing your own order asks first; Keep editing keeps it, and Undo brings a cleared order back', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').fill('50')
+  await page.getByTestId('clear-order').click()
+  await expect(page.getByTestId('clear-keep')).toBeFocused()
+  await page.getByTestId('clear-keep').click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('50')
+
+  await page.getByTestId('clear-order').click()
+  await page.getByTestId('clear-yes').click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('')
+  await page.getByTestId('undo-note').getByRole('button', { name: /Undo/ }).click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('50')
+})
+
+test('rows pasted from a spreadsheet fill the order, and Enter in the last length adds a row', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').focus()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', '12\t2\n50\t2\n')
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(editor(page).locator('li')).toHaveCount(2)
+  await expect(field(row(page, 2), 'length')).toHaveValue('50')
+  await expect(field(row(page, 2), 'count')).toHaveValue('2')
+
+  await field(row(page, 2), 'length').press('Enter')
+  await expect(editor(page).locator('li')).toHaveCount(3)
+  await expect(field(row(page, 3), 'length')).toBeFocused()
 })
 
 test('solo mode asks no one to sign in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Calculate', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
   await expect(page.getByLabel('Password')).toHaveCount(0)
-  await expect(page.getByTestId('who')).toHaveCount(0)
+  await expect(page.getByTestId('who')).toContainText('Solo mode')
 })
 
-test('the guide opens in both languages', async ({ page }) => {
+test('the guide opens in both languages, with its PowerUser and Admin part for the Admin', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Guide' }).click()
-  await expect(page.getByTestId('guide')).toContainText('Expect net per garment: 44.1743 m')
+  await expect(page.getByTestId('guide')).toContainText('44.1743 m')
+  await expect(page.getByTestId('guide')).toContainText('For PowerUser and Admin')
   await page.getByRole('button', { name: 'Spanish' }).click()
   await page.getByRole('tab', { name: 'Guía' }).click()
   await expect(page.getByTestId('guide')).toContainText('44.1743 m')
+  await expect(page.getByTestId('guide')).toContainText('Para PowerUser y Admin')
+})
+
+test('the slim answer bar shows once the big number scrolls out of view', async ({ page }) => {
+  await open(page)
+  await toSample(page)
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  const slim = page.locator('.slim')
+  await expect(slim).not.toHaveClass(/show/)
+  await page.getByRole('heading', { name: 'The math behind every number' }).scrollIntoViewIfNeeded()
+  await expect(slim).toHaveClass(/show/)
+})
+
+test('the motion switch turns animation off', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Motion', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
+})
+
+test.describe('on a device set to reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the motion switch starts off', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
+  })
+})
+
+test.describe('at phone width', () => {
+  test.use({ viewport: { width: 390, height: 900 } })
+
+  test('the app bar keeps its controls on one row, the units switch included', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('units')).toBeVisible()
+    const controls = page.getByTestId('shell-controls').locator(':scope > *')
+    const middles = await controls.evaluateAll(items => items.map((item) => {
+      const box = item.getBoundingClientRect()
+      return box.top + box.height / 2
+    }))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = await controls.evaluateAll(items => Math.max(...items.map(item => item.getBoundingClientRect().right)))
+    expect(right).toBeLessThanOrEqual(390)
+  })
+})
+
+test.describe('at the narrowest phone width', () => {
+  test.use({ viewport: { width: 320, height: 800 } })
+
+  for (const language of ['English', 'Spanish']) {
+    test(`the page never scrolls sideways, in ${language}`, async ({ page }) => {
+      await page.goto('/')
+      if (language === 'Spanish')
+        await page.getByRole('button', { name: 'Spanish' }).click()
+      await expect(editor(page).locator('li').first()).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBe(0)
+    })
+  }
 })

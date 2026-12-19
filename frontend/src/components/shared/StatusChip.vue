@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleCheckIcon, CircleIcon, OctagonAlertIcon, TriangleAlertIcon } from '@lucide/vue'
+import { IconAlertOctagon, IconAlertTriangle, IconCircle, IconCircleCheck } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 
@@ -11,10 +11,10 @@ const props = defineProps<{
 }>()
 
 const icons = {
-  success: CircleCheckIcon,
-  warning: TriangleAlertIcon,
-  danger: OctagonAlertIcon,
-  neutral: CircleIcon,
+  success: IconCircleCheck,
+  warning: IconAlertTriangle,
+  danger: IconAlertOctagon,
+  neutral: IconCircle,
 }
 
 const chipClasses = {

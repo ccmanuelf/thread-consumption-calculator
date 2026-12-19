@@ -89,10 +89,12 @@ def test_xlsx_text_that_looks_like_a_formula_is_stored_as_text(server: tuple[str
     client = Client(server)
     result_id = formula_run(client)
     _, _, raw = client.call("GET", f"/api/runs/{result_id}/export?format=xlsx")
-    sheet = load_workbook(io.BytesIO(raw)).active
-    cells = [c for row in sheet.iter_rows() for c in row if c.value == FORMULA]
+    book = load_workbook(io.BytesIO(raw))
+    every = [c for sheet in book.worksheets for row in sheet.iter_rows() for c in row]
+    cells = [c for c in every if isinstance(c.value, str) and FORMULA in c.value]
     assert cells and all(c.data_type == "s" for c in cells)
-    assert not any(c.data_type == "f" for row in sheet.iter_rows() for c in row)
+    # The workbook's own math is live formulas on named cells; none of them carries what a person typed.
+    assert not any(c.data_type == "f" and "HYPERLINK" in str(c.value) for c in every)
 
 
 # ----- input: absurd numbers and wrong shapes are refused with a message, never a server error -----

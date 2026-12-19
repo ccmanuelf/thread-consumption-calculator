@@ -5,12 +5,11 @@ import csv
 import http.client
 import io
 import json
-import re
-import zlib
 from typing import Any
 
 import pytest
 from openpyxl import load_workbook
+from pdftext import pdf_text
 
 
 class Client:
@@ -42,18 +41,6 @@ class Client:
     def json(self, method: str, path: str, body: Any = None) -> tuple[int, Any]:
         status, _, raw = self.call(method, path, body)
         return status, json.loads(raw) if raw else None
-
-
-def pdf_text(raw: bytes) -> str:
-    """The text drawn on a PDF's pages: every content stream, decompressed, with the strings it shows."""
-    shown = []
-    for stream in re.findall(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.S):
-        try:
-            content = zlib.decompress(stream)
-        except zlib.error:
-            content = stream
-        shown += re.findall(rb"\((.*?)(?<!\\)\)\s*Tj", content, re.S)
-    return " ".join(s.decode("latin-1") for s in shown)
 
 
 def seam_run(cone_price: float | None = None) -> dict[str, Any]:
@@ -245,20 +232,22 @@ def test_every_export_is_a_copy_of_a_saved_result(server: tuple[str, int], fmt: 
     _, saved = client.json("POST", "/api/runs", seam_run())
     status, headers, raw = client.call("GET", f"/api/runs/{saved['id']}/export?format={fmt}&purpose=crp")
     assert status == 200
-    assert f"thread-result-{saved['id']}-crp.{fmt}" in headers["content-disposition"]
+    # Only the hand-off file has a purpose; every other export shows every section.
+    name = f"thread-result-{saved['id']}-crp.json" if fmt == "json" else f"thread-result-{saved['id']}.{fmt}"
+    assert name in headers["content-disposition"]
     if fmt == "csv":
         rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig"))))
         assert any("Example needle thread" in row for row in rows)
     elif fmt == "xlsx":
-        sheet = load_workbook(io.BytesIO(raw)).active
-        assert any("Example needle thread" in (cell.value or "") for row in sheet.iter_rows() for cell in row
-                   if isinstance(cell.value, str))
+        book = load_workbook(io.BytesIO(raw))
+        assert any("Example needle thread" in cell.value for sheet in book.worksheets for row in sheet.iter_rows()
+                   for cell in row if isinstance(cell.value, str))
     elif fmt == "pdf":
         assert raw.startswith(b"%PDF")
         assert "Example needle thread" in pdf_text(raw)
     else:
         handoff = json.loads(raw)
-        assert handoff["conventions_version"] == "1.1"
+        assert handoff["conventions_version"] == "1.3"
         assert handoff["format_version"] == 1
         assert handoff["purpose"] == "crp"
         assert handoff["order"]["quantity"] == 100
@@ -423,7 +412,9 @@ def test_everyday_roles_never_see_rates_or_costs(team_server: tuple[str, int]) -
             assert "cost" not in text
             assert "cone_price" not in text
         if fmt == "xlsx":
-            text = " ".join(str(c.value) for row in load_workbook(io.BytesIO(raw)).active.iter_rows() for c in row)
+            book = load_workbook(io.BytesIO(raw))
+            text = " ".join(str(c.value) for sheet in book.worksheets for row in sheet.iter_rows() for c in row)
+            text += " " + " ".join(book.defined_names)
             assert "cost" not in text.lower()
             assert "cone_price" not in text
         if fmt == "pdf":

@@ -64,3 +64,30 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     private place or planning record, and the author named. CLAUDE.md, SPEC.md and README.md link it; the two headers
     name the author again; two code comments that cited the wrong section of the note now cite sections 3 and 6.
     Settled by the agent as wording, after the private-data scan.
+
+- **2026-12-19 — Rebuilt on the shared foundation: math view, sample order, PowerUser guide, report layout** (the
+  first pull request)
+  - Produced: a page with a Calculate button and a purpose pick (BOM or capacity planning) that changed what the
+    result and exports showed; exports as one flat table; no math behind the numbers; two example thread items with
+    no price.
+  - Wrong: the purpose pick was never a rule (the owner, Dec 19: every result and export shows every section); the
+    owner's rule for all four calculators asks for the math view, a published-study sample, a guide part for PowerUser
+    and Admin, and the shared report layout.
+  - Caught by: the owner's approval of the rebuild on Dec 19, with the embroidery calculator's report as the template.
+  - Decision: settled by the agent, within that scope.
+    - The purpose pick is gone from the page and every export; only the hand-off file keeps `purpose`, as conventions
+      note section 6 requires.
+    - The math view (`backend/app/mathview.py`) builds every result as named formulas. Intermediate values are carried
+      at six decimals, so each formula, worked on the numbers it shows, gives the number shown; `test_mathview.py`
+      checks every formula against the engine's own value in both unit systems and at three order sizes.
+    - The answer is worked out while typing (`POST /api/preview`, never saved); Save keeps it.
+    - The sample order uses the study's four stitch classes at its 10 cm length and 4 st/cm, with thickness and count
+      left blank so they show as defaults; its thread is a new seed item at the study's 63.5 tex.
+    - The seed items carry a flat placeholder price of 10 per cone, so a PowerUser or Admin sees the cost section on
+      first run; the test that needs no price clears it.
+    - report_kit gains two general options, kept generic for the other calculators: conditions drop to one wider
+      column when a label or value would be cut, and a bar chart can label every bar. Exact cone counts under a tenth
+      show four decimals, so they never read as zero.
+    - App version 0.2.0; conventions note v1.3, its public copy taken from the embroidery calculator's.
+    - Browser tests were rewritten for the new screens but could not run in this container (no browser download); CI
+      and the owner's Mac run them.

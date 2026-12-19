@@ -2,9 +2,13 @@
 
 This calculator estimates sewing thread for a style: per operation, per garment and per order, for each thread item, with the cones to buy. It aims at a very good, realistic estimate from good default values, not an exact figure. Every number shows where it came from.
 
+The calculator is built on published methods (the stitch geometry and the thread makers' consumption tables) and its results have been checked against published studies. Every default is a starting point: a PowerUser or Admin can change any of them to fit your shop.
+
 ## Run a style
 
-Open **Run**. Enter the order name and quantity, then one row per operation: its stitch class, seam length and unit, how many times it is sewn on one garment, and the needle and looper thread items from the catalog. Density (stitches per inch, or per cm) and fabric thickness are optional: a blank field uses the default, and the result says so. Press **Calculate**. The result shows each operation's ratio (meters of thread per meter of seam), its net thread split by needle, looper and cover, then each thread item per garment and per order, with that item's waste % added once, its weight and its cones.
+Open **Run**. The first time, it shows a sample order taken from a published study of over-edge and safety stitches on denim, with the step-by-step guide on; press **Start my own order** to clear it, or **Load the sample** to see it again. Each operation is a row: a seam or an event. A seam needs only its length, marked with a star; every other field shows its default in grey, and a blank field takes it: the stitch class, the count per garment, the density (stitches per inch, or per cm), the material thickness, where the ratio comes from, and the needle and looper threads from the catalog. The answer, thread per garment for all the threads together, updates while you type, with the order's weight and the cones to buy under it. Nothing is saved until you press **Save**. You can paste rows from a spreadsheet into the rows (name, class, length, count, density, thickness), and Enter in the last length adds a row.
+
+Under the answer, the result lists the inputs that took a default, the math behind every number, each operation's ratio (meters of thread per meter of seam) and its net thread split by needle, looper and cover, then each thread item per garment and per order, with that item's waste % added once, its weight and its cones.
 
 The worked example below is a generic T-shirt with four operations, run on the default settings (15% waste on each thread item, 5,000 m cones, needle thread tex 27, looper thread tex 18). Shown in meters, the unit the math runs in.
 
@@ -68,13 +72,17 @@ Expect per garment with waste: 3.312 m
 
 Next to every value the result shows its source: default, entered, a table's name, measured, mapped, derived or estimated. A flag appears when a density or thickness falls outside the range the formula was calibrated for (4 to 6 stitches per cm, and 1 mm, or 0.0394 in), when a table value is used at another density, when a value is mapped, derived or estimated, and for a measured value not yet approved. Flags are listed by row under the result and in every export. Open an operation's trace to follow its numbers step by step, from the stitch length to the net thread.
 
+## The math behind every number
+
+Every result is written out as named formulas, in the order the calculation works them out: each row's stitch length, ratio and thread, then each thread item per garment and per order, its weight and its cones, then all the items together, and the cost for PowerUser and Admin. Every group sits in parentheses, so you never have to remember which operation comes first, and under each formula the same formula carries this run's numbers, so you can check it with a calculator. Each line works from the numbers as they are shown, so the chain can be redone by hand. Press **See the math** on the answer to jump there. The XLSX export carries the same formulas as live spreadsheet formulas.
+
 ## Units
 
 Results show yards and pounds by default and meters and grams under the metric switch in the app bar. Thickness is entered in inches by default, to four decimals (1 mm is 0.0394 in), and in mm under the switch. Inside, the math runs in meters and millimeters and never rounds along the way: only what you see is rounded. A flag compares a value with its limit in the unit you entered it in, so the default 0.0394 in is not flagged and 0.04 in is.
 
 ## Saved results and exports
 
-Every run is saved as it is, with its inputs, its results, the settings version it used, any one-run changes, who ran it and when, and the list of settings that differ from the defaults. A saved result is never edited: running again makes a new one. Open **Saved results** to read one again and export it: CSV, XLSX and PDF for people, and the JSON hand-off file for other apps. Pick BOM (per garment) or capacity planning (per order). Exports are copies of the saved result. Everyday users' exports carry no rate or cost, and the hand-off file never carries one, whoever exports it.
+Every run is saved as it is, with its inputs, its results, the settings version it used, any one-run changes, who ran it and when, and the list of settings that differ from the defaults. A saved result is never edited: running again makes a new one. Open **Saved results** to read one again and export it: the PDF report, the XLSX workbook and CSV for people, and the JSON hand-off file for other apps. The PDF opens with a cover that answers each question in one line (thread per garment, cones to buy, and the cost for PowerUser and Admin), each linking to a section that stands alone: the question, the conditions with defaults marked, the answer, a chart and its own math, then the full tables. The XLSX has the same sections, with the math as live formulas. Exports are copies of the saved result. Everyday users' exports carry no rate or cost, and the hand-off file never carries one, whoever exports it.
 
 ## Settings and who may change them
 
@@ -83,3 +91,11 @@ Every run is saved as it is, with its inputs, its results, the settings version 
 ## Accounts
 
 The app runs in one of two modes. Solo, the default, has no sign-in: the one person using it is Admin. Team mode has sign-in and four roles: Reader views results, Creator also enters inputs and runs, PowerUser also changes settings, rates and costs, and Admin also manages accounts. The first Admin is made on the command line (see the README); after that an Admin adds people, changes their role, sets a new password or turns an account off under **Accounts**. The last active Admin cannot be removed.
+
+## For PowerUser and Admin
+
+This part of the guide shows only to PowerUser and Admin. Everyday users enter the minimal inputs, a seam length per row, and run with the defaults you set; you decide what those defaults are. Under **Settings** you can change every value the calculator uses: the default stitch class, density, thickness and ratio path, the calibration range, the coefficient, share and ratio tables, the safety-stitch factors, the special machines, the event library, the approved measurements, and the thread catalog with its waste %, cone length and cone price. A value you change is no longer a default, and every result that uses it lists it under the settings that differ from the defaults.
+
+Each saved change makes a new settings version with your name, the time and a short note of what changed. The notes are kept with each version and anyone can read them under **Settings versions**; they are not shown on the main screens. To try a value without changing the settings, add it under **Changes for this run only** on the Run screen: the result marks it and the stored settings stay as they were. A measured ratio from a run can be approved into the library from that run's result, and from then on anyone can pick it by name.
+
+Cone prices and the thread cost show only to PowerUser and Admin, on the screen and in the exports; the JSON hand-off file never carries them, whoever exports it. The seed prices are flat placeholders: replace them with your own.

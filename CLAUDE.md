@@ -7,11 +7,15 @@ This repository is public. Everything committed here is published.
 A local web app (FastAPI and one SQLite file, with a Vue page) that turns a style's sewing operations and counted events
 (buttons, bartacks and the like) into thread quantities for each thread item: per operation, per garment and per
 order, in yards and pounds by default (meters and grams under the metric switch), with cones exact and rounded up for
-buying. It serves BOM usage or capacity planning. Every value shows its source, every estimate is flagged, results
-are saved add-only and export as CSV, XLSX, PDF and a JSON hand-off file. It runs solo (no sign-in, the one person is
+buying. It serves BOM usage and capacity planning at once: every result and every export shows every section, never
+a per-run switch. Every number comes with its math (named formulas, every group in parentheses, with the run's
+numbers; `backend/app/mathview.py`). Every value shows its source, every estimate is flagged, results are saved
+add-only and export as a PDF report and XLSX workbook in the shared report layout (`backend/app/report_kit.py`), CSV
+and a JSON hand-off file. It runs solo (no sign-in, the one person is
 Admin) or in team mode with four roles; only PowerUser and Admin see cone prices and costs. `SPEC.md` holds the
-approved scope, formulas and known answers. The calculator conventions note v1.1 governs the stack, roles, saved
-results, exports, the hand-off file, units and ports; its public edition is `docs/CONVENTIONS.md`.
+approved scope, formulas and known answers; `docs/SETTLED.md` holds the settled decisions, read before changing or
+ranking anything. The calculator conventions note v1.3 governs the stack, roles, saved results, exports, the hand-off
+file, units and ports; its public copy is `docs/CONVENTIONS.md`.
 
 ## Definition of done
 

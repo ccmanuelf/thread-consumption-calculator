@@ -1,0 +1,73 @@
+# Thread consumption calculator: settled decisions
+
+The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
+finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
+exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
+Dec 19, 2026.
+
+## Method and values
+
+1. Thread length converted to weight is the BOM figure; cones are rounded up to whole cones for buying, with the exact
+   figure beside them (Dec 15).
+2. End allowances sit inside each thread item's waste % (Dec 15).
+3. Density with no matching table uses the formula, flagged outside the calibration range (Dec 15).
+4. Ratio: the formula for every job by default; a table value or a measured ratio replaces it as a visible override
+   (Dec 15).
+5. Special machines map to the nearest stitch class by default, flagged; a per-needle chart is a switchable option once
+   its checks pass (Dec 15).
+6. Thickness for 5xx and 6xx: 1 mm by default (shown as 0.0394 in, mm under the metric switch), configurable, flagged
+   above 1 mm (Dec 15 and 16).
+7. 605 coefficients: the AMANN fit by default; the Coats table is switchable (Dec 15).
+8. 515 and 516: each part by formula, added, times a safety-stitch factor (516: 0.7285; 515: 0.6741), flagged as
+   derived (Dec 15).
+9. Waste is a % on each thread item in the catalog, 15% to start, set by the configurator; never one figure per
+   garment (Dec 15).
+10. Count-based operations (buttons, buttonholes, eyelets, bartacks and similar): thread per event times event count,
+    from an event library where every event has a starting value flagged until verified (Dec 15).
+11. A value changed in a run belongs to that run only; a PowerUser or Admin approves it into the library. A weighed
+    ratio is tagged measured, "by weighing", with no waste % on top, since weighing already captures waste (Dec 15
+    and 16).
+12. Each sequence step gets two optional fields, stitches per inch and material thickness; a blank step uses the
+    defaults (Dec 15).
+13. Sewing thread and embroidery thread have separate catalogs with the same structure; this calculator owns the
+    sewing-thread catalog (Dec 15).
+14. This calculator owns the shared thread math (unit conversions, weight from tex, waste applied once, cone count)
+    (Dec 16).
+15. The worked example uses a made-up 150 cm step times 20 (Dec 16).
+
+## Shared by the four calculators
+
+1. The calculators serve BOM usage and capacity planning with realistic estimates from good, configurable defaults,
+   not the exact truth (Dec 14). It is not a switch: every result and every export shows every section (Dec 19).
+2. Only PowerUser and Admin see or change rates and costs; other settings are read-only to Creator and Reader (Dec 14
+   and 15).
+3. Public means logic, minutes and generic names; prices are flat round placeholders; examples are made up or come
+   from published studies; real values are never in a repository (Dec 16).
+4. Public wording is generic: no company or client names. Data that implies a process is fine. The author's name
+   stays (Dec 16).
+5. MIT licence (Dec 16).
+6. Lengths show in yards and inches, with a metric switch (Dec 16).
+7. Estimates carry a flag and a source tag; the visual standard's range rule is for repeated-run results, so it does
+   not apply (Dec 16).
+8. The guide carries one general note: built on published methods, checked against published studies, defaults are
+   starting points. Not a source list, not a source per value (Dec 17).
+9. Change notes are kept with each settings version and readable in the saved history; they are not shown on the main
+   screens (Dec 17).
+10. Results show their logic as named formulas with parentheses around every group (redundant ones too), bracketed
+    numerators and denominators, and long formulas split into named steps. On screen: plain-word names plus a line
+    with the run's numbers. XLSX: code-style names with live formulas (Dec 19).
+11. Accessibility, focus, contrast and wrong numbers are always faults; nothing here settles them.
+
+## Settled in the Dec 19 rebuild
+
+1. The page opens on a sample order from a published study of over-edge and safety stitches on denim, labeled
+   generically. Its note shows while the sample is untouched; after any change it reads "The system is configurable to
+   be adapted to your custom requirements and shop conditions".
+2. The guide has a part for PowerUser and Admin, shown only to them: minimal required inputs, defaults marked, where
+   settings live.
+3. The PDF and XLSX follow the shared report layout: a cover with one line per answer, sections that stand alone
+   (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables.
+
+## Open, not faults yet
+
+- How the thickness term grows for heavy materials: noted for a later look, not decided.

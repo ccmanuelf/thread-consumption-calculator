@@ -565,9 +565,9 @@
       "color": "White",
       "waste_percent": 15,
       "cone_length_m": 5000,
-      "cone_price": null,
+      "cone_price": 10,
       "source": "entered",
-      "note": "example item; replace with your own"
+      "note": "example item with a flat placeholder price; replace with your own"
     },
     {
       "id": "looper-example",
@@ -576,9 +576,20 @@
       "color": "White",
       "waste_percent": 15,
       "cone_length_m": 5000,
-      "cone_price": null,
+      "cone_price": 10,
       "source": "entered",
-      "note": "example item; replace with your own"
+      "note": "example item with a flat placeholder price; replace with your own"
+    },
+    {
+      "id": "spun-polyester-63",
+      "name": "Spun polyester thread, 63.5 tex",
+      "tex": 63.5,
+      "color": null,
+      "waste_percent": 15,
+      "cone_length_m": 5000,
+      "cone_price": 10,
+      "source": "entered",
+      "note": "the thread of the published-study sample; flat placeholder price"
     }
   ],
   "measured_library": []

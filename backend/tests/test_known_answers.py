@@ -376,6 +376,7 @@ def test_no_operations_stops_the_run() -> None:
 
 def test_cost_appears_only_when_a_price_is_given() -> None:
     s = settings()
+    item(s, "needle-example", cone_price=None)
     assert "cost" not in calculate({"operations": [seam("301", 10, "cm")]}, s)["items"][0]
     item(s, "needle-example", cone_price=10)
     line = by_item(calculate({"operations": [seam("301", 10, "cm")]}, s))["needle-example"]

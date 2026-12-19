@@ -36,6 +36,8 @@ registry and PyPI; the pages themselves were not opened from the session that wr
 | Package | Manifest | Checked at | Docs |
 |---|---|---|---|
 | `@lucide/vue` | `frontend/package.json` | 1.59.0 | https://lucide.dev |
+| `@phosphor-icons/vue` | `frontend/package.json` | 2.2.1 | https://github.com/phosphor-icons/vue#readme |
+| `@tabler/icons-vue` | `frontend/package.json` | 3.55.0 | https://tabler.io/icons |
 | `@vueuse/core` | `frontend/package.json` | 15.0.0 | https://github.com/vueuse/vueuse#readme |
 | `ag-grid-community` | `frontend/package.json` | 36.2.0 | https://www.ag-grid.com/ |
 | `ag-grid-vue3` | `frontend/package.json` | 36.2.0 | https://www.ag-grid.com/ |
@@ -69,7 +71,8 @@ registry and PyPI; the pages themselves were not opened from the session that wr
 
 | Package | Manifest | Reason |
 |---|---|---|
-| `@fontsource/inter` | `frontend/package.json` | A font, imported as CSS; it has no API to call. |
+| `@fontsource/archivo` | `frontend/package.json` | A font, imported as CSS; it has no API to call. |
+| `@fontsource/source-sans-3` | `frontend/package.json` | A font, imported as CSS; it has no API to call. |
 
 ## Toolchains and vendored code
 

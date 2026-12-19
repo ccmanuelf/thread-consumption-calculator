@@ -2,9 +2,13 @@
 
 Esta calculadora estima el hilo de coser de un estilo: por operación, por prenda y por orden, para cada hilo, con los conos a comprar. Busca una estimación muy buena y realista a partir de buenos valores por defecto, no una cifra exacta. Cada número muestra de dónde vino.
 
+La calculadora se basa en métodos publicados (la geometría de la puntada y las tablas de consumo de los fabricantes de hilo) y sus resultados se han comparado con estudios publicados. Cada valor por defecto es un punto de partida: un PowerUser o Admin puede cambiar cualquiera para que se ajuste a su taller.
+
 ## Calcular un estilo
 
-Abre **Calcular**. Escribe el nombre y la cantidad de la orden, y luego una fila por operación: su clase de puntada, el largo de la costura y su unidad, cuántas veces se cose en una prenda, y los hilos de aguja y de looper del catálogo. La densidad (puntadas por pulgada, o por cm) y el grosor de la tela son opcionales: un campo vacío usa el valor por defecto, y el resultado lo dice. Presiona **Calcular**. El resultado muestra la razón de cada operación (metros de hilo por metro de costura), su hilo neto dividido en aguja, looper y cubierta, y luego cada hilo por prenda y por orden, con el % de desperdicio de ese hilo sumado una sola vez, su peso y sus conos.
+Abre **Calcular**. La primera vez muestra una orden de muestra tomada de un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, con la guía paso a paso encendida; presiona **Empezar mi propia orden** para borrarla, o **Cargar la muestra** para verla otra vez. Cada operación es una fila: una costura o un evento. Una costura solo necesita su largo, marcado con una estrella; cada otro campo muestra su valor por defecto en gris, y un campo vacío lo toma: la clase de puntada, las veces por prenda, la densidad (puntadas por pulgada, o por cm), el grosor del material, de dónde sale la razón, y los hilos de aguja y de looper del catálogo. La respuesta, el hilo por prenda de todos los hilos juntos, se actualiza mientras escribes, con el peso de la orden y los conos a comprar debajo. Nada se guarda hasta que presionas **Guardar**. Puedes pegar filas de una hoja de cálculo en las filas (nombre, clase, largo, veces, densidad, grosor), y Enter en el último largo agrega una fila.
+
+Bajo la respuesta, el resultado lista las entradas que tomaron un valor por defecto, el cálculo detrás de cada número, la razón de cada operación (metros de hilo por metro de costura) y su hilo neto dividido en aguja, looper y cubierta, y luego cada hilo por prenda y por orden, con el % de desperdicio de ese hilo sumado una sola vez, su peso y sus conos.
 
 El ejemplo resuelto de abajo es una playera genérica con cuatro operaciones, con los ajustes por defecto (15% de desperdicio en cada hilo, conos de 5,000 m, hilo de aguja tex 27, hilo de looper tex 18). Se muestra en metros, la unidad en la que corre el cálculo.
 
@@ -68,13 +72,17 @@ Esperado por prenda con desperdicio: 3.312 m
 
 Junto a cada valor el resultado muestra su fuente: default, entered, el nombre de una tabla, measured, mapped, derived o estimated. Aparece una marca cuando una densidad o un grosor quedan fuera del rango para el que se calibró la fórmula (4 a 6 puntadas por cm, y 1 mm, o 0.0394 in), cuando un valor de tabla se usa a otra densidad, cuando un valor es mapeado, derivado o estimado, y para un valor medido aún sin aprobar. Las marcas se listan por fila bajo el resultado y en cada exportación. Abre el rastro de una operación para seguir sus números paso a paso, del largo de puntada al hilo neto.
 
+## El cálculo detrás de cada número
+
+Cada resultado se escribe como fórmulas con nombre, en el orden en que el cálculo las resuelve: el largo de puntada, la razón y el hilo de cada fila, luego cada hilo por prenda y por orden, su peso y sus conos, luego todos los hilos juntos, y el costo para PowerUser y Admin. Cada grupo va entre paréntesis, así que nunca hay que recordar qué operación va primero, y bajo cada fórmula la misma fórmula lleva los números de este cálculo, para revisarla con una calculadora. Cada línea parte de los números tal como se muestran, así que la cadena se puede rehacer a mano. Presiona **Ver el cálculo** en la respuesta para ir ahí. La exportación XLSX lleva las mismas fórmulas como fórmulas vivas de la hoja.
+
 ## Unidades
 
 Los resultados se muestran en yardas y libras por defecto, y en metros y gramos con el interruptor métrico de la barra superior. El grosor se escribe en pulgadas por defecto, con cuatro decimales (1 mm es 0.0394 in), y en mm con el interruptor. Por dentro el cálculo corre en metros y milímetros y nunca redondea en el camino: solo se redondea lo que ves. Una marca compara un valor con su límite en la unidad en que lo escribiste, así que el 0.0394 in por defecto no se marca y 0.04 in sí.
 
 ## Resultados guardados y exportaciones
 
-Cada cálculo se guarda tal cual, con sus entradas, sus resultados, la versión de ajustes que usó, los cambios de una corrida, quién lo hizo y cuándo, y la lista de ajustes distintos de los valores por defecto. Un resultado guardado nunca se edita: calcular de nuevo crea uno nuevo. Abre **Resultados guardados** para leer uno otra vez y exportarlo: CSV, XLSX y PDF para personas, y el archivo JSON de entrega para otras apps. Elige BOM (por prenda) o planeación de capacidad (por orden). Las exportaciones son copias del resultado guardado. Las de los usuarios de todos los días no llevan tarifas ni costos, y el archivo de entrega nunca lleva uno, lo exporte quien lo exporte.
+Cada cálculo se guarda tal cual, con sus entradas, sus resultados, la versión de ajustes que usó, los cambios de una corrida, quién lo hizo y cuándo, y la lista de ajustes distintos de los valores por defecto. Un resultado guardado nunca se edita: calcular de nuevo crea uno nuevo. Abre **Resultados guardados** para leer uno otra vez y exportarlo: el reporte PDF, el libro XLSX y CSV para personas, y el archivo JSON de entrega para otras apps. El PDF abre con una portada que responde cada pregunta en una línea (hilo por prenda, conos a comprar, y el costo para PowerUser y Admin), cada una con liga a una sección que se sostiene sola: la pregunta, las condiciones con los valores por defecto marcados, la respuesta, una gráfica y su propio cálculo, y luego las tablas completas. El XLSX tiene las mismas secciones, con el cálculo como fórmulas vivas. Las exportaciones son copias del resultado guardado. Las de los usuarios de todos los días no llevan tarifas ni costos, y el archivo de entrega nunca lleva uno, lo exporte quien lo exporte.
 
 ## Ajustes y quién puede cambiarlos
 
@@ -83,3 +91,11 @@ Cada cálculo se guarda tal cual, con sus entradas, sus resultados, la versión 
 ## Cuentas
 
 La app corre en uno de dos modos. Solo, el de por defecto, no pide inicio de sesión: la única persona que la usa es Admin. El modo equipo pide inicio de sesión y tiene cuatro roles: Reader ve resultados, Creator además escribe entradas y calcula, PowerUser además cambia ajustes, tarifas y costos, y Admin además administra cuentas. El primer Admin se crea en la línea de comandos (ver el README); después un Admin agrega personas, cambia su rol, pone una contraseña nueva o desactiva una cuenta en **Cuentas**. El último Admin activo no se puede quitar.
+
+## Para PowerUser y Admin
+
+Esta parte de la guía solo se muestra a PowerUser y Admin. Los usuarios de todos los días escriben las entradas mínimas, un largo de costura por fila, y calculan con los valores por defecto que tú pones; tú decides cuáles son. En **Ajustes** puedes cambiar cada valor que usa la calculadora: la clase de puntada, la densidad, el grosor y el método de razón por defecto, el rango de calibración, las tablas de coeficientes, repartos y razones, los factores de puntadas de seguridad, las máquinas especiales, la biblioteca de eventos, las mediciones aprobadas y el catálogo de hilos con su % de desperdicio, largo de cono y precio de cono. Un valor que cambias deja de ser un valor por defecto, y cada resultado que lo usa lo lista entre los ajustes distintos de los valores por defecto.
+
+Cada cambio guardado crea una nueva versión de ajustes con tu nombre, la hora y una nota corta de qué cambió. Las notas se guardan con cada versión y cualquiera puede leerlas en **Versiones de ajustes**; no se muestran en las pantallas principales. Para probar un valor sin cambiar los ajustes, agrégalo en **Cambios solo para este cálculo** en la pantalla Calcular: el resultado lo marca y los ajustes guardados quedan como estaban. Una razón medida en un cálculo se puede aprobar en la biblioteca desde el resultado de ese cálculo, y desde entonces cualquiera puede elegirla por su nombre.
+
+Los precios de cono y el costo del hilo solo se muestran a PowerUser y Admin, en pantalla y en las exportaciones; el archivo JSON de entrega nunca los lleva, lo exporte quien lo exporte. Los precios de la semilla son marcadores redondos: cámbialos por los tuyos.

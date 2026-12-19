@@ -144,6 +144,6 @@ export async function locatePixel(page: Page, name: string, above: number) {
 }
 
 export async function goToDark(page: Page) {
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
 }

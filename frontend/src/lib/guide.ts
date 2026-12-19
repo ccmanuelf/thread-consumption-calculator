@@ -63,3 +63,13 @@ export function readGuide(markdown: string): Block[] {
   flush()
   return blocks
 }
+
+// The guide's last part, from its "For PowerUser and Admin" heading on, is shown only to PowerUser and Admin.
+const POWER_USER_HEADING = /^## (?:For PowerUser and Admin|Para PowerUser y Admin)\s*$/m
+
+export function splitGuide(markdown: string): { everyone: string, powerUser: string } {
+  const match = POWER_USER_HEADING.exec(markdown)
+  if (!match)
+    return { everyone: markdown, powerUser: '' }
+  return { everyone: markdown.slice(0, match.index), powerUser: markdown.slice(match.index) }
+}

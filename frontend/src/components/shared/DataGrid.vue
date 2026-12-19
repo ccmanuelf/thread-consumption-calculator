@@ -46,7 +46,7 @@ function syncSelection() {
 const defaults = gridDefaults as GridOptions<Row>
 const autoSizeStrategy = (columns: ColDef[]) => autoSizeFor(columns) as AutoSizeStrategy<Row>
 
-// Rule 5: columns fit their content. Inter loads after the first paint, so measure again once it has.
+// Rule 5: columns fit their content. The font loads after the first paint, so measure again once it has.
 function fitColumns() {
   api?.autoSizeColumns(autoSizeFor(props.columns).colIds)
 }

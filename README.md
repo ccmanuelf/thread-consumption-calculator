@@ -2,7 +2,9 @@
 
 Turns a list of sewing operations into thread quantities: yards (meters under the metric switch) per operation, per
 garment and per order for each thread item, pounds for the bill of materials, and whole cones to buy. It serves BOM
-usage or capacity planning, and shows where every value came from (default, entered, table, measured, mapped, derived
+usage and capacity planning at once: every result shows the thread per garment, the cones to buy for the order and,
+for PowerUser and Admin, the cost. Every number comes with its math, written out as named formulas with this run's
+numbers, and shows where every value came from (default, entered, table, measured, mapped, derived
 or estimated). The formulas, defaults and their sources are in [SPEC.md](SPEC.md); the app explains them in its own
 User Guide tab, in English and Spanish.
 
@@ -70,8 +72,8 @@ npm run dev
 
 Settings, the thread catalog, the event library and every saved result are in one SQLite file,
 `backend/data/thread.sqlite`, made on first run and never committed. Set `THREAD_DB` to a file path to use another
-one. On first run the settings load from `backend/app/seed_settings.json`, which holds published figures and two
-example thread items with no price: replace them with your own in the Settings tab. As far as the app's code shows,
+one. On first run the settings load from `backend/app/seed_settings.json`, which holds published figures and three
+example thread items with a flat placeholder price: replace them with your own in the Settings tab. As far as the app's code shows,
 nothing leaves the machine: the backend listens on 127.0.0.1 and makes no outgoing call.
 
 ## Ports
@@ -98,15 +100,18 @@ page in a browser; it needs the backend's port free, so stop your own backend fi
 
 ## Exports and the hand-off file
 
-Every saved result can be exported as CSV, XLSX, PDF and a JSON hand-off file, each a copy of that saved result.
-Creators and Readers get no cost column in any format, and the hand-off file never carries a rate or cost, whoever
-exports it.
+Every saved result can be exported as a PDF report, an XLSX workbook, CSV and a JSON hand-off file, each a copy of
+that saved result. The PDF opens on a cover with one line per answer, each linking to its section; each section
+stands alone with its question, the conditions it used, its answer, a chart and its own math; the full tables close
+it. The XLSX has the same order, and its math is live formulas on named cells, so a changed value on its Inputs sheet
+recalculates every section. Creators and Readers get no cost section or column in any format, and the hand-off file
+never carries a rate or cost, whoever exports it.
 
-The hand-off file follows section 6 of the calculator conventions note v1.1
+The hand-off file follows section 6 of the calculator conventions note v1.3
 (`docs/CONVENTIONS.md`), so
 another app can read it later; this app calls no other app while it runs. Its fields:
 
-- `format_version` (1), `conventions_version` ("1.1"), `calculator`, `app_version`.
+- `format_version` (1), `conventions_version` ("1.3"), `calculator`, `app_version`.
 - `purpose`: `bom` (each material line is per piece) or `crp` (for the whole order).
 - `created_at`, `settings_version`, `order` (`name`, `quantity`, `unit`).
 - `work_lines`: empty in this calculator, since thread is a material and has no minutes.

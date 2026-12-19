@@ -17,8 +17,9 @@ for realistic estimates as long as these are flexible to be configurable, starti
 
 ## Who it is for (enterprise | personal | didactic)
 
-Enterprise and didactic. 【M】 Its purpose is BOM usage or capacity planning (CRP). For BOM it gives thread per garment
-for each thread item; for CRP it gives the thread a demand plan needs, in yards, pounds and cones per order. Labor and
+Enterprise and didactic. 【M】 It serves BOM usage and capacity planning (CRP). Every result gives both: thread per
+garment for each thread item, and the thread a demand plan needs, in yards, pounds and cones per order. It is not a
+per-run switch: the page and every export show every section (Dec 19). Labor and
 machine capacity stay with other apps. Thread is a material quantity, never time.
 
 【M】 Two tiers of user. Everyday users (engineers, supervisors, leaders, shop floor staff; account roles Creator and
@@ -182,6 +183,11 @@ drawstring exit 0.68 (all 50/50).
 | AC11 | Each User Guide worked example, read from the guide's own text, matches the engine, in both languages | `backend/tests/test_user_guide.py`, `frontend/tests/unit/guide.test.ts` |
 | AC12 | Solo mode needs no sign-in and acts as Admin; team mode needs sign-in and applies the four roles | `test_api.py`, `test_cli.py`, e2e |
 | AC13 | The pounds on a BOM line and in the hand-off file come from the same calculation as the per-order pounds | `test_api.py` (hand-off), `test_known_answers.py` (KA-LB) |
+| AC14 | Every result's math is shown as named formulas, every group in parentheses, each with a line of the run's numbers; each formula, worked on the shown numbers, gives the number shown, in both unit systems | `backend/tests/test_mathview.py`, e2e |
+| AC15 | The answer updates while typing and is saved only on Save; a missing seam length is named and nothing is sent | e2e |
+| AC16 | A first visit opens on the sample order with its note; any change swaps the note for the configurable line | e2e |
+| AC17 | The PDF opens on a cover with one line per answer linking to its section; each section has its question, conditions, answer, chart and math; the cost section appears only for PowerUser and Admin | `backend/tests/test_report.py` |
+| AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
 
 ## Known-answer checks
 
@@ -250,7 +256,7 @@ makes no outgoing call. Exports are files the user downloads.
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.1 (public edition: `docs/CONVENTIONS.md`).
+Follows Calculator conventions note v1.3 (public copy: `docs/CONVENTIONS.md`). Settled decisions: `docs/SETTLED.md`.
 
 Delivery rung: 1 user space, no admin.
 Licence: MIT (`LICENSE`), the owner's choice on 2026-12-17.
@@ -262,8 +268,8 @@ Web interface: follows the visual standard; started from the web starter.
 - Two ways to run: solo (no sign-in; the one person is Admin) and team (sign-in; Creator, Reader, PowerUser, Admin).
 - Ports: backend 8711, page 5711.
 - Units: yards, inches and pounds by default, with a metric switch (meters, mm and grams).
-- Defaults ship as `backend/app/seed_settings.json`: published figures and placeholders (example thread items, no
-  price). The settings store is never committed.
+- Defaults ship as `backend/app/seed_settings.json`: published figures and placeholders (example thread items with a
+  flat placeholder price of 10 per cone). The settings store is never committed.
 - Private check: real values and their known answers live in an unshared folder outside every repository; the check
   reads them by path, runs the same tests, and is never committed. A pre-push scan with a private word list, kept
   outside the repository, blocks names that must never appear and any file from that folder.

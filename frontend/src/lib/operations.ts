@@ -208,3 +208,44 @@ export function unreadableFields(quantity: string, rows: Row[]): { row: number, 
   })
   return found
 }
+
+// ----------------------------------------------------------------- the sample order and the minimal inputs
+
+/** The thread item the published-study sample is sewn with; any other catalog keeps the first items. */
+export const SAMPLE_ITEM = 'spun-polyester-63'
+
+/** The sample order a new person meets (visual standard rule 15): the over-edge and safety-stitch seams of a published
+ * study on denim, each 10 cm at 4 stitches per cm, sewn with a 63.5 tex spun polyester thread. Thickness and count are
+ * left blank, so they take the defaults and the result says so. */
+export const SAMPLE_CLASSES = ['503', '504', '514', '516'] as const
+
+export function sampleOrder(make: (kind: Row['kind']) => Row, catalogIds: string[],
+  words: { order: string, row: (stitchClass: string) => string }): { name: string, quantity: string, rows: Row[] } {
+  const item = catalogIds.includes(SAMPLE_ITEM) ? SAMPLE_ITEM : ''
+  const rows = SAMPLE_CLASSES.map((stitchClass) => {
+    const name = words.row(stitchClass)
+    const row = make('seam')
+    Object.assign(row, { name, stitchClass, length: '10', lengthUnit: 'cm', density: '4', densityUnit: 'st/cm' })
+    if (item)
+      Object.assign(row, { needleItem: item, looperItem: item })
+    return row
+  })
+  return { name: words.order, quantity: '', rows }
+}
+
+/** The one input a seam cannot run without: its length. Every other field falls back to a default the result names. */
+export function missingLength(rows: Row[]): number {
+  return rows.findIndex(row => row.kind === 'seam' && row.length.trim() === '')
+}
+
+/** Every seam has a length and every typed number reads as a number: the live answer can be worked out. */
+export function readyToRun(quantity: string, rows: Row[]): boolean {
+  return rows.length > 0 && missingLength(rows) === -1 && unreadableFields(quantity, rows).length === 0
+}
+
+/** Nothing typed yet: no name, no quantity, no row with anything in it but its defaults. */
+export function isBlankOrder(name: string, quantity: string, rows: Row[]): boolean {
+  return !name.trim() && !quantity.trim()
+    && rows.every(row => row.kind === 'seam' && !row.name.trim() && !row.length.trim() && !row.count.trim()
+      && !row.density.trim() && !row.thickness.trim() && !row.stitchClass && !row.machine)
+}

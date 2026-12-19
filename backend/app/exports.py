@@ -1,240 +1,791 @@
-"""Exports of a saved result: CSV, XLSX, PDF and the JSON hand-off file (conventions note 1.1, section 6).
+"""Exports of a saved result: the PDF report, the workbook, CSV and the JSON hand-off file (conventions note 1.3,
+section 6).
 
-An export is a copy of a saved result, never a new calculation. Rates and costs appear only for PowerUser and Admin,
-and the hand-off file never carries them, whoever exports it.
+An export is a copy of a saved result, never a new calculation. Every export shows every section: the thread per
+garment (what a BOM carries), the cones to buy for the order and, for PowerUser and Admin, the cost. Rates and costs
+appear only for PowerUser and Admin, and the hand-off file never carries them, whoever exports it.
+
+The PDF uses report_kit (a cover with one line per answer, sections that each stand alone, then the full tables). The
+workbook follows the same order, and its math is live: every formula is the page's math view as a spreadsheet formula
+on named cells, so a changed input on the Inputs sheet recalculates every section.
 """
+
+from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import datetime
 from typing import Any
 
-from fpdf import FPDF
 from openpyxl import Workbook
+from openpyxl.styles import Font
 
+from app import mathview, report_kit
 from app import shared_thread_math as sm
-from app.consumption import COST_KEYS
+from app.consumption import COST_KEYS, strip_costs
 
 CALCULATOR = "thread-consumption-calculator"
-APP_VERSION = "0.1.0"
-CONVENTIONS_VERSION = "1.1"
+APP_VERSION = "0.2.0"
+CONVENTIONS_VERSION = "1.3"
+FORMAT_VERSION = 1
 PURPOSES = ("bom", "crp")
 UNITS = ("us", "metric")
 LANGS = ("en", "es")
 
-LABELS = {
+WORDS = {
     "en": {
-        "title": "Thread consumption", "result": "Saved result", "order": "Order", "quantity": "Quantity",
-        "settings": "Settings version", "by": "Saved by", "at": "Saved at", "purpose": "Purpose",
-        "bom": "BOM usage, per garment", "crp": "Capacity planning, per order",
-        "item": "Thread item", "length": "Length", "weight": "Weight", "waste": "Waste %", "cones": "Cones (exact)",
-        "cones_buy": "Cones to buy", "source": "Source", "cost": "Cost", "operations": "Operations", "row": "Row",
-        "operation": "Operation", "class": "Stitch class", "path": "Ratio path", "ratio": "Ratio",
-        "net": "Net thread", "warnings": "Warnings", "changes": "One-run changes", "none": "None",
-        "differences": "Settings that differ from the defaults",
-        "pieces": "garments",
+        "app": "Thread consumption calculator", "report": "Report", "summary": "Summary",
+        "answers": "What this report answers", "section_of": "Section {n} of {total}", "go_to": "Section {n}, page {page}",
+        "conditions": "Conditions", "condition": "Condition", "value": "Value", "marks": "Marks", "answer": "Answer",
+        "math": "The math behind it",
+        "math_lead": "Each formula names every value and brackets every group, then repeats with this run's numbers.",
+        "math_xlsx_lead": "Live formulas on named cells: change a value on the Inputs sheet and every section follows.",
+        "appendix": "Appendix: full tables", "appendix_lead": "Every number the sections used, in one place.",
+        "defaults": "Filled with defaults", "defaults_lead": "Left blank, so the calculation used these values.",
+        "no_defaults": "Every value was typed; no default was used.",
+        "standalone": "Each section stands alone: its question, the conditions it used, its answer and its own math.",
+        "footer": "Thread consumption calculator · By Manuel Campos · Page {n}",
+        "meta": "{result} · Saved by {by}, {at} · Settings version {version} · {units}",
+        "units_us": "Yards and pounds", "units_metric": "Meters and grams",
+        "default": "default", "estimate": "estimate",
+        "garment": "Thread per garment",
+        "q_garment": "How much sewing thread does one garment use, counting every seam and event and each thread "
+                     "item's waste?",
+        "garment_label": "Thread per garment, all items",
+        "garment_line": "Net {net} {u}; with waste {total} {u}.",
+        "item_line": "{name}: {value} {u}",
+        "tile_detail": "{weight} {wu} · waste {waste} %",
+        "chart_rows": "Net thread per garment, by row", "chart_rows_caption":
+            "Before waste. Waste is added once per thread item, so the rows add up to the net line above.",
+        "row_axis": "Row", "length_axis": "Thread ({u})",
+        "c_row": "Row {row}: {name}", "c_waste": "Waste, {name}",
+        "seam_value": "{cls}, {length} {lu} × {count}, {density} {du}, {thickness} {tu}",
+        "event_value": "{count} per garment",
+        "cones": "Cones to buy",
+        "q_cones": "How many cones of each thread item does the order of {quantity} need?",
+        "cones_label": "Cones to buy, all items", "cones_unit": "cones", "cone_unit": "cone",
+        "cones_line": "{name}: {up} (exact {exact})",
+        "order_line": "Thread for the order: {length} {u}, {weight} {wu}.",
+        "c_quantity": "Order quantity", "c_cone": "Cone length, {name}", "pieces": "{v} garments", "piece": "{v} garment",
+        "chart_cones": "Cones per thread item", "chart_cones_caption":
+            "Exact cones the order uses; each is rounded up to whole cones to buy.",
+        "item_axis": "Thread item", "cones_axis": "Cones",
+        "cost": "Thread cost", "q_cost": "What does the thread cost, for one garment and for the cones the order buys?",
+        "cost_label": "Cost of the cones to buy", "cost_line": "Thread the order uses: {used}; per garment {per}.",
+        "c_price": "Cone price, {name}",
+        "chart_cost": "Cones bought, by what the order uses", "chart_cost_caption":
+            "What the order uses, and what stays on the last cones.",
+        "thread_used": "Thread the order uses", "left_on_cones": "Left on the cones",
+        "cover_garment": "Net {net} {u}; {items}", "cover_cost": "Per garment {per}",
+        "items_table": "Thread items", "ops_table": "Rows", "settings_table": "Settings this run changed",
+        "warnings_table": "Warnings", "item": "Thread item", "per_garment": "Per garment", "per_order": "Per order",
+        "weight_order": "Weight per order", "cones_exact": "Cones (exact)", "cones_up": "Cones to buy",
+        "waste": "Waste %", "row": "Row", "operation": "Operation", "class": "Class", "path": "Ratio path",
+        "ratio": "Ratio", "net_garment": "Net per garment", "setting": "Setting", "default_value": "Default",
+        "used": "Used", "one_run": "{value} (this run only)", "message": "Message", "none": "None",
+        "inputs_sheet": "Inputs", "inputs_lead": "The named cells every formula starts from.",
+        "step": "Step", "name": "Name", "code": "Code", "unit": "Unit", "from": "From", "formula": "Formula",
+        "numbers": "With this run's numbers", "detail": "Detail", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}",
+        "standalone_xlsx": "Each sheet stands alone: its question, conditions, answer, chart and live math.",
+        "source_input": "Typed in the order", "source_setting": "Setting", "source_list": "Thread catalog",
+        "source_table": "Published table", "source_other": "Calculation",
+        "row_value": "Row {row}, {name}",
+        "value_names": {"stitch class": "stitch class", "count per garment": "count per garment",
+                        "stitch density": "stitch density", "material thickness": "material thickness",
+                        "ratio path": "ratio path", "ratio": "ratio"},
+        "result": "Saved result", "order": "Order", "quantity": "Quantity", "settings": "Settings version",
+        "by": "Saved by", "at": "Saved at", "source": "Source", "cost_col": "Cost", "changes": "One-run changes",
+        "differences": "Settings that differ from the defaults", "garments": "garments",
     },
     "es": {
-        "title": "Consumo de hilo", "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad",
-        "settings": "Versión de ajustes", "by": "Guardado por", "at": "Guardado el", "purpose": "Propósito",
-        "bom": "Uso en BOM, por prenda", "crp": "Planeación de capacidad, por orden",
-        "item": "Hilo", "length": "Largo", "weight": "Peso", "waste": "Desperdicio %", "cones": "Conos (exacto)",
-        "cones_buy": "Conos a comprar", "source": "Fuente", "cost": "Costo", "operations": "Operaciones",
-        "row": "Fila", "operation": "Operación", "class": "Clase de puntada", "path": "Método de razón",
-        "ratio": "Razón", "net": "Hilo neto", "warnings": "Advertencias", "changes": "Cambios de una corrida",
-        "differences": "Ajustes distintos de los valores por defecto",
-        "none": "Ninguno", "pieces": "prendas",
+        "app": "Calculadora de consumo de hilo", "report": "Reporte", "summary": "Resumen",
+        "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
+        "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "condition": "Condición", "value": "Valor",
+        "marks": "Marcas", "answer": "Respuesta", "math": "El cálculo detrás",
+        "math_lead": "Cada fórmula nombra cada valor y encierra cada grupo, y luego se repite con los números de esta "
+                     "corrida.",
+        "math_xlsx_lead": "Fórmulas vivas sobre celdas con nombre: cambie un valor en la hoja Entradas y cada sección "
+                          "lo sigue.",
+        "appendix": "Apéndice: tablas completas", "appendix_lead": "Cada número que usaron las secciones, en un solo lugar.",
+        "defaults": "Llenado con valores por defecto",
+        "defaults_lead": "Quedaron en blanco, así que el cálculo usó estos valores.",
+        "no_defaults": "Cada valor se escribió; no se usó ningún valor por defecto.",
+        "standalone": "Cada sección se sostiene sola: su pregunta, las condiciones que usó, su respuesta y su propio "
+                      "cálculo.",
+        "footer": "Calculadora de consumo de hilo · Por Manuel Campos · Página {n}",
+        "meta": "{result} · Guardado por {by}, {at} · Versión de ajustes {version} · {units}",
+        "units_us": "Yardas y libras", "units_metric": "Metros y gramos",
+        "default": "por defecto", "estimate": "estimado",
+        "garment": "Hilo por prenda",
+        "q_garment": "¿Cuánto hilo de costura usa una prenda, contando cada costura y evento y el desperdicio de cada "
+                     "hilo?",
+        "garment_label": "Hilo por prenda, todos los hilos",
+        "garment_line": "Neto {net} {u}; con desperdicio {total} {u}.",
+        "item_line": "{name}: {value} {u}",
+        "tile_detail": "{weight} {wu} · desperdicio {waste} %",
+        "chart_rows": "Hilo neto por prenda, por fila", "chart_rows_caption":
+            "Antes del desperdicio. El desperdicio se suma una vez por hilo, así que las filas suman la línea neta de "
+            "arriba.",
+        "row_axis": "Fila", "length_axis": "Hilo ({u})",
+        "c_row": "Fila {row}: {name}", "c_waste": "Desperdicio, {name}",
+        "seam_value": "{cls}, {length} {lu} × {count}, {density} {du}, {thickness} {tu}",
+        "event_value": "{count} por prenda",
+        "cones": "Conos a comprar",
+        "q_cones": "¿Cuántos conos de cada hilo necesita la orden de {quantity}?",
+        "cones_label": "Conos a comprar, todos los hilos", "cones_unit": "conos", "cone_unit": "cono",
+        "cones_line": "{name}: {up} (exacto {exact})",
+        "order_line": "Hilo para la orden: {length} {u}, {weight} {wu}.",
+        "c_quantity": "Cantidad de la orden", "c_cone": "Largo del cono, {name}", "pieces": "{v} prendas", "piece": "{v} prenda",
+        "chart_cones": "Conos por hilo", "chart_cones_caption":
+            "Conos exactos que usa la orden; cada uno se redondea hacia arriba a conos enteros por comprar.",
+        "item_axis": "Hilo", "cones_axis": "Conos",
+        "cost": "Costo de hilo",
+        "q_cost": "¿Cuánto cuesta el hilo, para una prenda y para los conos que compra la orden?",
+        "cost_label": "Costo de los conos a comprar", "cost_line": "Hilo que usa la orden: {used}; por prenda {per}.",
+        "c_price": "Precio del cono, {name}",
+        "chart_cost": "Conos comprados, según lo que usa la orden", "chart_cost_caption":
+            "Lo que usa la orden y lo que queda en los últimos conos.",
+        "thread_used": "Hilo que usa la orden", "left_on_cones": "Queda en los conos",
+        "cover_garment": "Neto {net} {u}; {items}", "cover_cost": "Por prenda {per}",
+        "items_table": "Hilos", "ops_table": "Filas", "settings_table": "Ajustes que cambió esta corrida",
+        "warnings_table": "Advertencias", "item": "Hilo", "per_garment": "Por prenda", "per_order": "Por orden",
+        "weight_order": "Peso por orden", "cones_exact": "Conos (exacto)", "cones_up": "Conos a comprar",
+        "waste": "Desperdicio %", "row": "Fila", "operation": "Operación", "class": "Clase",
+        "path": "Razón desde", "ratio": "Razón", "net_garment": "Neto por prenda", "setting": "Ajuste",
+        "default_value": "Por defecto", "used": "Usado", "one_run": "{value} (solo esta corrida)",
+        "message": "Mensaje", "none": "Ninguno",
+        "inputs_sheet": "Entradas", "inputs_lead": "Las celdas con nombre de las que parte cada fórmula.",
+        "step": "Paso", "name": "Nombre", "code": "Código", "unit": "Unidad", "from": "De", "formula": "Fórmula",
+        "numbers": "Con los números de esta corrida", "detail": "Detalle", "go_to_sheet": "Ir a",
+        "section_n": "Sección {n}: {sheet}",
+        "standalone_xlsx": "Cada hoja se sostiene sola: su pregunta, condiciones, respuesta, gráfica y cálculo vivo.",
+        "source_input": "Escrito en la orden", "source_setting": "Ajuste", "source_list": "Catálogo de hilos",
+        "source_table": "Tabla publicada", "source_other": "Cálculo",
+        "row_value": "Fila {row}, {name}",
+        "value_names": {"stitch class": "clase de puntada", "count per garment": "veces por prenda",
+                        "stitch density": "densidad de puntada", "material thickness": "grosor del material",
+                        "ratio path": "razón desde", "ratio": "razón"},
+        "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad", "settings": "Versión de ajustes",
+        "by": "Guardado por", "at": "Guardado el", "source": "Fuente", "cost_col": "Costo",
+        "changes": "Cambios de una corrida", "differences": "Ajustes distintos de los valores por defecto",
+        "garments": "prendas",
     },
 }
 
-
-# A text cell that starts with one of these is read as a formula by spreadsheet programs. Names come from users, so
-# CSV text cells get a leading apostrophe (the OWASP advice for CSV) and XLSX text cells are stored as text.
+GARMENT_KEYS = ("seam", "event")
+ORDER_CODES = ("order_m", "order_yd", "order_g", "order_lb", "item_tex", "cone_m", "cones_exact", "cones_up",
+               "total_cones")
+ANSWER_CODE = {"garment": "total_garment", "cones": "total_cones", "cost": "total_cost_cones"}
+NUMBER_FORMAT = {"garment": "#,##0.00", "cones": "#,##0", "cost": "#,##0.00"}
+_SUFFIX = re.compile(r"_[ri]\d+$")
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 
-def _csv_safe(value: Any) -> Any:
-    if isinstance(value, str) and value.startswith(FORMULA_STARTS):
-        return "'" + value
-    return value
+# ----------------------------------------------------------------------------------------------- shared helpers
+def _num(value: float, places: int) -> str:
+    return f"{value:,.{places}f}"
 
 
-def _append_as_text(sheet: Any, values: list[Any]) -> None:
-    sheet.append(values)
-    for cell in sheet[sheet.max_row]:
-        if isinstance(cell.value, str) and cell.value.startswith("="):
-            cell.data_type = "s"
+def _exact(value: float) -> str:
+    """An exact cone count: two decimals, or four when it is under a tenth of a cone, so it never reads as zero."""
+    return _num(value, 2 if value >= 0.1 or value == 0 else 4)
 
 
-def _length(meters: float, units: str) -> tuple[float, str]:
-    return (sm.meters_to_yards(meters), "yd") if units == "us" else (meters, "m")
+def _g(value: Any) -> str:
+    return f"{value:g}" if isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
 
 
-def _weight(grams: float, units: str) -> tuple[float, str]:
-    return (sm.pounds_from_grams(grams), "lb") if units == "us" else (grams, "g")
+def _units(units: str) -> tuple[str, str]:
+    return ("yd", "lb") if units == "us" else ("m", "g")
 
 
-def item_rows(saved: dict[str, Any], purpose: str, units: str, with_costs: bool) -> list[dict[str, Any]]:
-    rows = []
-    scope = "per_garment" if purpose == "bom" else "per_order"
-    for line in saved["results"]["items"]:
-        length, length_unit = _length(line[f"{scope}_m"], units)
-        weight, weight_unit = _weight(line[f"{scope}_g"], units)
-        row: dict[str, Any] = {"item": line["name"], "length": length, "length_unit": length_unit,
-                               "weight": weight, "weight_unit": weight_unit, "waste_percent": line["waste_percent"],
-                               "source": line["source"]}
-        if purpose == "crp":
-            row["cones_exact"] = line["cones_exact"]
-            row["cones_to_buy"] = line["cones_to_buy"]
-        if with_costs and "cost" in line:
-            row["cost"] = line["cost"]["per_garment" if purpose == "bom" else "per_order"]
-        rows.append(row)
-    return rows
+def _length(meters: float, units: str) -> float:
+    return sm.meters_to_yards(meters) if units == "us" else meters
 
 
-def warnings(saved: dict[str, Any]) -> list[str]:
-    return [f"Row {w['row']} ({w['name']}): {w['flag']}" for w in saved["results"]["warnings"]]
+def _weight(grams: float, units: str) -> float:
+    return sm.pounds_from_grams(grams) if units == "us" else grams
 
 
 def _shown(path: str, with_costs: bool) -> bool:
     return with_costs or not any(key in path for key in COST_KEYS)
 
 
-def header(saved: dict[str, Any], purpose: str, lang: str, with_costs: bool) -> list[tuple[str, str]]:
-    """The lines above the table. A changed cost setting is listed only for PowerUser and Admin."""
-    t = LABELS[lang]
+def _visible(saved: dict[str, Any], with_costs: bool) -> dict[str, Any]:
+    """The results this person may see: every cost removed for everyone but PowerUser and Admin."""
+    return saved["results"] if with_costs else strip_costs(saved["results"])
+
+
+def _base(code: str) -> str:
+    return _SUFFIX.sub("", code)
+
+
+def _cell(value: Any) -> Any:
+    """Text a user typed (an order or item name) is never read as a formula: CSV and workbook text that starts like
+    one gets a leading apostrophe (the OWASP advice)."""
+    return ("'" + value) if isinstance(value, str) and value.startswith(FORMULA_STARTS) else value
+
+
+def warnings(saved: dict[str, Any]) -> list[str]:
+    return [f"Row {w['row']} ({w['name']}): {w['flag']}" for w in saved["results"]["warnings"]]
+
+
+def defaults_used(results: dict[str, Any], lang: str) -> list[tuple[str, str]]:
+    """Every input that took a default, with the value it took (the same list the page shows)."""
+    x = WORDS[lang]
+    out: list[tuple[str, str]] = []
+    if results["order"].get("quantity_source") == "default":
+        out.append((x["c_quantity"], _num(results["order"]["quantity"], 0)))
+    for op in results["operations"]:
+        for v in op["values"]:
+            if v["source"] != "default" or v["name"] in ("event", "shares"):
+                continue
+            unit = "" if v["unit"] in ("ISO 4915", "per garment") else v["unit"]
+            name = x["value_names"].get(v["name"], v["name"])
+            out.append((x["row_value"].format(row=op["row"], name=name), f"{_g(v['value'])} {unit}".strip()))
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- tables
+def item_table(results: dict[str, Any], units: str) -> list[list[str]]:
+    lu, wu = _units(units)
+    return [[line["name"], f'{_num(_length(line["per_garment_m"], units), 4)} {lu}',
+             f'{_num(_length(line["per_order_m"], units), 2)} {lu}',
+             f'{_num(_weight(line["per_order_g"], units), 4)} {wu}', _exact(line["cones_exact"]),
+             f'{line["cones_to_buy"]:,}', f'{line["waste_percent"]:g}'] for line in results["items"]]
+
+
+def operation_table(results: dict[str, Any], units: str) -> list[list[str]]:
+    lu, _ = _units(units)
+    return [[str(op["row"]), op["name"], op.get("stitch_class") or "", op["path"],
+             _num(op["ratio"], 4) if op.get("ratio") else "", f'{_num(_length(op["net_m"], units), 4)} {lu}']
+            for op in results["operations"]]
+
+
+def settings_table(saved: dict[str, Any], results: dict[str, Any], lang: str, with_costs: bool) -> list[list[str]]:
+    x = WORDS[lang]
+    rows = [[d["path"], _g(d["default"]), _g(d["used"])] for d in results.get("settings_differences", [])
+            if _shown(d["path"], with_costs)]
+    rows += [[str(c.get("path", "")), "", x["one_run"].format(value=_g(c.get("value")))]
+             for c in saved.get("one_run_changes", []) if _shown(str(c.get("path", "")), with_costs)]
+    return rows
+
+
+def warning_table(results: dict[str, Any]) -> list[list[str]]:
+    return [[f'{w["row"]} ({w["name"]})', w["flag"]] for w in results["warnings"]]
+
+
+# ----------------------------------------------------------------------------------------------- CSV
+def header(saved: dict[str, Any], lang: str, with_costs: bool) -> list[tuple[str, str]]:
+    """The lines above the tables. A changed cost setting is listed only for PowerUser and Admin."""
+    x = WORDS[lang]
     order = saved["results"]["order"]
     changes = "; ".join(f"{c['path']} = {c['value']}" for c in saved["one_run_changes"]
-                        if _shown(str(c.get("path", "")), with_costs)) or t["none"]
+                        if _shown(str(c.get("path", "")), with_costs)) or x["none"]
     differ = "; ".join(f"{d['path']}: {d['default']} -> {d['used']}"
                        for d in saved["results"].get("settings_differences", [])
-                       if _shown(d["path"], with_costs)) or t["none"]
-    return [(t["result"], str(saved["id"])), (t["order"], order["name"]),
-            (t["quantity"], f"{order['quantity']:g} {t['pieces']}"), (t["purpose"], t[purpose]),
-            (t["settings"], str(saved["settings_version"])), (t["changes"], changes), (t["differences"], differ),
-            (t["by"], saved["created_by"]), (t["at"], saved["created_at"])]
+                       if _shown(d["path"], with_costs)) or x["none"]
+    return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
+            (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
+            (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
+            (x["by"], saved["created_by"]), (x["at"], saved["created_at"])]
 
 
-def columns(rows: list[dict[str, Any]], purpose: str, lang: str, with_costs: bool) -> list[str]:
-    t = LABELS[lang]
-    names = [t["item"], t["length"], t["weight"], t["waste"]]
-    if purpose == "crp":
-        names += [t["cones"], t["cones_buy"]]
-    if with_costs and any("cost" in r for r in rows):
-        names.append(t["cost"])
-    return names + [t["source"]]
-
-
-def cells(row: dict[str, Any], purpose: str, with_costs: bool, has_cost: bool) -> list[Any]:
-    out: list[Any] = [row["item"], f"{row['length']:.4f} {row['length_unit']}",
-                      f"{row['weight']:.6f} {row['weight_unit']}", f"{row['waste_percent']:g} %"]
-    if purpose == "crp":
-        out += [f"{row['cones_exact']:.2f}", row["cones_to_buy"]]
-    if with_costs and has_cost:
-        out.append("" if "cost" not in row else f"{row['cost']:.4f}")
-    return out + [row["source"]]
-
-
-def to_csv(saved: dict[str, Any], purpose: str, units: str, lang: str, with_costs: bool) -> bytes:
-    rows = item_rows(saved, purpose, units, with_costs)
-    has_cost = any("cost" in r for r in rows)
+def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+    x = WORDS[lang]
+    results = _visible(saved, with_costs)
+    lu, wu = _units(units)
+    has_cost = any("cost" in line for line in results["items"])
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    def write(values: list[Any]) -> None:
-        writer.writerow([_csv_safe(v) for v in values])
 
-    for label, value in header(saved, purpose, lang, with_costs):
+    def write(values: list[Any]) -> None:
+        writer.writerow([_cell(v) for v in values])
+
+    for label, value in header(saved, lang, with_costs):
         write([label, value])
     write([])
-    write(columns(rows, purpose, lang, with_costs))
-    for row in rows:
-        write(cells(row, purpose, with_costs, has_cost))
+    columns = [x["item"], f'{x["per_garment"]} ({lu})', f'{x["per_garment"]} ({wu})', f'{x["per_order"]} ({lu})',
+               f'{x["per_order"]} ({wu})', x["waste"], x["cones_exact"], x["cones_up"]]
+    if has_cost:
+        columns += [f'{x["cost_col"]}, {x["per_garment"].lower()}', f'{x["cost_col"]}, {x["cones_up"].lower()}']
+    write(columns + [x["source"]])
+    for line in results["items"]:
+        row = [line["name"], f'{_length(line["per_garment_m"], units):.4f}',
+               f'{_weight(line["per_garment_g"], units):.6f}', f'{_length(line["per_order_m"], units):.2f}',
+               f'{_weight(line["per_order_g"], units):.4f}', f'{line["waste_percent"]:g}',
+               f'{line["cones_exact"]:.4f}', line["cones_to_buy"]]
+        if has_cost:
+            cost = line.get("cost") or {}
+            row += [f'{cost["per_garment"]:.4f}' if cost else "", f'{cost["cones_to_buy"]:.2f}' if cost else ""]
+        write(row + [line["source"]])
     write([])
-    write([LABELS[lang]["warnings"]])
-    for w in warnings(saved) or [LABELS[lang]["none"]]:
+    write([x["ops_table"]])
+    write([x["row"], x["operation"], x["class"], x["path"], x["ratio"], f'{x["net_garment"]} ({lu})'])
+    for op in results["operations"]:
+        write([op["row"], op["name"], op.get("stitch_class") or "", op["path"],
+               f'{op["ratio"]:.4f}' if op.get("ratio") else "", f'{_length(op["net_m"], units):.4f}'])
+    write([])
+    write([x["warnings_table"]])
+    for w in warnings(saved) or [x["none"]]:
         write([w])
     return buffer.getvalue().encode("utf-8-sig")
 
 
-def to_xlsx(saved: dict[str, Any], purpose: str, units: str, lang: str, with_costs: bool) -> bytes:
-    rows = item_rows(saved, purpose, units, with_costs)
-    has_cost = any("cost" in r for r in rows)
-    t = LABELS[lang]
-    book = Workbook()
-    sheet = book.active
-    sheet.title = t["title"][:31]
-    for label, value in header(saved, purpose, lang, with_costs):
-        _append_as_text(sheet, [label, value])
-    sheet.append([])
-    names = columns(rows, purpose, lang, with_costs)
-    # Numbers stay numbers in the workbook, with the unit in the column name.
-    first = rows[0] if rows else {"length_unit": "", "weight_unit": ""}
-    names[1] = f"{names[1]} ({first['length_unit']})"
-    names[2] = f"{names[2]} ({first['weight_unit']})"
-    sheet.append(names)
-    for row in rows:
-        values: list[Any] = [row["item"], row["length"], row["weight"], row["waste_percent"]]
-        if purpose == "crp":
-            values += [row["cones_exact"], row["cones_to_buy"]]
-        if with_costs and has_cost:
-            values.append(row.get("cost"))
-        _append_as_text(sheet, values + [row["source"]])
-    sheet.append([])
-    sheet.append([t["warnings"]])
-    for w in warnings(saved) or [t["none"]]:
-        _append_as_text(sheet, [w])
-    buffer = io.BytesIO()
-    book.save(buffer)
-    return buffer.getvalue()
+# ----------------------------------------------------------------------------------------------- the report
+def _row_conditions(results: dict[str, Any], lang: str) -> list[report_kit.Condition]:
+    K, x = report_kit, WORDS[lang]
+    rows = []
+    for op in results["operations"]:
+        b = op.get("basis") or {}
+        defaulted = [v for v in op["values"] if v["source"] == "default" and v["name"] not in ("event", "shares")]
+        if op["kind"] == "seam":
+            value = x["seam_value"].format(
+                cls=op.get("stitch_class") or "", length=_g(b.get("length_value", "")), lu=b.get("length_unit", ""),
+                count=_g(b.get("count", "")), density=_g(b.get("density", "")), du=b.get("density_unit", ""),
+                thickness=_g(b.get("thickness", "")), tu=b.get("thickness_unit", ""))
+        else:
+            value = x["event_value"].format(count=_g(b.get("count", "")))
+        estimated = bool(op.get("flags"))
+        tags = ([x["default"]] if defaulted else []) + ([x["estimate"]] if estimated else [])
+        rows.append(K.Condition(x["c_row"].format(row=op["row"], name=op["name"]), value, tags, warn=estimated))
+    for line in results["items"]:
+        rows.append(K.Condition(x["c_waste"].format(name=line["name"]), f'{line["waste_percent"]:g} %'))
+    return rows
 
 
-_PDF_REPLACE = {"–": "-", "—": "-", "≈": "~", "’": "'", "“": '"', "”": '"', "…": "..."}
+def _split_step(step: dict) -> dict[str, list]:
+    """Which section each formula of a math step belongs to: a row's math and an item's per-garment lines go with
+    the thread per garment; an item's per-order lines and cones go with the cones to buy; the cost step with the cost."""
+    if step["key"] in GARMENT_KEYS:
+        return {"garment": list(step["formulas"])}
+    if step["key"] == "cost":
+        return {"cost": list(step["formulas"])}
+    out: dict[str, list] = {"garment": [], "cones": []}
+    for f in step["formulas"]:
+        out["cones" if _base(f.code) in ORDER_CODES else "garment"].append(f)
+    return out
 
 
-def _latin(text: str) -> str:
-    for a, b in _PDF_REPLACE.items():
-        text = text.replace(a, b)
-    return text.encode("latin-1", "replace").decode("latin-1")
+def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool) -> report_kit.Report:
+    """The report's content: a cover with one line per answer, then a section for each answer that stands alone
+    (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables."""
+    K, x = report_kit, WORDS[lang]
+    results = _visible(saved, with_costs)
+    lu, wu = _units(units)
+    order, items = results["order"], results["items"]
+    quantity = (x["piece"] if order["quantity"] == 1 else x["pieces"]).format(v=_num(order["quantity"], 0))
+    total_garment = sum(_length(line["per_garment_m"], units) for line in items)
+    net_garment = _length(results["net_per_garment_m"], units)
+    total_cones = sum(line["cones_to_buy"] for line in items)
+    quantity_tags = [x["default"]] if order.get("quantity_source") == "default" else []
+    per_item = [x["item_line"].format(name=line["name"], value=_num(_length(line["per_garment_m"], units), 4), u=lu)
+                for line in items]
+    cone_lines = [x["cones_line"].format(name=line["name"], up=f'{line["cones_to_buy"]:,}',
+                                         exact=_exact(line["cones_exact"])) for line in items]
+
+    def order_line(meters: float, grams: float) -> str:
+        return x["order_line"].format(length=_num(_length(meters, units), 2), u=lu,
+                                      weight=_num(_weight(grams, units), 4), wu=wu)
+
+    ops = results["operations"]
+    sections = [
+        K.Section(
+            "garment", "needle_thread", x["garment"], x["q_garment"], _row_conditions(results, lang),
+            answer=K.Answer(x["garment_label"], _num(total_garment, 2), lu,
+                            [x["garment_line"].format(net=_num(net_garment, 4), total=_num(total_garment, 4), u=lu)]
+                            + per_item),
+            tiles=[K.Tile("needle_thread", line["name"], f'{_num(_length(line["per_garment_m"], units), 4)} {lu}',
+                          x["tile_detail"].format(weight=_num(_weight(line["per_garment_g"], units), 6), wu=wu,
+                                                  waste=f'{line["waste_percent"]:g}')) for line in items],
+            visuals=[K.BarChart(x["chart_rows"], x["chart_rows_caption"], [f'{x["row_axis"]} {op["row"]}' for op in ops],
+                                [_length(op["net_m"], units) for op in ops],
+                                [_num(_length(op["net_m"], units), 2) for op in ops], None,
+                                x["row_axis"], x["length_axis"].format(u=lu), label_all=len(ops) <= 12)],
+        ),
+        K.Section(
+            "cones", "package", x["cones"], x["q_cones"].format(quantity=quantity),
+            [K.Condition(x["c_quantity"], quantity, quantity_tags)]
+            + [K.Condition(x["c_cone"].format(name=line["name"]), f'{line["cone_length_m"]:,g} m') for line in items],
+            answer=K.Answer(x["cones_label"], f"{total_cones:,}", x["cone_unit"] if total_cones == 1 else x["cones_unit"],
+                            cone_lines + [order_line(sum(line["per_order_m"] for line in items),
+                                                     sum(line["per_order_g"] for line in items))]),
+            tiles=[K.Tile("package", line["name"],
+                          f'{line["cones_to_buy"]:,} {x["cone_unit"] if line["cones_to_buy"] == 1 else x["cones_unit"]}',
+                          order_line(line["per_order_m"], line["per_order_g"]).rstrip(".")) for line in items],
+            visuals=[K.BarChart(x["chart_cones"], x["chart_cones_caption"], [line["name"] for line in items],
+                                [line["cones_exact"] for line in items],
+                                [f'{_exact(line["cones_exact"])} to {line["cones_to_buy"]:,}' for line in items], None,
+                                x["item_axis"], x["cones_axis"], label_all=True)],
+        ),
+    ]
+    cover = [
+        K.CoverLine("needle_thread", x["garment"], _num(total_garment, 2), lu,
+                    x["cover_garment"].format(net=_num(net_garment, 4), u=lu, items="; ".join(per_item)), "garment"),
+        K.CoverLine("package", x["cones"], f"{total_cones:,}", x["cone_unit"] if total_cones == 1 else x["cones_unit"],
+                    "; ".join(cone_lines), "cones"),
+    ]
+
+    # The cost, for PowerUser and Admin only, and only when a price is set.
+    priced = [line for line in items if line.get("cost")]
+    if with_costs and priced:
+        bought = sum(line["cost"]["cones_to_buy"] for line in priced)
+        used = sum(line["cost"]["per_order"] for line in priced)
+        per = sum(line["cost"]["per_garment"] for line in priced)
+        sections.append(K.Section(
+            "cost", "coin", x["cost"], x["q_cost"],
+            [K.Condition(x["c_price"].format(name=line["name"]), _num(line["cost"]["cone_price"], 2)) for line in priced]
+            + [K.Condition(x["c_quantity"], quantity, quantity_tags)],
+            answer=K.Answer(x["cost_label"], _num(bought, 2), "",
+                            [x["cost_line"].format(used=_num(used, 2), per=_num(per, 4))]),
+            visuals=[K.Split(x["chart_cost"], x["chart_cost_caption"],
+                             [(x["thread_used"], used, _num(used, 2), K.CHART_1),
+                              (x["left_on_cones"], bought - used, _num(bought - used, 2), K.CHART_2)])],
+        ))
+        cover.append(K.CoverLine("coin", x["cost"], _num(bought, 2), "", x["cover_cost"].format(per=_num(per, 4)),
+                                 "cost"))
+
+    # Each section carries its own math, from the same tree the page shows; a step that feeds two sections is
+    # split between them, each part ending on its own last line.
+    by_key = {s.key: s for s in sections}
+    for step in mathview.build(results, lang, units, with_costs).steps:
+        for target, formulas in _split_step(step).items():
+            if target not in by_key or not formulas:
+                continue
+            result = step["result"] if step["result"] in formulas else formulas[-1]
+            shown = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
+            by_key[target].math.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in formulas]))
+
+    at = str(saved["created_at"])[:16].replace("T", " ")
+    meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
+                            units=x["units_metric"] if units == "metric" else x["units_us"])
+    words = K.Words(
+        report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],
+        conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_lead"],
+        appendix=x["appendix"], appendix_lead=x["appendix_lead"], defaults=x["defaults"],
+        defaults_lead=x["defaults_lead"], no_defaults=x["no_defaults"], standalone=x["standalone"], footer=x["footer"],
+    )
+    appendix = [
+        K.Table(x["items_table"], [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"],
+                                   x["cones_up"], x["waste"]], item_table(results, units),
+                [40, 24, 28, 26, 18, 20, 14], {1, 2, 3, 4, 5, 6}),
+        K.Table(x["ops_table"], [x["row"], x["operation"], x["class"], x["path"], x["ratio"], x["net_garment"]],
+                operation_table(results, units), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
+        K.Table(x["settings_table"], [x["setting"], x["default_value"], x["used"]],
+                settings_table(saved, results, lang, with_costs) or [[x["none"], "", ""]], [80, 45, 45]),
+        K.Table(x["warnings_table"], [x["row"], x["message"]], warning_table(results) or [[x["none"], ""]], [40, 130]),
+    ]
+    return K.Report(x["app"], order["name"], meta, words, cover, defaults_used(results, lang), sections, appendix)
 
 
-def to_pdf(saved: dict[str, Any], purpose: str, units: str, lang: str, with_costs: bool) -> bytes:
-    rows = item_rows(saved, purpose, units, with_costs)
-    has_cost = any("cost" in r for r in rows)
-    t = LABELS[lang]
-    pdf = FPDF(orientation="landscape", format="Letter")
-    pdf.set_auto_page_break(True, margin=12)
-    pdf.add_page()
-    pdf.set_font("helvetica", "B", 14)
-    pdf.cell(0, 8, _latin(t["title"]), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 9)
-    for label, value in header(saved, purpose, lang, with_costs):
-        pdf.cell(0, 5, _latin(f"{label}: {value}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(3)
-    with pdf.table(text_align="LEFT") as table:
-        table.row([_latin(c) for c in columns(rows, purpose, lang, with_costs)])
-        for row in rows:
-            table.row([_latin(str(c)) for c in cells(row, purpose, with_costs, has_cost)])
-    pdf.ln(3)
-    pdf.set_font("helvetica", "B", 10)
-    pdf.cell(0, 6, _latin(t["warnings"]), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("helvetica", "", 9)
-    for w in warnings(saved) or [t["none"]]:
-        pdf.multi_cell(0, 5, _latin(w), new_x="LMARGIN", new_y="NEXT")
-    return bytes(pdf.output())
+def to_pdf(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+    """The report: a cover with one line per answer, a section for each that stands alone, then the full tables."""
+    return report_kit.render(pdf_report(saved, lang, units, with_costs))
 
 
+# ----------------------------------------------------------------------------------------------- the workbook
+def _source(q: mathview.Q, lang: str) -> str:
+    x = WORDS[lang]
+    kind = q.src.split(":", 1)[0]
+    return {"input": x["source_input"], "setting": x["source_setting"], "list": x["source_list"],
+            "table": x["source_table"]}.get(kind, x["source_other"])
+
+
+def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+    """The report as a workbook, in the PDF's order: a summary with one line per answer and a link to its sheet, a
+    sheet per section (question, conditions, answer, chart, then its math as live formulas on named cells), the
+    inputs those formulas start from, then the full tables."""
+    from openpyxl.chart import BarChart, Reference
+    from openpyxl.chart.series import SeriesLabel
+    from openpyxl.styles import Alignment, Border, PatternFill, Side
+    from openpyxl.workbook.defined_name import DefinedName
+    from openpyxl.worksheet.hyperlink import Hyperlink
+
+    K, x = report_kit, WORDS[lang]
+    results = _visible(saved, with_costs)
+    layout = pdf_report(saved, lang, units, with_costs)
+    math = mathview.build(results, lang, units, with_costs)
+    lu, _ = _units(units)
+    wb = Workbook()
+    sans, display, mono = "Source Sans 3", "Archivo", "Consolas"
+    band = PatternFill("solid", fgColor=K.BAND)
+    answer_fill = PatternFill("solid", fgColor=K.ANSWER)
+    warn_fill = PatternFill("solid", fgColor=K.WARN_SOFT)
+    line = Side(style="thin", color=K.BORDER)
+    boxed = Border(top=line, bottom=line, left=line, right=line)
+    head = Font(name=sans, bold=True, color=K.INK, size=11)
+    body = Font(name=sans, color=K.INK, size=11)
+    strong = Font(name=sans, bold=True, color=K.INK, size=11)
+    muted = Font(name=sans, color=K.MUTED, size=10)
+    heading = Font(name=display, bold=True, color=K.INK, size=13)
+    title_font = Font(name=display, bold=True, color=K.INK, size=18)
+    code_font = Font(name=mono, color=K.SUBTLE, size=10)
+    wrap = Alignment(wrap_text=True, vertical="top")
+    widths = {"A": 6, "B": 44, "C": 22, "D": 16, "E": 14, "F": 66, "G": 58}
+
+    def header_row(ws, row: int, values: list, start: int = 1):
+        for k, v in enumerate(values, start=start):
+            cell = ws.cell(row, k, v)
+            cell.font, cell.fill, cell.border = head, band, boxed
+
+    def typed(ws, row: int, col: int, value: Any):
+        """A cell holding text a person typed (an order or item name): stored as text even when it starts with "=",
+        so a spreadsheet never runs it as a formula."""
+        cell = ws.cell(row, col, value)
+        if isinstance(value, str) and value.startswith("="):
+            cell.data_type = "s"
+        return cell
+
+    names: dict[str, str] = {}
+
+    def define(code: str, ws, row: int):
+        if code in wb.defined_names:
+            return
+        names[code] = code
+        wb.defined_names[code] = DefinedName(code, attr_text=f"'{ws.title}'!$D${row}")
+
+    summary = wb.active
+    summary.title = x["summary"][:31]
+    sheets = {s.key: wb.create_sheet(s.title[:31]) for s in layout.sections}
+    inputs = wb.create_sheet(x["inputs_sheet"][:31])
+
+    # Inputs: the named cells every formula starts from.
+    inputs.cell(1, 1, x["inputs_sheet"]).font = title_font
+    inputs.cell(2, 1, x["inputs_lead"]).font = muted
+    header_row(inputs, 4, [x["step"], x["name"], x["code"], x["value"], x["unit"], x["from"]])
+    row = 5
+    for code, q in math.inputs.items():
+        typed(inputs, row, 2, (q.label)).font = body
+        inputs.cell(row, 3, code).font = code_font
+        inputs.cell(row, 4, q.value).font = strong
+        inputs.cell(row, 6, _source(q, lang)).font = muted
+        define(code, inputs, row)
+        row += 1
+    for col, width in widths.items():
+        inputs.column_dimensions[col].width = width
+
+    # Every formula gets a name before any sheet is written, since a section can use a result from another sheet.
+    codes = {f.code for step in math.steps for f in step["formulas"]}
+    names.update({code: code for code in codes})
+
+    def live(code: str, fallback: float) -> Any:
+        return f"={code}" if code in codes else fallback
+
+    total = len(layout.sections)
+    answer_at: dict[str, int] = {}
+    for n, section in enumerate(layout.sections, start=1):
+        ws = sheets[section.key]
+        for col, width in widths.items():
+            ws.column_dimensions[col].width = width
+        typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {layout.title}')).font = muted
+        ws.cell(2, 1, section.title).font = title_font
+        q = typed(ws, 3, 1, (section.question))
+        q.font, q.alignment = Font(name=sans, size=12, color=K.INK), wrap
+        ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=6)
+        ws.row_dimensions[3].height = 32
+        row = 5
+        ws.cell(row, 1, x["conditions"]).font = heading
+        row += 1
+        header_row(ws, row, [x["condition"], x["value"], "", x["marks"]], start=2)
+        for cond in section.conditions:
+            row += 1
+            typed(ws, row, 2, (cond.label)).font = body
+            typed(ws, row, 3, (cond.value)).font = strong
+            tag = ws.cell(row, 5, ", ".join(cond.tags))
+            tag.font = Font(name=sans, size=10, color=K.WARN if cond.warn else K.MUTED)
+            if cond.warn:
+                tag.fill = warn_fill
+        row += 2
+        ws.cell(row, 1, x["answer"]).font = heading
+        row += 1
+        answer_at[section.key] = row
+        a = section.answer
+        for cc in range(2, 7):
+            for rr in range(row, row + 2 + len(a.lines)):
+                ws.cell(rr, cc).fill = answer_fill
+        ws.cell(row, 2, a.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        big = ws.cell(row + 1, 2, f"={ANSWER_CODE[section.key]}")
+        big.font = Font(name=display, bold=True, size=24, color=K.INK)
+        big.number_format = NUMBER_FORMAT[section.key]
+        big.alignment = Alignment(horizontal="left", vertical="center")
+        ws.cell(row + 1, 3, a.unit).font = Font(name=display, bold=True, size=12, color=K.MUTED)
+        ws.row_dimensions[row + 1].height = 30
+        for k, text in enumerate(a.lines):
+            typed(ws, row + 2 + k, 2, (text)).font = Font(name=sans, bold=k == 0, size=10.5, color=K.MUTED)
+        row += 3 + len(a.lines)
+
+        # Each thread item's line, live, then the cells the chart is drawn from.
+        chart = None
+        if section.key == "garment":
+            per = "garment_yd" if units == "us" else "garment_m"
+            header_row(ws, row, ["", x["per_garment"], x["unit"]], start=2)
+            for k, item in enumerate(results["items"], start=1):
+                row += 1
+                typed(ws, row, 2, (item["name"])).font = body
+                c = ws.cell(row, 3, live(f"{per}_i{k}", _length(item["per_garment_m"], units)))
+                c.font, c.number_format = strong, "#,##0.0000"
+                ws.cell(row, 4, lu).font = muted
+            row += 2
+            header_row(ws, row, [x["row_axis"], "", x["length_axis"].format(u=lu)], start=2)
+            first = row + 1
+            for op in results["operations"]:
+                row += 1
+                ws.cell(row, 2, f'{x["row_axis"]} {op["row"]}').font = body
+                c = ws.cell(row, 4, round(_length(op["net_m"], units), 4))
+                c.font, c.number_format = body, "#,##0.0000"
+            chart = BarChart()
+            chart.add_data(Reference(ws, min_col=4, min_row=first - 1, max_row=row), titles_from_data=True)
+            chart.set_categories(Reference(ws, min_col=2, min_row=first, max_row=row))
+            chart.title, chart.x_axis.title, chart.y_axis.title = (x["chart_rows"], x["row_axis"],
+                                                                   x["length_axis"].format(u=lu))
+            chart.legend = None
+        elif section.key == "cones":
+            header_row(ws, row, ["", x["cones_up"], "", x["cones_exact"], x["detail"]], start=2)
+            first = row + 1
+            for k, item in enumerate(results["items"], start=1):
+                row += 1
+                typed(ws, row, 2, (item["name"])).font = body
+                up = ws.cell(row, 3, live(f"cones_up_i{k}", item["cones_to_buy"]))
+                up.font, up.number_format = strong, "#,##0"
+                ex = ws.cell(row, 5, live(f"cones_exact_i{k}", item["cones_exact"]))
+                ex.font, ex.number_format = body, "#,##0.00"
+                typed(ws, row, 6, (f'{_num(_length(item["per_order_m"], units), 2)} {lu}')).font = muted
+            chart = BarChart()
+            chart.add_data(Reference(ws, min_col=5, min_row=first - 1, max_row=row), titles_from_data=True)
+            chart.set_categories(Reference(ws, min_col=2, min_row=first, max_row=row))
+            chart.title, chart.x_axis.title, chart.y_axis.title = x["chart_cones"], x["item_axis"], x["cones_axis"]
+            chart.legend = None
+        elif section.key == "cost":
+            used = "+".join(code for code in (f"cost_order_i{k}" for k in range(1, len(results["items"]) + 1))
+                            if code in codes) or "0"
+            parts = [(x["thread_used"], f"={used}"), (x["left_on_cones"], f"=total_cost_cones-({used})")]
+            header_row(ws, row, ["", "", x["value"]], start=2)
+            first = row + 1
+            for label, formula in parts:
+                row += 1
+                ws.cell(row, 2, label).font = body
+                c = ws.cell(row, 4, formula)
+                c.font, c.number_format = strong, "#,##0.00"
+            chart = BarChart()
+            chart.type, chart.grouping, chart.overlap = "bar", "stacked", 100
+            for k in range(first, row + 1):
+                chart.add_data(Reference(ws, min_col=4, min_row=k, max_row=k), titles_from_data=False)
+            for k, s_ in enumerate(chart.series):
+                s_.tx = SeriesLabel(v=parts[k][0])
+            chart.title = x["chart_cost"]
+        if chart is not None:
+            colors = [K.CHART_1, K.CHART_2]
+            for k, s_ in enumerate(chart.series):
+                s_.graphicalProperties.solidFill = colors[k % 2]
+                s_.graphicalProperties.line.solidFill = colors[k % 2]
+            chart.height, chart.width = 7.5, 16
+            ws.add_chart(chart, f"H{answer_at[section.key]}")
+            row += 2
+
+        # The math behind it: the same formulas as the PDF, live.
+        ws.cell(row, 1, x["math"]).font = heading
+        row += 1
+        ws.cell(row, 1, x["math_xlsx_lead"]).font = muted
+        row += 1
+        for i, step in enumerate(math.steps, start=1):
+            formulas = _split_step(step).get(section.key) or []
+            if not formulas:
+                continue
+            row += 1
+            typed(ws, row, 1, (step["title"])).font = Font(name=display, bold=True, size=11.5, color=K.INK)
+            row += 1
+            header_row(ws, row, [x["step"], x["name"], x["code"], x["value"], x["unit"], x["formula"], x["numbers"]])
+            row += 1
+            for f in formulas:
+                parts_ = f.parts(lang)
+                ws.cell(row, 1, i).font = muted
+                typed(ws, row, 2, (f.label)).font = body
+                ws.cell(row, 3, f.code).font = code_font
+                expr = mathview.excel(f.term, names)
+                ws.cell(row, 4, f"=ROUND({expr},{f.decimals})" if f.decimals is not None else f"={expr}").font = strong
+                ws.cell(row, 5, f.unit).font = muted
+                typed(ws, row, 6, (mathview.as_text(parts_["formula"]))).font = body
+                numbers = ws.cell(row, 7, mathview.as_text(parts_["values"]))
+                numbers.data_type = "s"  # it starts with "=", and it is text to read, not a formula
+                numbers.font = muted
+                for col in (6, 7):
+                    ws.cell(row, col).alignment = wrap
+                define(f.code, ws, row)
+                row += 1
+
+    # Summary: one line per answer, each linking to its sheet, then the defaults the run used.
+    ws = summary
+    ws.cell(1, 1, x["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
+    typed(ws, 2, 1, (layout.title)).font = Font(name=display, bold=True, size=14, color=K.INK)
+    typed(ws, 3, 1, (layout.meta)).font = muted
+    ws.cell(5, 1, x["answers"]).font = heading
+    header_row(ws, 6, [x["answer"], x["value"], x["unit"], x["detail"], x["go_to_sheet"]])
+    keys = [s.key for s in layout.sections]
+    row = 6
+    for cover in layout.cover:
+        row += 1
+        for cc in range(1, 6):
+            ws.cell(row, cc).fill = answer_fill
+        ws.cell(row, 1, cover.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        value = ws.cell(row, 2, f"={ANSWER_CODE[cover.section]}")
+        value.font = Font(name=display, bold=True, size=16, color=K.INK)
+        value.number_format = NUMBER_FORMAT[cover.section]
+        ws.cell(row, 3, cover.unit).font = muted
+        typed(ws, row, 4, (cover.detail)).font = muted
+        target = sheets[cover.section]
+        link = ws.cell(row, 5, x["section_n"].format(n=keys.index(cover.section) + 1, sheet=target.title))
+        link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
+        link.font = Font(name=sans, bold=True, color=K.PRIMARY, underline="single")
+        ws.row_dimensions[row].height = 26
+    row += 2
+    ws.cell(row, 1, x["defaults"]).font = heading
+    row += 1
+    ws.cell(row, 1, x["defaults_lead"] if layout.defaults else x["no_defaults"]).font = muted
+    if layout.defaults:
+        row += 1
+        header_row(ws, row, [x["name"], x["value"]])
+        for label, value in layout.defaults:
+            row += 1
+            typed(ws, row, 1, (label)).font = body
+            typed(ws, row, 2, (value)).font = strong
+    row += 2
+    ws.cell(row, 1, x["standalone_xlsx"]).font = muted
+    for col, width in zip("ABCDE", (34, 18, 18, 60, 28), strict=True):
+        ws.column_dimensions[col].width = width
+
+    # Appendix: the full tables, as the PDF ends.
+    for table in layout.appendix:
+        sheet = wb.create_sheet(table.title[:31])
+        header_row(sheet, 1, table.columns)
+        for values in table.rows:
+            sheet.append(values)
+            for cell in sheet[sheet.max_row]:
+                if isinstance(cell.value, str) and cell.value.startswith("="):
+                    cell.data_type = "s"
+        for col in sheet.columns:
+            width = max(len(str(c.value or "")) for c in col)
+            sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
+            for c in col[1:]:
+                c.font = body
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+# ----------------------------------------------------------------------------------------------- the hand-off file
 def to_handoff(saved: dict[str, Any], purpose: str, units: str) -> dict[str, Any]:
-    """The hand-off file. Quantities only: never a rate or a cost, whoever exports it. For purpose bom each
-    material line is per piece; for crp it is for the whole order."""
+    """The hand-off file. Quantities only: never a rate or a cost, whoever exports it. For purpose bom each material
+    line is per piece; for crp it is for the whole order."""
     order = saved["results"]["order"]
-    lines = []
-    for row in item_rows(saved, purpose, units, with_costs=False):
-        lines.append({"item": row["item"], "unit": row["length_unit"], "quantity": row["length"],
-                      "pounds" if units == "us" else "grams": row["weight"],
-                      "waste_percent": row["waste_percent"], "source": row["source"]})
+    scope = "per_garment" if purpose == "bom" else "per_order"
+    lu, _ = _units(units)
+    lines = [{"item": line["name"], "unit": lu, "quantity": _length(line[f"{scope}_m"], units),
+              "pounds" if units == "us" else "grams": _weight(line[f"{scope}_g"], units),
+              "waste_percent": line["waste_percent"], "source": line["source"]} for line in saved["results"]["items"]]
     created = datetime.fromisoformat(saved["created_at"]).astimezone().isoformat(timespec="seconds")
     return {
-        "format_version": 1,
+        "format_version": FORMAT_VERSION,
         "conventions_version": CONVENTIONS_VERSION,
         "calculator": CALCULATOR,
         "app_version": APP_VERSION,

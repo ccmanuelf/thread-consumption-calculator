@@ -24,8 +24,8 @@ function pageCalls() {
 
 describe('the page and the backend agree on the routes', () => {
   it('reads a route list from each side', () => {
-    expect(backendRoutes().length).toBe(15)
-    expect(pageCalls().length).toBe(15)
+    expect(backendRoutes().length).toBe(16)
+    expect(pageCalls().length).toBe(16)
   })
 
   it('every backend route has its caller in the page, and every call reaches a route', () => {

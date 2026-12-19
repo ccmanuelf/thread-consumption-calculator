@@ -97,7 +97,7 @@ function buildOption(): Option {
       shadowOffsetY: 0,
       shadowColor: 'transparent',
       padding: [6, 8],
-      // One weight for names and values: ECharts draws values at 900, and Inter is loaded at 400, 500 and 600 only.
+      // One weight for names and values: ECharts draws values at 900, and Source Sans 3 is loaded at 400 to 700 only.
       textStyle: { color: token('--card'), fontFamily: family, fontSize: 12, fontWeight: 400 },
     },
     xAxis: {
@@ -179,7 +179,7 @@ function draw() {
 
 onMounted(() => {
   draw()
-  // Inter loads after the first paint, and the canvas keeps whatever font it drew with.
+  // The fonts load after the first paint, and the canvas keeps whatever font it drew with.
   document.fonts?.ready.then(draw)
   themeObserver = new MutationObserver(draw)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })

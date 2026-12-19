@@ -312,8 +312,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             content = json.dumps(exports.to_handoff(saved, purpose, units), indent=2).encode()
         else:
             make = {"csv": exports.to_csv, "xlsx": exports.to_xlsx, "pdf": exports.to_pdf}[format]
-            content = make(saved, purpose, units, lang, costs)
-        name = f"thread-result-{result_id}-{purpose}.{format}"
+            content = make(saved, units, lang, costs)
+        # Every export but the hand-off file shows every section; only the hand-off file has a purpose.
+        name = f"thread-result-{result_id}-{purpose}.json" if format == "json" else f"thread-result-{result_id}.{format}"
         return Response(content, media_type=EXPORT_TYPES[format],
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 

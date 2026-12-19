@@ -1,27 +1,30 @@
 {
   "app": {
     "title": "Thread consumption calculator",
-    "signedInAs": "{user} ({role})",
+    "signedInAs": "{user}, {role}",
     "signOut": "Sign out",
-    "loadFailed": "The calculator could not reach its backend. Check that it is running, then reload the page."
+    "loadFailed": "The calculator could not reach its backend. Check that it is running, then reload the page.",
+    "subtitle": "Sewing thread per garment and per order, from published methods",
+    "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons and Phosphor Icons, MIT License",
+    "solo": "Solo mode: you are Admin"
   },
   "shell": {
     "language": "Interface language",
     "english": "English",
     "spanish": "Spanish",
-    "toDark": "Switch to dark mode",
-    "toLight": "Switch to light mode",
     "apiConnected": "API connected",
     "apiUnreachable": "API not reachable",
     "units": "Units",
     "us": "Yards and pounds",
-    "metric": "Meters and grams"
+    "metric": "Meters and grams",
+    "dark": "Dark",
+    "motion": "Motion"
   },
   "grid": {
     "noRows": "No rows to show"
   },
   "tabs": {
-    "run": "Run",
+    "run": "Calculate",
     "saved": "Saved results",
     "settings": "Settings",
     "accounts": "Accounts",
@@ -40,16 +43,13 @@
     "orderName": "Order name",
     "orderNameHint": "Example order 1",
     "quantity": "Order quantity",
-    "seamRow": "Operation {row}: seam",
-    "eventRow": "Operation {row}: event",
-    "remove": "Remove",
-    "removeRow": "Remove operation {row}",
+    "seamRow": "Row {row}: seam",
+    "eventRow": "Row {row}: event",
+    "removeRow": "Remove row {row}",
     "name": "Name",
     "machine": "Special machine",
     "noMachine": "None: pick a stitch class",
     "stitchClass": "Stitch class",
-    "useDefault": "Default",
-    "defaultHint": "default",
     "lengthUnit": "Seam length unit",
     "densityUnit": "Stitch density unit",
     "thicknessUnit": "Material thickness unit",
@@ -63,8 +63,7 @@
     "bobbinItem": "Bobbin thread",
     "addSeam": "Add a seam",
     "addEvent": "Add an event",
-    "calculate": "Calculate",
-    "problems": "The run stopped. Fix these and calculate again:",
+    "problems": "The answer stopped. Fix these:",
     "notANumber": "{field} is not a number.",
     "notANumberRow": "Row {row}: {field} is not a number.",
     "field": {
@@ -98,12 +97,33 @@
       "hint": "Name a setting by its path, with list items by their id. The result marks every change, and saved settings stay as they are.",
       "path": "Setting path",
       "value": "Value for this run",
-      "add": "Add a change"
-    }
+      "add": "Add a change",
+      "remove": "Remove change {n}"
+    },
+    "title": "The order",
+    "legend": "Only the seam length is needed (marked *). A blank field takes the default shown in grey, and the result lists it.",
+    "defaultIs": "Default: {value}",
+    "useDefaultIs": "Default ({value})",
+    "save": "Save",
+    "saved": "Saved as result {id}.",
+    "startOwn": "Start my own order",
+    "loadSample": "Load the sample",
+    "sampleLoaded": "The sample order replaced your order.",
+    "undoSample": "Undo loading the sample",
+    "clear": "Clear the order",
+    "clearQuestion": "Clear every row of your order?",
+    "keepEditing": "Keep editing",
+    "cleared": "Your order was cleared.",
+    "undoClear": "Undo clearing the order",
+    "rowRemoved": "Row {row} removed.",
+    "undoRow": "Undo removing row {row}",
+    "pasted": "Pasted {rows} row. | Pasted {rows} rows.",
+    "pastedFlagged": "{count} value to check. | {count} values to check.",
+    "undoPaste": "Undo the paste",
+    "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row."
   },
   "result": {
-    "title": "Result {id}: {name}",
-    "meta": "{quantity} garments · settings version {version} · {by} · {at}",
+    "meta": "Result {id}, {name} · settings version {version} · {by} · {at}",
     "items": "Thread per item",
     "operations": "Operations",
     "net": "Net thread per garment {net}; with waste {total}.",
@@ -112,16 +132,13 @@
     "warningRow": "Row {row}, {name}:",
     "oneRunChanges": "Changes for this run only",
     "differences": "Settings that differ from the defaults",
-    "purpose": "Export for",
-    "bom": "Bill of materials (per garment)",
-    "crp": "Capacity planning (per order)",
     "approve": "Approve this ratio into the library",
     "approved": "Approved. Settings version {version}.",
     "approvedNote": "approved from result {id}, row {row}",
     "export": {
+      "pdf": "PDF report",
+      "xlsx": "XLSX workbook",
       "csv": "CSV",
-      "xlsx": "XLSX",
-      "pdf": "PDF",
       "json": "Hand-off file"
     },
     "col": {
@@ -143,7 +160,10 @@
       "needle": "Needle",
       "looper": "Looper",
       "cover": "Cover"
-    }
+    },
+    "exportTitle": "Export result {id}",
+    "exportLead": "PDF report and XLSX with the math; CSV; the JSON hand-off file carries no rate or cost",
+    "settingsUsed": "What this run changed"
   },
   "saved": {
     "none": "No saved results yet. Every run you calculate is saved here.",
@@ -153,7 +173,8 @@
     "at": "When",
     "version": "Settings",
     "open": "Open",
-    "openOne": "Open result {id}"
+    "openOne": "Open result {id}",
+    "title": "Saved results"
   },
   "settings": {
     "editable": "Settings version {version}. Saving makes a new version with your name and the time.",
@@ -201,5 +222,89 @@
     "activeOf": "{name} is active",
     "passwordOf": "New password for {name}",
     "passwordRule": "A password needs at least 10 characters. A change of role, password or active state signs that person out."
+  },
+  "calc": {
+    "atLeast": "At least",
+    "undo": "Undo",
+    "seeTheMath": "See the math",
+    "mathTitle": "The math behind every number",
+    "mathLead": "each formula, then this run's numbers in it, so you can check it with a calculator",
+    "mathRead": "Names in parentheses are inputs or earlier results. Work the innermost parentheses first. \"Round up of\" means the next whole number.",
+    "words": {
+      "roundUp": "round up of",
+      "larger": "larger of",
+      "smaller": "smaller of"
+    },
+    "guide": {
+      "name": "Step-by-step guide",
+      "short": "Guide",
+      "on": "On",
+      "off": "Off"
+    },
+    "sample": {
+      "label": "Sample order.",
+      "own": "The system is configurable to be adapted to your custom requirements and shop conditions."
+    },
+    "role": {
+      "group": "Account role",
+      "reader": "Reader",
+      "creator": "Creator",
+      "poweruser": "PowerUser",
+      "admin": "Admin",
+      "short": {
+        "reader": "Reader",
+        "creator": "Creator",
+        "poweruser": "Power",
+        "admin": "Admin"
+      }
+    },
+    "paste": {
+      "notInList": "Pasted \"{raw}\" is not in the list",
+      "notNumber": "Pasted \"{raw}\" is not a number",
+      "ambiguous": "Pasted \"{raw}\" could be thousands or a decimal; type it with a point"
+    }
+  },
+  "answer": {
+    "label": "Thread per garment",
+    "empty": "Enter a seam length to see the thread per garment",
+    "second": "{weight} {weightUnit} for {quantity} garments · {cones} cone to buy | {weight} {weightUnit} for {quantity} garments · {cones} cones to buy"
+  },
+  "items": {
+    "title": "Thread to buy",
+    "empty": "Each thread item shows here with its cones to buy.",
+    "cones": "cone to buy | cones to buy",
+    "exact": "exact {exact}",
+    "perGarment": "{length} {unit} per garment",
+    "perOrder": "{weight} {unit} per order"
+  },
+  "sample": {
+    "order": "Denim test seams",
+    "rows": {
+      "503": "Over-edge, 2 threads",
+      "504": "Over-edge, 3 threads",
+      "514": "Over-edge, 4 threads",
+      "516": "Safety stitch, 5 threads"
+    },
+    "source": "Based on a published study of over-edge and safety stitches on denim, and checked against other published examples."
+  },
+  "guideHint": {
+    "sample": "This is a sample order from a published study. Change any value to make it yours, or press Start my own order.",
+    "length": "Next: the seam length for row {row}. Every other field can stay blank and take its default.",
+    "fix": "Fix the problem under the rows; the answer comes back once it is fixed.",
+    "done": "The answer updates as you type. Press Save to keep this result and export it.",
+    "saved": "Saved. The exports are under the answer; any change starts a new answer to save."
+  },
+  "defaults": {
+    "title": "Filled with defaults",
+    "lead": "left blank, so the calculation used these",
+    "quantity": "Order quantity",
+    "rowValue": "Row {row}, {name}",
+    "names": {
+      "stitch_class": "stitch class",
+      "count_per_garment": "count per garment",
+      "stitch_density": "stitch density",
+      "material_thickness": "material thickness",
+      "ratio_path": "ratio from"
+    }
   }
 }

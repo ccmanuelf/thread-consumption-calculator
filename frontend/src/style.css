@@ -4,6 +4,7 @@
 @import "tw-animate-css";
 @import "./vendor/shadcn-vue-tailwind.css";
 @import "vue-sonner/style.css";
+@import "./styles/controls.css";
 
 /* Tailwind would otherwise read test files as a source of class names, so their words would reach production CSS. */
 @source not "../tests";

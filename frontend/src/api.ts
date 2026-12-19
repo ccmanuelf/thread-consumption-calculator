@@ -3,6 +3,7 @@
 
 export type Role = 'reader' | 'creator' | 'poweruser' | 'admin'
 export type Units = 'us' | 'metric'
+export type Lang = 'en' | 'es'
 export type Purpose = 'bom' | 'crp'
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf' | 'json'
 
@@ -77,6 +78,7 @@ export interface OperationResult {
   values: ValueUsed[]
   flags: string[]
   trace: string[]
+  basis?: Record<string, unknown>
 }
 
 export interface Results {
@@ -91,14 +93,25 @@ export interface Results {
   one_run_changes: OneRunChange[]
 }
 
+// One step of the math behind every number: its formulas, each as parts the page styles (lib/formula.ts).
+export interface MathStepView {
+  key: string
+  title: string
+  ref: string
+  result: string
+  formulas: { code: string, formula: { type: 'text' | 'name' | 'number', text: string }[], values: { type: 'text' | 'name' | 'number', text: string }[], unit: string, value: number, decimals: number | null, exact: number }[]
+}
+
 export interface SavedResult {
-  id: number
-  created_at: string
+  // null for a live preview, which is calculated but never saved
+  id: number | null
+  created_at: string | null
   created_by: string
   settings_version: number
   inputs: Inputs
   one_run_changes: OneRunChange[]
   results: Results
+  math: MathStepView[]
 }
 
 export interface SavedSummary {
@@ -162,12 +175,17 @@ export const api = {
     call<{ version: number }>('PUT', '/api/settings', { settings, note, base_version: baseVersion }),
   approveMeasured: (entry: { name: string, stitch_class: string, ratio: number, shares: Record<string, number>, weighed: boolean, note: string }) =>
     call<{ version: number, id: string }>('POST', '/api/measured', entry),
-  run: (inputs: Inputs, oneRunChanges: OneRunChange[] = []) =>
-    call<SavedResult>('POST', '/api/runs', { inputs, one_run_changes: oneRunChanges }),
+  // The live answer while the person types: calculated, never saved.
+  preview: (inputs: Inputs, oneRunChanges: OneRunChange[], lang: Lang, units: Units) =>
+    call<SavedResult>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
+  run: (inputs: Inputs, oneRunChanges: OneRunChange[], lang: Lang, units: Units) =>
+    call<SavedResult>('POST', `/api/runs?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
   results: () => call<SavedSummary[]>('GET', '/api/runs'),
-  result: (id: number) => call<SavedResult>('GET', `/api/runs/${id}`),
-  exportUrl: (id: number, format: ExportFormat, purpose: Purpose, units: Units, lang: 'en' | 'es') =>
-    `/api/runs/${id}/export?${new URLSearchParams({ format, purpose, units, lang })}`,
+  result: (id: number, lang: Lang, units: Units) => call<SavedResult>('GET', `/api/runs/${id}?${new URLSearchParams({ lang, units })}`),
+  // The purpose (BOM or capacity planning) is a field of the JSON hand-off file only; the CSV, XLSX and PDF carry
+  // every answer.
+  exportUrl: (id: number, format: ExportFormat, units: Units, lang: Lang, purpose: Purpose = 'bom') =>
+    `/api/runs/${id}/export?${new URLSearchParams(format === 'json' ? { format, purpose, units, lang } : { format, units, lang })}`,
   lastInputs: () => call<{ inputs: Inputs | null }>('GET', '/api/last-inputs'),
   users: () => call<Account[]>('GET', '/api/users'),
   addUser: (username: string, password: string, role: Role) => call<{ status: string }>('POST', '/api/users', { username, password, role }),
