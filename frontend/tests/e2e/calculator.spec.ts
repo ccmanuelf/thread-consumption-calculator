@@ -45,7 +45,7 @@ async function seam(target: Locator, cls: string, length: string, count: string)
 
 async function typeTheGuideExample(page: Page) {
   await page.getByLabel('Order name').fill('Example order 1')
-  await page.getByLabel('Order quantity').fill('1200')
+  await page.getByLabel('Order quantity', { exact: true }).fill('1200')
   const seams: [string, string, string][] = [['514', '12', '2'], ['514', '50', '2'], ['602', '100', '1'], ['301', '8', '1']]
   for (const [index, [cls, length, count]] of seams.entries()) {
     if (index > 0)
