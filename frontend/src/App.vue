@@ -59,10 +59,10 @@ onMounted(load)
     <template #controls>
       <div class="seg" role="group" :aria-label="t('shell.units')" data-testid="units">
         <button type="button" :aria-pressed="!metric" :aria-label="t('shell.us')" @click="units = 'us'">
-          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span>yd · lb</span>
+          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">yd · lb</span><span class="@min-[701px]:hidden">yd</span>
         </button>
         <button type="button" :aria-pressed="metric" :aria-label="t('shell.metric')" @click="units = 'metric'">
-          <span>m · g</span>
+          <span class="@max-[700px]:hidden">m · g</span><span class="@min-[701px]:hidden">m</span>
         </button>
       </div>
     </template>

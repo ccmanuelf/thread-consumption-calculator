@@ -225,8 +225,9 @@ test('the slim answer bar shows once the big number scrolls out of view', async 
   await expect(page.getByTestId('answer-value')).toBeVisible()
   const slim = page.locator('.slim')
   await expect(slim).not.toHaveClass(/show/)
-  await page.getByRole('heading', { name: 'The math behind every number' }).scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(slim).toHaveClass(/show/)
+  await expect(slim.getByRole('button')).toContainText(await page.getByTestId('answer-value').innerText())
 })
 
 test('the motion switch turns animation off', async ({ page }) => {
