@@ -57,7 +57,8 @@ onMounted(load)
 <template>
   <AppShell :subtitle="t('app.subtitle')">
     <template #controls>
-      <div class="seg" role="group" :aria-label="t('shell.units')" data-testid="units">
+      <!-- At the narrowest phone widths the app bar has no room for one more switch, so it moves to the tab row. -->
+      <div class="seg @max-[360px]:hidden" role="group" :aria-label="t('shell.units')" data-testid="units">
         <button type="button" :aria-pressed="!metric" :aria-label="t('shell.us')" @click="units = 'us'">
           <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">yd · lb</span><span class="@min-[701px]:hidden">yd</span>
         </button>
@@ -82,6 +83,10 @@ onMounted(load)
           <TabsTrigger v-if="showsAccounts" value="accounts">{{ t('tabs.accounts') }}</TabsTrigger>
           <TabsTrigger value="guide">{{ t('tabs.guide') }}</TabsTrigger>
         </TabsList>
+        <div class="seg @min-[361px]:hidden" role="group" :aria-label="t('shell.units')" data-testid="units-narrow">
+          <button type="button" :aria-pressed="!metric" :aria-label="t('shell.us')" @click="units = 'us'">yd · lb</button>
+          <button type="button" :aria-pressed="metric" :aria-label="t('shell.metric')" @click="units = 'metric'">m · g</button>
+        </div>
         <span class="who" data-testid="who">
           {{ me.mode === 'solo' ? t('app.solo') : t('app.signedInAs', { user: me.user, role: t(`calc.role.${me.role}`) }) }}
         </span>

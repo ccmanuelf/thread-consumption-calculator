@@ -271,6 +271,9 @@ test.describe('at the narrowest phone width', () => {
       if (language === 'Spanish')
         await page.getByRole('button', { name: 'Spanish' }).click()
       await expect(editor(page).locator('li').first()).toBeVisible()
+      // The units switch moves from the app bar to the tab row here, and still works.
+      await expect(page.getByTestId('units')).toBeHidden()
+      await expect(page.getByTestId('units-narrow')).toBeVisible()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       // On a failure, name the elements that reach past the screen's edge, so the cause is in the report.
       const wide = overflow === 0 ? [] : await page.evaluate(() => [...document.querySelectorAll('body *')]
