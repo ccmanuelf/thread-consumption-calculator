@@ -25,7 +25,8 @@ npm run test:browser-install
 ```
 
 `uv venv` uses the Python version in `backend/.python-version` (3.13), and downloads it if needed. The browser for the
-tests goes inside `frontend/node_modules`. To run the app without its tests, `backend/requirements.txt` is enough.
+tests goes inside `frontend/node_modules`, so `npm ci` removes it; `npm run test:e2e` puts it back by itself before the
+tests start (a quick check when it is already there), so `npm ci` followed by `npm run test:e2e` always works. To run the app without its tests, `backend/requirements.txt` is enough.
 
 ## Run
 
