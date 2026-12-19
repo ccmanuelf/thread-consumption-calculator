@@ -1,0 +1,10 @@
+/* tokens.css is the only source of color. The rest adds no color of its own. */
+@import "./design-system/tokens.css";
+@import "./design-system/grid-theme.css";
+@import "tw-animate-css";
+@import "./vendor/shadcn-vue-tailwind.css";
+@import "vue-sonner/style.css";
+@import "./styles/controls.css";
+
+/* Tailwind would otherwise read test files as a source of class names, so their words would reach production CSS. */
+@source not "../tests";

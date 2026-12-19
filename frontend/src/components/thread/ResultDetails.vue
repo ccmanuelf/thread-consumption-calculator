@@ -1,0 +1,286 @@
+<script setup lang="ts">
+import type { OperationResult, SavedResult, ValueUsed } from '@/api'
+import type { Formula } from '@/lib/formula'
+import { IconAlertTriangle, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
+import FormulaLine from '@/components/calc/FormulaLine.vue'
+import ExportsPanel from '@/components/thread/ExportsPanel.vue'
+import MathStep from '@/components/calc/MathStep.vue'
+import { api, ApiError } from '@/api'
+import { units } from '@/composables/useUnits'
+import { language } from '@/i18n'
+import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
+
+// Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
+// tables, what this run changed, and, once saved, the exports.
+const props = withDefaults(defineProps<{ view: SavedResult, mathId: string, canApprove: boolean, withExports?: boolean }>(), { withExports: true })
+const emit = defineEmits<{ approved: [] }>()
+const { t } = useI18n()
+
+const results = computed(() => props.view.results)
+const hasCosts = computed(() => results.value.items.some(line => line.cost))
+const num = (value: number, decimals: number) => shown(value, decimals, language.value)
+function len(meters: number, decimals = 2) {
+  const { value, unit } = lengthOf(meters, units.value)
+  return `${num(value, decimals)} ${unit}`
+}
+const asFormula = (f: unknown) => f as Formula
+
+// A number as people read it: at most six decimals, trailing zeros dropped, never a float's raw tail.
+function plain(value: unknown) {
+  return typeof value === 'number'
+    ? value.toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6, useGrouping: false })
+    : String(value)
+}
+function valueText(entry: ValueUsed) {
+  if (typeof entry.value === 'object' && entry.value !== null)
+    return Object.entries(entry.value).map(([k, v]) => `${k} ${plain(v)}`).join(', ')
+  return plain(entry.value)
+}
+
+// Every input that took a default, with the value it took, so a default is never mistaken for a typed value.
+const defaults = computed(() => {
+  const out: { key: string, label: string, value: string }[] = []
+  const order = results.value.order
+  if (order.quantity_source === 'default')
+    out.push({ key: 'quantity', label: t('defaults.quantity'), value: num(order.quantity, 0) })
+  for (const op of results.value.operations) {
+    for (const v of op.values) {
+      if (v.source === 'default' && v.name !== 'event' && v.name !== 'shares')
+        out.push({ key: `${op.row}-${v.name}`, label: t('defaults.rowValue', { row: op.row, name: t(`defaults.names.${v.name.replace(/ /g, '_')}`) }), value: `${valueText(v)} ${v.unit === 'ISO 4915' || v.unit === 'per garment' ? '' : v.unit}`.trim() })
+    }
+  }
+  return out
+})
+
+function sourceOf(op: OperationResult) {
+  return op.values.find(v => v.name === 'ratio')?.source ?? op.values.find(v => v.name === 'thread per event')?.source ?? ''
+}
+
+// A ratio measured for this run only (not one already in the library) can be approved into the library, once saved.
+function approvable(op: OperationResult) {
+  const ratio = op.values.find(v => v.name === 'ratio')
+  return props.canApprove && props.view.id !== null && op.path === 'measured' && ratio?.source === 'measured' && !ratio.table
+}
+const approving = ref<number | null>(null)
+const approved = ref<number[]>([])
+async function approve(op: OperationResult) {
+  const shares = op.values.find(v => v.name === 'shares')?.value as Record<string, number> | undefined
+  approving.value = op.row
+  try {
+    const answer = await api.approveMeasured({
+      name: op.name,
+      stitch_class: op.stitch_class ?? '',
+      ratio: op.ratio ?? 0,
+      shares: shares ?? {},
+      weighed: op.weighed,
+      note: t('result.approvedNote', { id: props.view.id, row: op.row }),
+    })
+    toast.success(t('result.approved', { version: answer.version }))
+    approved.value.push(op.row)
+    emit('approved')
+  }
+  catch (error) {
+    toast.error(error instanceof ApiError ? error.problems.join(' ') : String(error))
+  }
+  finally {
+    approving.value = null
+  }
+}
+
+</script>
+
+<template>
+  <div class="details" data-testid="result">
+    <ExportsPanel v-if="withExports && view.id !== null" :id="view.id" />
+
+    <section v-if="defaults.length" class="panel" aria-labelledby="defaults-heading" data-testid="defaults-used">
+      <div class="ph">
+        <h3 id="defaults-heading" class="hic"><IconListDetails class="ic" aria-hidden="true" />{{ t('defaults.title') }}</h3>
+        <span class="muted">{{ t('defaults.lead') }}</span>
+      </div>
+      <ul class="chips">
+        <li v-for="d in defaults" :key="d.key" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+      </ul>
+    </section>
+
+    <section v-if="view.math?.length" :id="mathId" class="panel math-panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
+      <div class="ph">
+        <h3 :id="`${mathId}-heading`" class="hic" tabindex="-1"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.mathTitle') }}</h3>
+        <span class="muted">{{ t('calc.mathLead') }}</span>
+      </div>
+      <p class="mread">{{ t('calc.mathRead') }}</p>
+      <MathStep v-for="(step, i) in view.math" :key="`${step.key}-${i}`" :index="i + 1" :title="step.title" :result="step.result">
+        <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
+      </MathStep>
+    </section>
+
+    <section v-if="results.warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="warnings">
+      <div class="ph">
+        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
+      </div>
+      <ul class="wl">
+        <li v-for="(w, i) in results.warnings" :key="i">{{ t('result.warningRow', { row: w.row, name: w.name }) }} {{ w.flag }}</li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="items-table-heading">
+      <div class="ph">
+        <h3 id="items-table-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.items') }}</h3>
+        <span class="muted">{{ t('result.net', { net: len(results.net_per_garment_m, 4), total: len(results.per_garment_m, 4) }) }}</span>
+      </div>
+      <div class="scroll">
+        <table data-testid="items">
+          <thead>
+            <tr>
+              <th>{{ t('result.col.item') }}</th>
+              <th>{{ t('result.col.color') }}</th>
+              <th class="r">tex</th>
+              <th class="r">{{ t('result.col.waste') }}</th>
+              <th class="r">{{ t('result.col.perGarment') }}</th>
+              <th class="r">{{ t('result.col.perOrder') }}</th>
+              <th class="r">{{ t('result.col.conesExact') }}</th>
+              <th class="r">{{ t('result.col.conesToBuy') }}</th>
+              <template v-if="hasCosts">
+                <th class="r">{{ t('result.col.costPerGarment') }}</th>
+                <th class="r">{{ t('result.col.costPerOrder') }}</th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="line in results.items" :key="line.item" :data-item="line.item">
+              <td>{{ line.name }}</td>
+              <td>{{ line.color ?? '' }}</td>
+              <td class="r num">{{ num(line.tex, 1) }}</td>
+              <td class="r num">{{ num(line.waste_percent, 1) }}%</td>
+              <td class="r num" data-col="per-garment">
+                {{ num(perGarment(line, units).length, 4) }} {{ perGarment(line, units).lengthUnit }}
+                · {{ num(perGarment(line, units).weight, 4) }} {{ perGarment(line, units).weightUnit }}
+              </td>
+              <td class="r num" data-col="per-order">
+                {{ num(perOrder(line, units).length, 2) }} {{ perOrder(line, units).lengthUnit }}
+                · {{ num(perOrder(line, units).weight, 4) }} {{ perOrder(line, units).weightUnit }}
+              </td>
+              <td class="r num">{{ num(line.cones_exact, 3) }}</td>
+              <td class="r num" data-col="cones">{{ line.cones_to_buy }}</td>
+              <template v-if="hasCosts">
+                <td class="r num">{{ line.cost ? num(line.cost.per_garment, 4) : '' }}</td>
+                <td class="r num">{{ line.cost ? num(line.cost.per_order, 2) : '' }}</td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="ops-heading">
+      <div class="ph">
+        <h3 id="ops-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.operations') }}</h3>
+      </div>
+      <div class="scroll">
+        <table data-testid="operations">
+          <thead>
+            <tr>
+              <th class="r">#</th>
+              <th>{{ t('result.col.operation') }}</th>
+              <th>{{ t('result.col.class') }}</th>
+              <th>{{ t('result.col.path') }}</th>
+              <th class="r">{{ t('result.col.ratio') }}</th>
+              <th class="r">{{ t('result.col.net') }}</th>
+              <th class="r">{{ t('result.col.needle') }}</th>
+              <th class="r">{{ t('result.col.looper') }}</th>
+              <th class="r">{{ t('result.col.cover') }}</th>
+              <th>{{ t('result.col.source') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="op in results.operations" :key="op.row">
+              <tr :data-row="op.row">
+                <td class="r">{{ op.row }}</td>
+                <td>{{ op.name }}</td>
+                <td>{{ op.stitch_class ?? '' }}</td>
+                <td>{{ op.path }}</td>
+                <td class="r num" data-col="ratio">{{ op.ratio === null ? '' : num(op.ratio, 4) }}</td>
+                <td class="r num" data-col="net">{{ len(op.net_m, 4) }}</td>
+                <td class="r num">{{ len(op.positions.needle ?? 0, 4) }}</td>
+                <td class="r num">{{ len(op.positions.looper ?? 0, 4) }}</td>
+                <td class="r num">{{ len(op.positions.cover ?? 0, 4) }}</td>
+                <td>{{ sourceOf(op) }}</td>
+              </tr>
+              <tr class="sub">
+                <td />
+                <td colspan="9">
+                  <ul v-if="op.flags.length" class="flags">
+                    <li v-for="flag in op.flags" :key="flag">{{ flag }}</li>
+                  </ul>
+                  <details>
+                    <summary>{{ t('result.trace') }}</summary>
+                    <ul class="vals">
+                      <li v-for="entry in op.values" :key="entry.name">
+                        {{ entry.name }}: {{ valueText(entry) }} {{ entry.unit }} · {{ entry.source }}<template v-if="entry.table"> · {{ entry.table }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
+                      </li>
+                    </ul>
+                  </details>
+                  <button v-if="approvable(op) && !approved.includes(op.row)" type="button" class="obtn" :disabled="approving === op.row" @click="approve(op)">
+                    {{ t('result.approve') }}
+                  </button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-if="results.one_run_changes?.length || results.settings_differences?.length" class="panel" aria-labelledby="changed-heading">
+      <div class="ph">
+        <h3 id="changed-heading" class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('result.settingsUsed') }}</h3>
+      </div>
+      <div v-if="results.one_run_changes?.length" data-testid="one-run-changes">
+        <h4>{{ t('result.oneRunChanges') }}</h4>
+        <ul class="wl">
+          <li v-for="change in results.one_run_changes" :key="change.path">{{ change.path }} = {{ change.value }}</li>
+        </ul>
+      </div>
+      <div v-if="results.settings_differences?.length" data-testid="differences">
+        <h4>{{ t('result.differences') }}</h4>
+        <ul class="wl">
+          <li v-for="d in results.settings_differences" :key="d.path">{{ d.path }}: {{ JSON.stringify(d.default) }} → {{ JSON.stringify(d.used) }}</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.details { display: flex; flex-direction: column; gap: 20px; padding-top: 28px; padding-bottom: 28px; }
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; min-width: 0; }
+.panel.warn { border-color: var(--warning-line); }
+.ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.ph h3 { font-size: 17px; font-weight: 700; }
+.hic { display: inline-flex; align-items: center; gap: 8px; }
+.hic :deep(svg) { color: var(--subtle-foreground); }
+h4 { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
+.muted { color: var(--muted-foreground); font-size: 14px; }
+.mread { font-size: 14px; color: var(--muted-foreground); margin: 0 0 8px; max-width: 70ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dchip { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; max-width: 100%; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.dchip b { color: var(--foreground); font-weight: 600; }
+.wl { margin: 0; padding-left: 20px; font-size: 15px; }
+.wl li { margin: 4px 0; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.scroll { overflow-x: auto; }
+/* See the math lands with the heading below the slim answer bar (44 px), not under it. */
+.math-panel { scroll-margin-top: 64px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding: 6px 10px; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.r { text-align: right; }
+tr.sub td { border-bottom: 1px solid var(--border-strong); padding-top: 0; }
+.flags { margin: 0 0 4px; padding-left: 18px; color: var(--warning); font-size: 13px; }
+details summary { cursor: pointer; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; }
+.vals { margin: 0 0 8px; padding-left: 18px; font-size: 13px; color: var(--muted-foreground); }
+@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+</style>

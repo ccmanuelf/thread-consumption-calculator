@@ -1,0 +1,208 @@
+/*
+  Visual standard, batch 1: tokens. Approved by Manuel, 2026-11-03; restyled to the calculator look he approved on
+  2026-12-18 (the cutting room mock), with its math view and saved fixes approved on 2026-12-19.
+  Format: shadcn-vue on Tailwind CSS 4. Role names follow shadcn-vue, so its components work unchanged.
+  Dark mode: the .dark class on <html>, as shadcn-vue does. Light is the default.
+  Values from the approved calculator mock, under shadcn-vue's role names.
+
+  Naming trap: in shadcn-vue, "accent" is the neutral hover surface, NOT the brand color.
+  Cobalt is "primary". Use it only where rule 1 allows.
+*/
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Surfaces */
+  --background: #ffffff;          /* page */
+  --card: #ffffff;                /* panels, grids, fields */
+  --card-foreground: #151a24;
+  --popover: #ffffff;             /* menus' panel */
+  --popover-foreground: #151a24;
+  --secondary: #f4f5f2;           /* raised strip: grid header, toolbar, guide hint, order lines' band */
+  --secondary-foreground: #151a24;
+  --accent: #f4f5f2;              /* hover surface (shadcn name) */
+  --accent-foreground: #151a24;
+  --muted: #f4f5f2;               /* neutral chip, track */
+  --answer: #eef2f8;              /* the answer card's calm surface */
+
+  /* Text */
+  --foreground: #151a24;          /* body text, values */
+  --muted-foreground: #3f4655;    /* labels, secondary text */
+  --subtle-foreground: #4f5767;   /* hints, units, axis ticks */
+
+  /* Lines */
+  --border: #e2e4e8;              /* card and grid lines */
+  --border-strong: #c8ccd4;       /* dividers that must show, dashed notes */
+  --input: #8a92a2;               /* field and outline-button outline */
+  --ring: #1f47c8;                /* focus outline */
+
+  /* Cobalt */
+  --primary: #1f47c8;
+  --primary-hover: #1a3cab;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e7ecfc;        /* selected row, value highlight */
+  --primary-line: #9fb3f0;        /* a soft cobalt edge */
+
+  /* Status: always shown with an icon and a word, never color alone */
+  --success: #1d7a4b;
+  --success-soft: #e6f4ec;
+  --warning: #9a4a00;
+  --warning-soft: #fff0e0;
+  --warning-line: #f0a65c;        /* edge of a warning card or field */
+  --warning-dot: #f07b1a;         /* small marks: dots, hatching past a limit */
+  --destructive: #be2a22;         /* danger (shadcn name) */
+  --destructive-soft: #fcebe9;
+
+  /* Charts: neutral by default, cobalt for the selected item, status colors only for status */
+  --chart-1: #7a8396;             /* main bars */
+  --chart-2: #c3c8d2;             /* comparison bars, e.g. capacity */
+  --chart-grid: #e8ebef;
+  --tick: #c6ccd6;                /* an empty tick in the answer card's tick bar */
+
+  /* Shape and depth */
+  --radius: 14px;                 /* cards, panels; the answer card uses radius-xl (16px), controls radius-md (10px) */
+  --shadow-card: 0 1px 2px rgba(18, 24, 38, 0.06), 0 2px 8px rgba(18, 24, 38, 0.05);
+  --shadow-pop: 0 6px 24px rgba(18, 24, 38, 0.18), 0 2px 4px rgba(18, 24, 38, 0.06);
+
+  /* Motion (2026-11-13; restyled 2026-12-19 to Manuel's ranges: small changes 80 to 150ms, big movements and
+     modals 250ms at most, highlights held 0.5s). The motion switch (useMotion.ts) sets data-motion="off" on <html>. */
+  --duration-fast: 100ms;         /* press feedback, hover, color */
+  --duration-base: 150ms;         /* tooltips, small popovers, dropdowns, value changes */
+  --duration-slow: 250ms;         /* the slowest UI motion: panels, modals, entering lines */
+  --duration-hold: 500ms;         /* how long a changed value stays highlighted */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);       /* entering and exiting */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);   /* moving or morphing on screen */
+  --motion-scale: 1;              /* movement: write translate and scale distances times this */
+}
+
+/* Reduced motion: the motion switch starts Off (useMotion.ts). Until the user turns it On, movement drops out. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) {
+    --motion-scale: 0;
+  }
+}
+
+/* The motion switch, Off: nothing animates. */
+:root[data-motion="off"] {
+  --duration-fast: 0ms;
+  --duration-base: 0ms;
+  --duration-slow: 0ms;
+  --duration-hold: 0ms;
+  --motion-scale: 0;
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.dark {
+  --background: #0d1016;
+  --card: #171b24;
+  --card-foreground: #e9ecf2;
+  --popover: #171b24;
+  --popover-foreground: #e9ecf2;
+  --secondary: #131720;
+  --secondary-foreground: #e9ecf2;
+  --accent: #131720;
+  --accent-foreground: #e9ecf2;
+  --muted: #131720;
+  --answer: #151b28;
+  --foreground: #e9ecf2;
+  --muted-foreground: #c3c9d4;
+  --subtle-foreground: #aab1be;
+  --border: #262c38;
+  --border-strong: #384152;
+  --input: #6b7487;
+  --ring: #8ea8ff;
+  --primary: #8ea8ff;
+  --primary-hover: #a9bcff;
+  --primary-foreground: #0b1020;
+  --primary-soft: #1d2849;
+  --primary-line: #4a63b8;
+  --success: #62c795;
+  --success-soft: #14291f;
+  --warning: #f5b06a;
+  --warning-soft: #33220f;
+  --warning-line: #9a5a1c;
+  --warning-dot: #f5913a;
+  --destructive: #f2807a;
+  --destructive-soft: #331918;
+  --chart-1: #6b7487;
+  --chart-2: #3a4254;
+  --chart-grid: #252b36;
+  --tick: #343c4c;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 4px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+
+/* Tailwind utilities (bg-card, text-muted-foreground, rounded-md, shadow-card, text-body ...) */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-answer: var(--answer);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-line: var(--primary-line);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+  --color-warning-dot: var(--warning-dot);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-grid: var(--chart-grid);
+  --color-tick: var(--tick);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;               /* buttons, fields, toggles */
+  --radius-lg: var(--radius);      /* cards, grids, menus, order lines */
+  --radius-xl: 16px;               /* the answer card and big panels */
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  /* Type: Source Sans 3 for text, Archivo for headings and the answer's big numbers (both SIL Open Font License).
+     Weights: 400 body, 500 labels, 600 strong labels, 700 headings, 800 the answer's number. */
+  --font-sans: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --text-small: 13px;            --text-small--line-height: 18px;
+  --text-label: 14px;            --text-label--line-height: 20px;            --text-label--font-weight: 500;
+  --text-body-compact: 15px;     --text-body-compact--line-height: 20px;
+  --text-body: 16px;             --text-body--line-height: 24px;
+  --text-heading-compact: 16px;  --text-heading-compact--line-height: 22px;  --text-heading-compact--font-weight: 700;
+  --text-heading-2: 17px;        --text-heading-2--line-height: 24px;        --text-heading-2--font-weight: 700;
+  --text-heading-3: 22px;        --text-heading-3--line-height: 28px;        --text-heading-3--font-weight: 700;
+  --text-heading-4: 28px;        --text-heading-4--line-height: 32px;        --text-heading-4--font-weight: 700;
+
+  /* Spacing: Tailwind's 4px unit is kept. Carbon 2, 4, 8, 12, 16, 24, 32, 40, 48 px = Tailwind 0.5, 1, 2, 3, 4, 6, 8, 10, 12 (p-4 is 16px). */
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans text-body; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
+  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
+}

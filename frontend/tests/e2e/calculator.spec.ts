@@ -1,0 +1,315 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+
+// The calculator through its real wiring: the page, the API, the engine and the SQLite file, started by
+// playwright.config.ts on a database of its own. The worked example is the User Guide's first one (SPEC, known answer 1).
+// Tests share that database, so none relies on what another saved: each starts from the sample or from its own order.
+
+test.describe.configure({ mode: 'serial' })
+
+const editor = (page: Page) => page.getByTestId('operations-editor')
+const row = (page: Page, n: number) => editor(page).locator(`li[data-row="${n}"]`)
+const field = (target: Locator, key: string) => target.locator(`[data-key="${key}"]`)
+
+async function open(page: Page, units: 'us' | 'metric' = 'metric') {
+  await page.addInitScript(u => localStorage.setItem('units', u), units)
+  await page.goto('/')
+  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
+  await expect(editor(page).locator('li').first()).toBeVisible()
+}
+
+// The sample order, whatever the page opened with: a returning user gets their last order instead.
+async function toSample(page: Page) {
+  if (await page.getByTestId('load-sample').isVisible())
+    await page.getByTestId('load-sample').click()
+  await expect(page.getByTestId('start-own')).toBeVisible()
+}
+
+// An empty order of the person's own: one blank seam row.
+async function startEmpty(page: Page) {
+  await toSample(page)
+  await page.getByTestId('start-own').click()
+  await expect(editor(page).locator('li')).toHaveCount(1)
+}
+
+async function seam(target: Locator, cls: string, length: string, count: string) {
+  await target.getByLabel('Stitch class', { exact: true }).selectOption(cls)
+  await field(target, 'length').fill(length)
+  await target.getByLabel('Seam length unit').selectOption('cm')
+  await field(target, 'count').fill(count)
+  await field(target, 'density').fill('12')
+  await target.getByLabel('Stitch density unit').selectOption('SPI')
+  await field(target, 'thickness').fill('1')
+  await target.getByLabel('Material thickness unit').selectOption('mm')
+}
+
+async function typeTheGuideExample(page: Page) {
+  await page.getByLabel('Order name').fill('Example order 1')
+  await page.getByLabel('Order quantity', { exact: true }).fill('1200')
+  const seams: [string, string, string][] = [['514', '12', '2'], ['514', '50', '2'], ['602', '100', '1'], ['301', '8', '1']]
+  for (const [index, [cls, length, count]] of seams.entries()) {
+    if (index > 0)
+      await page.getByTestId('add-seam').click()
+    await seam(row(page, index + 1), cls, length, count)
+  }
+}
+
+const itemRow = (page: Page, id: string) => page.getByTestId('items').locator(`tr[data-item="${id}"]`)
+
+test('a new person meets the sample order with its note, and any change makes it their own', async ({ page }) => {
+  await open(page)
+  await toSample(page)
+  await expect(editor(page).locator('li')).toHaveCount(4)
+  await expect(page.getByTestId('sample-note')).toContainText('Based on a published study')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  await expect(page.getByTestId('guide-hint')).toContainText('sample order')
+
+  await field(row(page, 1), 'length').fill('12')
+  await expect(page.getByTestId('sample-note')).toContainText('The system is configurable')
+  await expect(page.getByTestId('load-sample')).toBeVisible()
+})
+
+test('the guide\'s first worked example, typed into the page, gives the guide\'s answers while typing', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+
+  await expect(page.getByTestId('result')).toContainText('Net thread per garment 44.1743 m; with waste 50.8005 m.')
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="per-garment"]')).toContainText('9.2210 m')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="per-garment"]')).toContainText('41.5795 m')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="per-order"]')).toContainText('11,065.22 m')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="per-order"]')).toContainText('49,895.38 m')
+  await expect(itemRow(page, 'needle-example').locator('[data-col="cones"]')).toHaveText('3')
+  await expect(itemRow(page, 'looper-example').locator('[data-col="cones"]')).toHaveText('10')
+  // Nothing is saved until Save, so there are no exports yet.
+  await expect(page.getByTestId('exports')).toHaveCount(0)
+})
+
+test('the math view writes out every number, and See the math goes there', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await page.getByTestId('see-math').click()
+  const math = page.getByTestId('math')
+  const heading = math.getByRole('heading', { name: 'The math behind every number' })
+  await expect(heading).toBeFocused()
+  // It lands below the slim answer bar (44 px), not under it.
+  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(44)
+  expect(await math.getByTestId('math-step').count()).toBeGreaterThan(5)
+  await expect(math).toContainText('Stitch length, row 1 (mm)')
+  await expect(math).toContainText('2.116667')
+  await expect(math).toContainText('Thread per garment, all items (m)')
+})
+
+test('the units switch shows the same answer in yards and pounds', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  const perOrder = itemRow(page, 'needle-example').locator('[data-col="per-order"]')
+  await expect(perOrder).toContainText('11,065.22 m')
+  await page.getByRole('button', { name: 'Yards and pounds' }).click()
+  // 11,065.22 m ÷ 0.9144 = 12,101.07 yd; 50.8005 m ÷ 0.9144 = 55.56 yd.
+  await expect(perOrder).toContainText('12,101.07 yd')
+  await expect(page.getByTestId('answer-value')).toHaveText('55.56')
+  await page.getByRole('button', { name: 'Meters and grams' }).click()
+  await expect(perOrder).toContainText('11,065.22 m')
+})
+
+test('in metric, a blank density and thickness name their defaults in the row\'s own units', async ({ page }) => {
+  await open(page, 'metric')
+  await startEmpty(page)
+  await expect(field(row(page, 1), 'density')).toHaveAttribute('placeholder', 'Default: 4.72 st/cm')
+  await expect(field(row(page, 1), 'thickness')).toHaveAttribute('placeholder', 'Default: 1 mm')
+})
+
+test('a field that is not a number is named, and nothing is sent', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  let calls = 0
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/api\/(preview|runs)/.test(request.url()))
+      calls += 1
+  })
+  await field(row(page, 1), 'length').fill('ten')
+  await expect(page.getByTestId('problems')).toContainText('Seam length')
+  await expect(page.getByTestId('answer-empty')).toBeVisible()
+  expect(calls).toBe(0)
+})
+
+test('with a seam length missing, the answer waits and the guide names the row', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await expect(page.getByTestId('answer-empty')).toContainText('Enter a seam length')
+  await expect(page.getByTestId('guide-hint')).toContainText('row 1')
+  await field(row(page, 1), 'length').fill('50')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+})
+
+test('a run is saved, listed, opens again from Saved results and exports copies of itself', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await page.getByTestId('save').click()
+  const exports = page.getByTestId('exports')
+  await expect(exports).toBeVisible()
+  // Saved: the button says so and waits for a change, so a second press cannot store the run twice; the exports sit
+  // under the answer, in view without scrolling.
+  await expect(page.getByTestId('save')).toHaveText('Saved')
+  await expect(page.getByTestId('save')).toBeDisabled()
+  await expect(exports).toBeInViewport()
+
+  const links = await exports.getByRole('link').evaluateAll(anchors => anchors.map(a => (a as HTMLAnchorElement).href))
+  expect(links).toHaveLength(4)
+  const answers = await Promise.all(links.map(link => page.request.get(link)))
+  for (const answer of answers)
+    expect(answer.status()).toBe(200)
+  const [pdf, xlsx, csv, json] = answers
+  expect((await pdf!.body()).subarray(0, 5).toString()).toBe('%PDF-')
+  expect((await xlsx!.body()).subarray(0, 2).toString()).toBe('PK')
+  expect(await csv!.text()).toContain('Example order 1')
+  const handoff = await json!.json()
+  expect(handoff.conventions_version).toBe('1.3')
+  expect(handoff.order).toEqual({ name: 'Example order 1', quantity: 1200, unit: 'pieces' })
+  expect(JSON.stringify(handoff)).not.toMatch(/cost|price|rate/i)
+
+  await page.getByRole('tab', { name: 'Saved results' }).click()
+  const list = page.getByTestId('saved-list')
+  await expect(list).toContainText('Example order 1')
+  await expect(list.locator('tr', { hasText: 'Example order 1' })).toHaveCount(1)
+  await list.getByRole('button', { name: /^Open result/ }).first().click()
+  await expect(page.locator('[data-testid="result"]:visible')).toContainText('Net thread per garment 44.1743 m')
+})
+
+test('clearing your own order asks first; Keep editing keeps it, and Undo brings a cleared order back', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').fill('50')
+  await page.getByTestId('clear-order').click()
+  await expect(page.getByTestId('clear-keep')).toBeFocused()
+  await page.getByTestId('clear-keep').click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('50')
+
+  await page.getByTestId('clear-order').click()
+  await page.getByTestId('clear-yes').click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('')
+  await page.getByTestId('undo-note').getByRole('button', { name: /Undo/ }).click()
+  await expect(field(row(page, 1), 'length')).toHaveValue('50')
+})
+
+test('rows pasted from a spreadsheet fill the order, and Enter in the last length adds a row', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').focus()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', '12\t2\n50\t2\n')
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(editor(page).locator('li')).toHaveCount(2)
+  await expect(field(row(page, 2), 'length')).toHaveValue('50')
+  await expect(field(row(page, 2), 'count')).toHaveValue('2')
+
+  await field(row(page, 2), 'length').press('Enter')
+  await expect(editor(page).locator('li')).toHaveCount(3)
+  await expect(field(row(page, 3), 'length')).toBeFocused()
+})
+
+test('solo mode asks no one to sign in', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Password')).toHaveCount(0)
+  await expect(page.getByTestId('who')).toContainText('Solo mode')
+})
+
+test('the guide opens in both languages, with its PowerUser and Admin part for the Admin', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Guide' }).click()
+  await expect(page.getByTestId('guide')).toContainText('44.1743 m')
+  await expect(page.getByTestId('guide')).toContainText('For PowerUser and Admin')
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await page.getByRole('tab', { name: 'Guía' }).click()
+  await expect(page.getByTestId('guide')).toContainText('44.1743 m')
+  await expect(page.getByTestId('guide')).toContainText('Para PowerUser y Admin')
+})
+
+test('the slim answer bar shows once the big number scrolls out of view', async ({ page }) => {
+  await open(page)
+  await toSample(page)
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  const slim = page.locator('.slim')
+  await expect(slim).not.toHaveClass(/show/)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(slim).toHaveClass(/show/)
+  await expect(slim.getByRole('button')).toContainText(await page.getByTestId('answer-value').innerText())
+})
+
+test('the motion switch turns animation off', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Motion', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
+})
+
+test.describe('on a device set to reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the motion switch starts off', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'off')
+  })
+})
+
+test.describe('at phone width', () => {
+  test.use({ viewport: { width: 390, height: 900 } })
+
+  test('Saved results keep Open in view, and Settings does not scroll sideways', async ({ page }) => {
+    await open(page)
+    await toSample(page)
+    await page.getByTestId('save').click()
+    await expect(page.getByTestId('save')).toHaveText('Saved')
+    await page.getByRole('tab', { name: 'Saved results' }).click()
+    const openButton = page.getByRole('button', { name: /^Open result/ }).first()
+    await expect(openButton).toBeVisible()
+    expect((await openButton.boundingBox())!.x + (await openButton.boundingBox())!.width).toBeLessThanOrEqual(390)
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    await expect(page.getByLabel('What changed')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  })
+
+  test('the app bar keeps its controls on one row, the units switch included', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('units')).toBeVisible()
+    const controls = page.getByTestId('shell-controls').locator(':scope > *')
+    const middles = await controls.evaluateAll(items => items.map((item) => {
+      const box = item.getBoundingClientRect()
+      return box.top + box.height / 2
+    }))
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2)
+    const right = await controls.evaluateAll(items => Math.max(...items.map(item => item.getBoundingClientRect().right)))
+    expect(right).toBeLessThanOrEqual(390)
+  })
+})
+
+test.describe('at the narrowest phone width', () => {
+  test.use({ viewport: { width: 320, height: 800 } })
+
+  for (const language of ['English', 'Spanish']) {
+    test(`the page never scrolls sideways, in ${language}`, async ({ page }) => {
+      await page.goto('/')
+      if (language === 'Spanish')
+        await page.getByRole('button', { name: 'Spanish' }).click()
+      await expect(editor(page).locator('li').first()).toBeVisible()
+      // The units switch moves from the app bar to the tab row here, and still works.
+      await expect(page.getByTestId('units')).toBeHidden()
+      await expect(page.getByTestId('units-narrow')).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      // On a failure, name the elements that reach past the screen's edge, so the cause is in the report.
+      const wide = overflow === 0 ? [] : await page.evaluate(() => [...document.querySelectorAll('body *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+        .slice(-6).map(el => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}[${el.getAttribute('data-testid') ?? ''}]`))
+      expect(overflow, wide.join(' | ')).toBe(0)
+    })
+  }
+})

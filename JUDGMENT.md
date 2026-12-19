@@ -1,0 +1,119 @@
+# Judgment log
+
+What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
+
+- **2026-12-16 — Security audit before the first push: six findings fixed** (the first pull request)
+  - Produced: the version 1 backend, which trusted the Host header, accepted a body sent without a length, wrote
+    user-typed names into CSV and XLSX cells as given, limited failed sign-ins per name and address only, accepted
+    any finite number, and raised a server error on some wrongly shaped inputs and settings.
+  - Wrong: a page on another site could reach the solo-mode API through DNS rebinding; a chunked body could pass the
+    size limit; a name starting with `=` ran as a formula when the export was opened; one address could try many
+    names; a huge number was calculated and stored; and a settings body could save a safety stitch with no parts,
+    which then stopped every run with a server error.
+  - Caught by: the security audit (`.claude/skills/security-audit/SKILL.md`), and a probe that fed wrong types and
+    sizes into every input and setting.
+  - Decision: settled by the agent, on the owner's word that the agent runs the audit and fixes its findings. Host
+    names are limited to loopback unless `THREAD_ALLOWED_HOSTS` adds more; a body needs a Content-Length; CSV text
+    that looks like a formula gets a leading apostrophe and XLSX stores it as text; one address is stopped after 20
+    failed sign-ins in 15 minutes; numbers above 1e9 are refused as input (a guard against absurd input, not a value
+    from the spec); malformed settings and one-run changes get a message instead of a server error. Each is pinned in
+    `backend/tests/test_security.py`.
+
+- **2026-12-16 — Publication check before the first push: the conventions note's copy held back** (the first pull
+  request)
+  - Produced: a word-for-word copy of the conventions note's first tab as `docs/CONVENTIONS.md`, and two visual
+    standard files whose header named the owner.
+  - Wrong: the note's text names private places, internal planning ids and where the reference values came from, so
+    it cannot go into a public repository as written; the two headers named a person where the rules allow a role.
+  - Caught by: the publication check, run by a separate read-only reviewer because the headless reviewer in
+    `.claude/review.sh` cannot sign in inside this container.
+  - Decision: the headers now say "the owner", settled by the agent as wording. The note's copy is left out and its
+    public form is the owner's decision, listed in the pull request; `CLAUDE.md`, `SPEC.md` and the README name the
+    note without linking a file.
+
+- **2026-12-16 — Separate review of the first pull request: findings fixed** (the first pull request)
+  - Produced: a settings save with no base version, a lockstitch run that silently used the needle item for the
+    bobbin, a blank order name replaced by "Example order 1", a split given as fractions accepted, server errors on
+    wrongly shaped item and table names, a special machine the page could not choose, a page that read "1,200" as
+    1.2, a measured ratio that could be approved twice, a sign-in screen that blamed the password for every failure,
+    an old result left on screen while a new run worked, and a PDF export test that only checked the file type.
+  - Wrong: two people editing settings could overwrite each other; a run could show thread on an item nobody chose;
+    the special-machine rule in the spec was unreachable from the page; a thousands comma became a decimal point.
+  - Caught by: a separate read-only review following `.claude/agents/reviewer.md`, run by a subagent because the
+    headless reviewer cannot sign in inside this container. One review pass, as the rules say; the fixes were not
+    reviewed again.
+  - Decision: settled by the agent. A settings save sends the version it started from and is refused with 409 when
+    another version came since; the bobbin or looper item is required when its position carries thread; a blank order
+    name stays blank; a split must add to 100; "1,200" and other comma-then-three-digit numbers are unreadable and
+    named, so the user types 1200 or 1.2; a duplicate approval is refused; the page offers the special-machine list
+    when settings hold one; sign-in shows the server's message except for a wrong password or too many tries; the
+    PDF test reads the page text and checks that an everyday role sees no cost. Each new rule has a test, and the
+    tests for the run, settings and shape fixes were shown failing on the pushed code first. Kept, with the reason:
+    the starter's unused grid and chart parts stay, because they are the approved visual standard every app from the
+    starter carries; a browser test for the machine picker is not added, because the picker is covered by a unit test
+    and the mapping by backend tests.
+
+- **2026-12-17 — The conventions note's public edition added, and the author's name restored** (the first pull
+  request)
+  - Produced: the conventions note had been held back from the first push, and two visual standard headers said "the
+    owner" in place of the author's name.
+  - Wrong: nothing in the code; the repository lacked the note its files cite, and the owner said on 2026-12-17 that
+    public text names no company or client but keeps his name as the author.
+  - Caught by: the owner's answer on how public text should read.
+  - Decision: `docs/CONVENTIONS.md` is a public edition of the note v1.1: the same rules, with no company, client,
+    private place or planning record, and the author named. CLAUDE.md, SPEC.md and README.md link it; the two headers
+    name the author again; two code comments that cited the wrong section of the note now cite sections 3 and 6.
+    Settled by the agent as wording, after the private-data scan.
+
+- **2026-12-19 — Rebuilt on the shared foundation: math view, sample order, PowerUser guide, report layout** (the
+  first pull request)
+  - Produced: a page with a Calculate button and a purpose pick (BOM or capacity planning) that changed what the
+    result and exports showed; exports as one flat table; no math behind the numbers; two example thread items with
+    no price.
+  - Wrong: the purpose pick was never a rule (the owner, Dec 19: every result and export shows every section); the
+    owner's rule for all four calculators asks for the math view, a published-study sample, a guide part for PowerUser
+    and Admin, and the shared report layout.
+  - Caught by: the owner's approval of the rebuild on Dec 19, with the embroidery calculator's report as the template.
+  - Decision: settled by the agent, within that scope.
+    - The purpose pick is gone from the page and every export; only the hand-off file keeps `purpose`, as conventions
+      note section 6 requires.
+    - The math view (`backend/app/mathview.py`) builds every result as named formulas. Intermediate values are carried
+      at six decimals, so each formula, worked on the numbers it shows, gives the number shown; `test_mathview.py`
+      checks every formula against the engine's own value in both unit systems and at three order sizes.
+    - The answer is worked out while typing (`POST /api/preview`, never saved); Save keeps it.
+    - The sample order uses the study's four stitch classes at its 10 cm length and 4 st/cm, with thickness and count
+      left blank so they show as defaults; its thread is a new seed item at the study's 63.5 tex.
+    - The seed items carry a flat placeholder price of 10 per cone, so a PowerUser or Admin sees the cost section on
+      first run; the test that needs no price clears it.
+    - report_kit is the embroidery calculator's latest (its Mac-test fixes included), with two general options added
+      and kept generic for the other calculators: conditions drop to one wider column when a label or value would be
+      cut, and a bar chart can label every bar. Exact cone counts under a tenth show four decimals, so they never read
+      as zero.
+    - Every number in a report sentence is the number the math view shows, and the workbook writes those sentences
+      as formulas on its named cells, so an edited input rewrites the words as well as the numbers; a LibreOffice test
+      checks that every recalculated formula and sentence matches the typed version.
+    - App version 0.2.0; conventions note v1.3, its public copy taken from the embroidery calculator's.
+    - Browser tests were rewritten for the new screens but could not run in this container (no browser download); CI
+      and the owner's Mac run them.
+
+- **2026-12-19 — Fixes from the owner's hands-on test as Production Planner** (the same pull request)
+  - Produced: a workbook whose appendix, chart data and some sentences kept the values of the day it was exported;
+    per-order figures that differed by 0.01 between the answer, the table and the math view; a Save button that never
+    said Saved and stored the same run again; exports far below the hint that pointed to them; phone-width overflow on
+    Saved results and Settings; metric placeholders in imperial units; raw floats and code keys in the page; report
+    times in UTC; Spanish that mixed tú and usted.
+  - Wrong: each one read differently from what the page or the export claimed.
+  - Caught by: the owner's test on his Mac, Dec 19.
+  - Decision: settled by the agent, within that scope.
+    - Every figure carries full precision and is rounded only where it is shown. The math view's value is the
+      engine's own exact value; its formulas, worked at full precision, match it (`test_mathview.py`), so the answer,
+      the items table and the math view agree to the cent. This replaces the six-decimal carry of the entry above.
+    - The workbook's math cells hold unrounded formulas with a number format; the Thread items and Rows sheets, the
+      chart data, the cones detail and the order question are formulas on the named cells; plain numbers are stored as
+      numbers. A LibreOffice test recalculates and checks them.
+    - The page sends its time zone with each export; the reports print local time with the zone's name, and an
+      unknown zone falls back to the machine's.
+    - Save reads Saved and stays disabled until the order changes; the exports sit right under the answer.
+    - Placeholders convert the default density and thickness into the row's unit; trace numbers print at most six
+      decimals; Settings and Accounts show plain names, not keys; the tex label now reads as grams per 1,000 m;
+      Spanish uses usted throughout.
