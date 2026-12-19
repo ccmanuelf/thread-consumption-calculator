@@ -85,9 +85,13 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
       left blank so they show as defaults; its thread is a new seed item at the study's 63.5 tex.
     - The seed items carry a flat placeholder price of 10 per cone, so a PowerUser or Admin sees the cost section on
       first run; the test that needs no price clears it.
-    - report_kit gains two general options, kept generic for the other calculators: conditions drop to one wider
-      column when a label or value would be cut, and a bar chart can label every bar. Exact cone counts under a tenth
-      show four decimals, so they never read as zero.
+    - report_kit is the embroidery calculator's latest (its Mac-test fixes included), with two general options added
+      and kept generic for the other calculators: conditions drop to one wider column when a label or value would be
+      cut, and a bar chart can label every bar. Exact cone counts under a tenth show four decimals, so they never read
+      as zero.
+    - Every number in a report sentence is the number the math view shows, and the workbook writes those sentences
+      as formulas on its named cells, so an edited input rewrites the words as well as the numbers; a LibreOffice test
+      checks that every recalculated formula and sentence matches the typed version.
     - App version 0.2.0; conventions note v1.3, its public copy taken from the embroidery calculator's.
     - Browser tests were rewritten for the new screens but could not run in this container (no browser download); CI
       and the owner's Mac run them.

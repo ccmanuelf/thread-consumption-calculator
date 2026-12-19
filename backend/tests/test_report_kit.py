@@ -24,5 +24,5 @@ def test_the_kit_draws_a_report_from_plain_data():
                       [section], [K.Table("Rows", ["A", "B"], [["a", "1"]], [1, 1], {1})])
     lines = pdf_text(K.render(report)).splitlines()
     assert "Section 1, page 2" in lines
-    assert "Section 1 of 1 · Example app · Order 1" in lines
+    assert "Section 1 of 1 · Output · Order 1" in lines
     assert lines.index("Appendix") > lines.index("Step") > lines.index("How much comes out?")

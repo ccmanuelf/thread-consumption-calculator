@@ -113,6 +113,22 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
                 assert row[3] == pytest.approx(shown, abs=1e-9), (ws.title, row[1])
                 checked += 1
     assert checked > 40
+
+    # The sentences are formulas too, and recalculated they read word for word as the typed version.
+    from app import exports
+    _, view = client.json("GET", f"/api/runs/{result['id']}")
+    layout = exports.pdf_report(view, "en", units, True)
+    typed = {c.value for s in layout.sections for c in s.conditions}
+    typed |= {line for s in layout.sections for line in s.answer.lines} | {c.detail for c in layout.cover}
+    original = load_workbook(source)
+    sentences = 0
+    for ws in original.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str) and cell.value.startswith("=") and ('"' in cell.value or "FIXED(" in cell.value):
+                    assert book[ws.title][cell.coordinate].value in typed, (ws.title, cell.coordinate)
+                    sentences += 1
+    assert sentences > 20
     total = sum(item["per_garment_m"] for item in result["results"]["items"])
     expected = total if units == "metric" else total / 0.9144
     assert book["Summary"]["B7"].value == pytest.approx(expected, abs=0.006)
