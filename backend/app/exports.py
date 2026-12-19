@@ -846,7 +846,13 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         for label, value in layout.defaults:
             row += 1
             typed(ws, row, 1, (label)).font = body
-            typed(ws, row, 2, (value)).font = strong
+            cell = typed(ws, row, 2, (value))
+            cell.font = strong
+            if isinstance(value, str) and _NUMBER_TEXT.match(value):
+                # A bare number (a default count or quantity) is stored as a number, like every table in the workbook.
+                places = len(value.split(".")[1]) if "." in value else 0
+                cell.value = float(value.replace(",", ""))
+                cell.number_format = ("#,##0" if "," in value else "0") + ("." + "0" * places if places else "")
     row += 2
     ws.cell(row, 1, x["standalone_xlsx"]).font = muted
     for col, width in zip("ABCDE", (34, 18, 18, 60, 28), strict=True):

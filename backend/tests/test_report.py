@@ -1,6 +1,7 @@
 """The PDF and XLSX reports: a cover with one line per answer, sections that each stand alone with their own math,
 then the full tables; the XLSX math is live and lands on the same numbers as the page."""
 import io
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -104,6 +105,25 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
     assert cones["A3"].value.startswith('="How many cones') and "FIXED(quantity,0)" in cones["A3"].value
     assert not any(isinstance(c.value, str) and c.value[:1].isdigit() and " m" in c.value
                    for ws in (items, book["Rows"]) for row in ws.iter_rows(min_row=2) for c in row)
+
+
+def test_no_number_in_the_workbook_is_stored_as_text(saved) -> None:
+    """A blank quantity and blank counts fill the defaults table with bare numbers; they land as numbers, like every
+    other figure. Stitch classes (503, 514 ...) are codes and stay text."""
+    client, _ = saved
+    run = guide_run()
+    run["inputs"]["order"]["quantity"] = None
+    for op in run["inputs"]["operations"]:
+        op.pop("count")
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    as_text = [(ws.title, c.coordinate) for ws in book.worksheets for row in ws.iter_rows() for c in row
+               if isinstance(c.value, str) and re.fullmatch(r"-?[\d,]+(\.\d+)?", c.value)
+               and not (ws.title == "Rows" and c.column == 3)]
+    assert as_text == []
+    summary = book["Summary"]
+    assert any(isinstance(row[1], (int, float)) for row in summary.iter_rows(values_only=True) if row[0] == "Order quantity")
 
 
 def test_the_reports_print_the_saved_time_on_the_readers_clock(saved) -> None:
