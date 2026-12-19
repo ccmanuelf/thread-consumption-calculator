@@ -79,8 +79,10 @@ def show_number(value: float, decimals: int | None = None) -> str:
 
 
 def evaluate(term: Term) -> float:
+    """The term at full precision: each quantity's own value, never its rounded display, so a chain of formulas lands
+    on exactly what the calculation produced and every surface (page, table, PDF, workbook) shows the same digits."""
     if term.kind == "q":
-        return shown(term.q.value, term.q.decimals)
+        return term.q.value
     values = [evaluate(t) for t in term.terms]
     if term.kind == "fn":
         if term.op == "roundUp":
@@ -160,9 +162,12 @@ class Formula:
     unit: str
     exact: float  # what the calculation itself produced, before any rounding
     value: float = 0.0
+    computed: float = 0.0  # the formula worked out at full precision; tests hold it equal to `exact`
 
     def __post_init__(self):
-        self.value = shown(evaluate(self.term), self.decimals)
+        # The value carried on is the calculation's own, at full precision; decimals are for display only.
+        self.computed = evaluate(self.term)
+        self.value = self.exact if self.exact is not None and math.isfinite(self.exact) else self.computed
 
     @property
     def result(self) -> Q:
@@ -204,7 +209,8 @@ N = {
     "pct": ("Percent", "Por ciento"),
     "one": ("One", "Uno"),
     "m_per_yd": ("m per yd", "m por yd"),
-    "m_per_tex_g": ("1,000 m per tex", "1,000 m por tex"),
+    # tex is grams per 1,000 m, so grams = metres × tex ÷ 1,000 m
+    "m_per_tex_g": ("Length tex is weighed over (m)", "Largo sobre el que se pesa el tex (m)"),
     "g_per_lb": ("g per lb", "g por lb"),
     # a seam
     "length_typed": ("Seam length ({u})", "Largo de la costura ({u})"),

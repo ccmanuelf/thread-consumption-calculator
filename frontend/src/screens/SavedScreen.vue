@@ -51,9 +51,9 @@ defineExpose({ refresh })
                 <th class="r">#</th>
                 <th>{{ t('saved.order') }}</th>
                 <th class="r">{{ t('saved.quantity') }}</th>
-                <th>{{ t('saved.by') }}</th>
-                <th>{{ t('saved.at') }}</th>
-                <th class="r">{{ t('saved.version') }}</th>
+                <th class="wide">{{ t('saved.by') }}</th>
+                <th class="wide">{{ t('saved.at') }}</th>
+                <th class="r wide">{{ t('saved.version') }}</th>
                 <th />
               </tr>
             </thead>
@@ -62,9 +62,9 @@ defineExpose({ refresh })
                 <td class="r">{{ row.id }}</td>
                 <td>{{ row.order.name }}</td>
                 <td class="r num">{{ shown(row.order.quantity, 0, language) }}</td>
-                <td>{{ row.created_by }}</td>
-                <td>{{ new Date(row.created_at).toLocaleString(language) }}</td>
-                <td class="r">{{ row.settings_version }}</td>
+                <td class="wide">{{ row.created_by }}</td>
+                <td class="wide">{{ new Date(row.created_at).toLocaleString(language) }}</td>
+                <td class="r wide">{{ row.settings_version }}</td>
                 <td>
                   <button type="button" class="obtn" :aria-label="t('saved.openOne', { id: row.id })" @click="show(row.id)">
                     {{ t('saved.open') }}
@@ -104,5 +104,7 @@ th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding
 td { padding: 4px 10px; border-bottom: 1px solid var(--border); }
 tr.picked td { background: var(--secondary); }
 .r { text-align: right; }
-@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+/* On a phone the list keeps the number, the order, its quantity and Open in view; who saved it and when show once
+   it is opened. */
+@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } .wide { display: none; } }
 </style>

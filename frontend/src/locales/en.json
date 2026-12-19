@@ -105,6 +105,7 @@
     "defaultIs": "Default: {value}",
     "useDefaultIs": "Default ({value})",
     "save": "Save",
+    "savedButton": "Saved",
     "saved": "Saved as result {id}.",
     "startOwn": "Start my own order",
     "loadSample": "Load the sample",
@@ -206,6 +207,17 @@
       "needle": "Needle %",
       "bobbin": "Bobbin %",
       "note": "Note"
+    },
+    "default": {
+      "stitch_class": "Stitch class",
+      "density": "Stitch density",
+      "thickness": "Material thickness",
+      "ratio_path": "Ratio from",
+      "ratio_table": "Ratio table",
+      "count": "Count per garment",
+      "order_quantity": "Order quantity",
+      "waste_percent": "Waste on a new thread item",
+      "cone_length_m": "Cone length of a new thread item"
     }
   },
   "accounts": {
@@ -267,7 +279,8 @@
   "answer": {
     "label": "Thread per garment",
     "empty": "Enter a seam length to see the thread per garment",
-    "second": "{weight} {weightUnit} for {quantity} garments · {cones} cone to buy | {weight} {weightUnit} for {quantity} garments · {cones} cones to buy"
+    "second": "{weight} {weightUnit} for {quantity} · {cones} cone to buy | {weight} {weightUnit} for {quantity} · {cones} cones to buy",
+    "garments": "{n} garment | {n} garments"
   },
   "items": {
     "title": "Thread to buy",
@@ -275,7 +288,7 @@
     "cones": "cone to buy | cones to buy",
     "exact": "exact {exact}",
     "perGarment": "{length} {unit} per garment",
-    "perOrder": "{weight} {unit} per order"
+    "perOrder": "{length} {lengthUnit}, {weight} {unit} per order"
   },
   "sample": {
     "order": "Denim test seams",

@@ -18,6 +18,7 @@ import CalcLayout from '@/components/calc/CalcLayout.vue'
 import GuideHint from '@/components/calc/GuideHint.vue'
 import GuideSwitch from '@/components/calc/GuideSwitch.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
+import ExportsPanel from '@/components/thread/ExportsPanel.vue'
 import ItemsPanel from '@/components/thread/ItemsPanel.vue'
 import ResultDetails from '@/components/thread/ResultDetails.vue'
 import ThreadAnswer from '@/components/thread/ThreadAnswer.vue'
@@ -63,8 +64,19 @@ const pathOptions = computed(() => [
   { value: 'measured', label: t('run.path.measured') },
 ])
 const methodOptions = computed(() => (['ratio', 'unravel', 'weighing', 'library'] as const).map(m => ({ value: m, label: t(`run.method.${m}`) })))
-const densityDefault = computed(() => `${defaults.value.density?.value ?? ''} ${defaults.value.density?.unit ?? ''}`.trim())
-const thicknessDefault = computed(() => `${defaults.value.thickness?.value ?? ''} ${defaults.value.thickness?.unit ?? ''}`.trim())
+// A blank density or thickness takes the default; its hint reads in the unit the row has picked, so a metric row
+// says 4.72 st/cm and 1 mm rather than 12 SPI and 0.0394 in.
+const PER = { 'SPI': 1 / 25.4, 'st/cm': 1 / 10, 'in': 25.4, 'mm': 1 } as Record<string, number>
+function defaultIn(entry: { value?: unknown, unit?: string } | undefined, unit: string) {
+  const value = Number(entry?.value)
+  if (!entry || Number.isNaN(value) || !(entry.unit! in PER) || !(unit in PER))
+    return `${entry?.value ?? ''} ${entry?.unit ?? ''}`.trim()
+  // Each unit's factor to millimetres: stitches per mm for a density, mm for a thickness.
+  const converted = value * PER[entry.unit!]! / PER[unit]!
+  return `${Number(converted.toFixed(2)).toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US')} ${unit}`
+}
+const densityDefault = (row: Row) => defaultIn(defaults.value.density, row.densityUnit)
+const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.thicknessUnit)
 
 // ----------------------------------------------------------------- the order
 let nextId = 1
@@ -122,6 +134,9 @@ watch(units, () => {
 const view = ref<SavedResult | null>(null)
 const problems = ref<string[]>([])
 const saving = ref(false)
+// The saved result's number while the inputs are unchanged since Save: Save then reads "Saved" and waits for a change,
+// and a new language or unit system reloads that saved result instead of working out an unsaved one.
+const savedId = ref<number | null>(null)
 
 function oneRun(): OneRunChange[] {
   if (!props.canChangeForOneRun)
@@ -140,6 +155,9 @@ function unreadableText() {
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
+watch([orderName, quantity, rows, changes], () => {
+  savedId.value = null
+}, { deep: true, flush: 'sync' })
 watch([orderName, quantity, rows, changes, language, units], () => {
   clearTimeout(timer)
   if (!readyToRun(quantity.value, rows.value)) {
@@ -155,7 +173,9 @@ onBeforeUnmount(() => clearTimeout(timer))
 async function refresh() {
   const mine = ++asked
   try {
-    const answer = await api.preview(toInputs(orderName.value, quantity.value, rows.value), oneRun(), language.value as Lang, units.value)
+    const answer = savedId.value !== null
+      ? await api.result(savedId.value, language.value as Lang, units.value)
+      : await api.preview(toInputs(orderName.value, quantity.value, rows.value), oneRun(), language.value as Lang, units.value)
     if (mine !== asked)
       return
     view.value = answer
@@ -170,6 +190,8 @@ async function refresh() {
 }
 
 async function save() {
+  if (savedId.value !== null || saving.value)
+    return
   if (!readyToRun(quantity.value, rows.value)) {
     problems.value = unreadableText()
     return
@@ -179,6 +201,7 @@ async function save() {
     const saved = await api.run(toInputs(orderName.value, quantity.value, rows.value), oneRun(), language.value as Lang, units.value)
     asked++
     view.value = saved
+    savedId.value = saved.id
     problems.value = []
     toast.success(t('run.saved', { id: saved.id }))
     emit('saved')
@@ -390,11 +413,12 @@ function pasteMessage(row: Line, key: string) {
             <SampleNote :sample="sample" :source="t('sample.source')" />
           </template>
           <template #actions>
-            <button v-if="view" type="button" class="obtn" :disabled="saving" data-testid="save" @click="save">
-              <IconDeviceFloppy class="ic" aria-hidden="true" />{{ t('run.save') }}
+            <button v-if="view" type="button" class="obtn" :disabled="saving || savedId !== null" data-testid="save" @click="save">
+              <IconDeviceFloppy class="ic" aria-hidden="true" />{{ savedId !== null ? t('run.savedButton') : t('run.save') }}
             </button>
           </template>
         </ThreadAnswer>
+        <ExportsPanel v-if="view && view.id !== null" :id="view.id" />
       </template>
 
       <template #inputs>
@@ -472,7 +496,7 @@ function pasteMessage(row: Line, key: string) {
                   <div class="f">
                     <label :for="fieldId(row, 'density')">{{ t('run.field.density') }}</label>
                     <div class="pair">
-                      <input :id="fieldId(row, 'density')" v-model="row.density" data-key="density" inputmode="decimal" :placeholder="t('run.defaultIs', { value: densityDefault })" @input="edited">
+                      <input :id="fieldId(row, 'density')" v-model="row.density" data-key="density" inputmode="decimal" :placeholder="t('run.defaultIs', { value: densityDefault(row) })" @input="edited">
                       <select v-model="row.densityUnit" :aria-label="t('run.densityUnit')" @change="edited">
                         <option v-for="u in densityUnits" :key="u" :value="u">{{ u }}</option>
                       </select>
@@ -482,7 +506,7 @@ function pasteMessage(row: Line, key: string) {
                   <div class="f">
                     <label :for="fieldId(row, 'thickness')">{{ t('run.field.thickness') }}</label>
                     <div class="pair">
-                      <input :id="fieldId(row, 'thickness')" v-model="row.thickness" data-key="thickness" inputmode="decimal" :placeholder="t('run.defaultIs', { value: thicknessDefault })" @input="edited">
+                      <input :id="fieldId(row, 'thickness')" v-model="row.thickness" data-key="thickness" inputmode="decimal" :placeholder="t('run.defaultIs', { value: thicknessDefault(row) })" @input="edited">
                       <select v-model="row.thicknessUnit" :aria-label="t('run.thicknessUnit')" @change="edited">
                         <option v-for="u in thicknessUnits" :key="u" :value="u">{{ u }}</option>
                       </select>
@@ -625,7 +649,7 @@ function pasteMessage(row: Line, key: string) {
       </template>
 
       <div v-if="view" class="shell-wrap">
-        <ResultDetails :view="view" math-id="run-math" :can-approve="canApprove" @approved="emit('approved')" />
+        <ResultDetails :view="view" math-id="run-math" :can-approve="canApprove" :with-exports="false" @approved="emit('approved')" />
       </div>
     </CalcLayout>
   </div>

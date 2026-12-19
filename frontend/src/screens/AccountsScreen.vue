@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Account, Role } from '@/api'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import Field from '@/components/shared/Field.vue'
@@ -11,7 +11,8 @@ import { api, ApiError } from '@/api'
 
 const { t } = useI18n()
 const roles: Role[] = ['reader', 'creator', 'poweruser', 'admin']
-const roleOptions = roles.map(r => ({ value: r, label: r }))
+// Role names as people read them (PowerUser), never the stored code (poweruser).
+const roleOptions = computed(() => roles.map(r => ({ value: r, label: t(`calc.role.${r}`) })))
 const accounts = ref<Account[]>([])
 const passwords = ref<Record<number, string>>({})
 const newUser = ref({ username: '', password: '', role: 'creator' as Role })

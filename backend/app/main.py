@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import SplitResult, urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -305,14 +305,15 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     @app.get("/api/runs/{result_id}/export")
     def export(result_id: int, format: Literal["csv", "xlsx", "pdf", "json"],
                purpose: Literal["bom", "crp"] = "bom", units: Literal["us", "metric"] = "us",
-               lang: Literal["en", "es"] = "en", user: auth.Who = Depends(who)) -> Response:
+               lang: Literal["en", "es"] = "en", tz: str | None = Query(None, max_length=64),
+               user: auth.Who = Depends(who)) -> Response:
         saved = find(result_id)
         costs = user.sees_costs
         if format == "json":
             content = json.dumps(exports.to_handoff(saved, purpose, units), indent=2).encode()
         else:
             make = {"csv": exports.to_csv, "xlsx": exports.to_xlsx, "pdf": exports.to_pdf}[format]
-            content = make(saved, units, lang, costs)
+            content = make(saved, units, lang, costs, tz)
         # Every export but the hand-off file shows every section; only the hand-off file has a purpose.
         name = f"thread-result-{result_id}-{purpose}.json" if format == "json" else f"thread-result-{result_id}.{format}"
         return Response(content, media_type=EXPORT_TYPES[format],

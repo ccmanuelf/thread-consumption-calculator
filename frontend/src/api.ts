@@ -184,8 +184,12 @@ export const api = {
   result: (id: number, lang: Lang, units: Units) => call<SavedResult>('GET', `/api/runs/${id}?${new URLSearchParams({ lang, units })}`),
   // The purpose (BOM or capacity planning) is a field of the JSON hand-off file only; the CSV, XLSX and PDF carry
   // every answer.
-  exportUrl: (id: number, format: ExportFormat, units: Units, lang: Lang, purpose: Purpose = 'bom') =>
-    `/api/runs/${id}/export?${new URLSearchParams(format === 'json' ? { format, purpose, units, lang } : { format, units, lang })}`,
+  // tz: the reader's time zone, so the PDF and XLSX print the saved time as the page shows it.
+  exportUrl: (id: number, format: ExportFormat, units: Units, lang: Lang, purpose: Purpose = 'bom', tz = '') =>
+    `/api/runs/${id}/export?${new URLSearchParams({
+      ...(format === 'json' ? { format, purpose, units, lang } : { format, units, lang }),
+      ...(tz && format !== 'json' ? { tz } : {}),
+    })}`,
   lastInputs: () => call<{ inputs: Inputs | null }>('GET', '/api/last-inputs'),
   users: () => call<Account[]>('GET', '/api/users'),
   addUser: (username: string, password: string, role: Role) => call<{ status: string }>('POST', '/api/users', { username, password, role }),

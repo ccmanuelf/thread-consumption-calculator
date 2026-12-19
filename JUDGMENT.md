@@ -95,3 +95,25 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     - App version 0.2.0; conventions note v1.3, its public copy taken from the embroidery calculator's.
     - Browser tests were rewritten for the new screens but could not run in this container (no browser download); CI
       and the owner's Mac run them.
+
+- **2026-12-19 — Fixes from the owner's hands-on test as Production Planner** (the same pull request)
+  - Produced: a workbook whose appendix, chart data and some sentences kept the values of the day it was exported;
+    per-order figures that differed by 0.01 between the answer, the table and the math view; a Save button that never
+    said Saved and stored the same run again; exports far below the hint that pointed to them; phone-width overflow on
+    Saved results and Settings; metric placeholders in imperial units; raw floats and code keys in the page; report
+    times in UTC; Spanish that mixed tú and usted.
+  - Wrong: each one read differently from what the page or the export claimed.
+  - Caught by: the owner's test on his Mac, Dec 19.
+  - Decision: settled by the agent, within that scope.
+    - Every figure carries full precision and is rounded only where it is shown. The math view's value is the
+      engine's own exact value; its formulas, worked at full precision, match it (`test_mathview.py`), so the answer,
+      the items table and the math view agree to the cent. This replaces the six-decimal carry of the entry above.
+    - The workbook's math cells hold unrounded formulas with a number format; the Thread items and Rows sheets, the
+      chart data, the cones detail and the order question are formulas on the named cells; plain numbers are stored as
+      numbers. A LibreOffice test recalculates and checks them.
+    - The page sends its time zone with each export; the reports print local time with the zone's name, and an
+      unknown zone falls back to the machine's.
+    - Save reads Saved and stays disabled until the order changes; the exports sit right under the answer.
+    - Placeholders convert the default density and thickness into the row's unit; trace numbers print at most six
+      decimals; Settings and Accounts show plain names, not keys; the tex label now reads as grams per 1,000 m;
+      Spanish uses usted throughout.

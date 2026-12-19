@@ -71,22 +71,32 @@ def test_every_formula_lands_on_the_calculated_number(case, quantity, units):
     checked = 0
     for step in b.steps:
         for f in step["formulas"]:
-            # The chain uses shown numbers, so the last shown digit may differ from the exact figure by one, and a
-            # per-garment figure shown to 6 decimals carries its rounding into the order total.
-            unit = 10.0 ** -(f.decimals if f.decimals is not None else 9)
-            assert abs(f.value - f.exact) <= unit + 1e-6 * abs(f.exact), \
-                f"{case}: {f.label} = {f.value}, calculated {f.exact}"
+            # Worked at full precision, each formula gives the engine's own figure, and that figure is what every
+            # surface shows, so the math view, the tables and the exports never differ in the last digit.
+            assert f.computed == pytest.approx(f.exact, rel=1e-9, abs=1e-9), f"{case}: {f.label}"
+            assert f.value == f.exact
             checked += 1
     assert checked >= 8
+
+
+def test_the_order_figures_match_the_table_to_the_cent():
+    """The guide's first example: 49,895.38 m of looper thread, in the table and in the math alike."""
+    results, s = run([seam("514", (12, "cm"), 2, thickness=(1, "mm")), seam("514", (50, "cm"), 2, thickness=(1, "mm")),
+                      seam("602", (100, "cm"), 1, thickness=(1, "mm")), seam("301", (8, "cm"), 1, thickness=(1, "mm"))],
+                     1200)
+    by_code = {f.code: f for st in mathview.build(results, "en", "metric", True).steps for f in st["formulas"]}
+    for k, item in enumerate(results["items"], start=1):
+        assert f"{by_code[f'order_m_i{k}'].value:,.2f}" == f"{item['per_order_m']:,.2f}"
+    assert f"{results['items'][1]['per_order_m']:,.2f}" == "49,895.38"
 
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_the_answer_matches_the_results_at_its_decimals(case):
     results, s = run(CASES[case], 1200)
     by_code = {f.code: f.value for st in mathview.build(results, "en", "us", True).steps for f in st["formulas"]}
-    assert by_code["total_garment"] == round(sum(i["per_garment_yd"] for i in results["items"]), 2)
+    assert round(by_code["total_garment"], 2) == round(sum(i["per_garment_yd"] for i in results["items"]), 2)
     assert by_code["total_cones"] == sum(i["cones_to_buy"] for i in results["items"])
-    assert by_code["total_cost_cones"] == round(sum(i["cost"]["cones_to_buy"] for i in results["items"]), 2)
+    assert round(by_code["total_cost_cones"], 2) == round(sum(i["cost"]["cones_to_buy"] for i in results["items"]), 2)
 
 
 def test_every_group_and_name_sits_in_parentheses():

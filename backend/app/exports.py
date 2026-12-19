@@ -17,6 +17,7 @@ import io
 import re
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
 from openpyxl.styles import Font
@@ -217,6 +218,18 @@ def _visible(saved: dict[str, Any], with_costs: bool) -> dict[str, Any]:
     return saved["results"] if with_costs else strip_costs(saved["results"])
 
 
+def local_time(stamp: str, tz: str | None) -> str:
+    """A saved time as the reader's clock shows it, with its zone, e.g. 2026-12-19 17:03 CST. The page sends the
+    reader's time zone; without one (or with one this machine does not know) the machine's own zone is used."""
+    moment = datetime.fromisoformat(stamp)
+    try:
+        zone = ZoneInfo(tz) if tz else None
+    except (KeyError, ValueError, OSError):
+        zone = None
+    local = moment.astimezone(zone) if zone else moment.astimezone()
+    return local.strftime("%Y-%m-%d %H:%M %Z").strip()
+
+
 def _base(code: str) -> str:
     return _SUFFIX.sub("", code)
 
@@ -277,7 +290,7 @@ def warning_table(results: dict[str, Any]) -> list[list[str]]:
 
 
 # ----------------------------------------------------------------------------------------------- CSV
-def header(saved: dict[str, Any], lang: str, with_costs: bool) -> list[tuple[str, str]]:
+def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = None) -> list[tuple[str, str]]:
     """The lines above the tables. A changed cost setting is listed only for PowerUser and Admin."""
     x = WORDS[lang]
     order = saved["results"]["order"]
@@ -289,10 +302,10 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool) -> list[tuple[str
     return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
             (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
             (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
-            (x["by"], saved["created_by"]), (x["at"], saved["created_at"])]
+            (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]
 
 
-def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
     x = WORDS[lang]
     results = _visible(saved, with_costs)
     lu, wu = _units(units)
@@ -303,7 +316,7 @@ def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> by
     def write(values: list[Any]) -> None:
         writer.writerow([_cell(v) for v in values])
 
-    for label, value in header(saved, lang, with_costs):
+    for label, value in header(saved, lang, with_costs, tz):
         write([label, value])
     write([])
     columns = [x["item"], f'{x["per_garment"]} ({lu})', f'{x["per_garment"]} ({wu})', f'{x["per_order"]} ({lu})',
@@ -380,7 +393,8 @@ def _split_step(step: dict) -> dict[str, list]:
     return out
 
 
-def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool) -> report_kit.Report:
+def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
+               tz: str | None = None) -> report_kit.Report:
     """The report's content: a cover with one line per answer, then a section for each answer that stands alone
     (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables."""
     K, x = report_kit, WORDS[lang]
@@ -511,7 +525,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool) -
             shown = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
             by_key[target].math.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in formulas]))
 
-    at = str(saved["created_at"])[:16].replace("T", " ")
+    at = local_time(saved["created_at"], tz)
     meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
                             units=x["units_metric"] if units == "metric" else x["units_us"])
     words = K.Words(
@@ -533,9 +547,9 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool) -
     return K.Report(x["app"], order["name"], meta, words, cover, defaults_used(results, lang), sections, appendix)
 
 
-def to_pdf(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+def to_pdf(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
     """The report: a cover with one line per answer, a section for each that stands alone, then the full tables."""
-    return report_kit.render(pdf_report(saved, lang, units, with_costs))
+    return report_kit.render(pdf_report(saved, lang, units, with_costs, tz))
 
 
 # ----------------------------------------------------------------------------------------------- the workbook
@@ -546,7 +560,7 @@ def _source(q: mathview.Q, lang: str) -> str:
             "table": x["source_table"]}.get(kind, x["source_other"])
 
 
-def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> bytes:
+def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
     """The report as a workbook, in the PDF's order: a summary with one line per answer and a link to its sheet, a
     sheet per section (question, conditions, answer, chart, then its math as live formulas on named cells), the
     inputs those formulas start from, then the full tables."""
@@ -558,7 +572,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
 
     K, x = report_kit, WORDS[lang]
     results = _visible(saved, with_costs)
-    layout = pdf_report(saved, lang, units, with_costs)
+    layout = pdf_report(saved, lang, units, with_costs, tz)
     math = mathview.build(results, lang, units, with_costs)
     lu, _ = _units(units)
     wb = Workbook()
@@ -612,7 +626,10 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
     for code, q in math.inputs.items():
         typed(inputs, row, 2, (q.label)).font = body
         inputs.cell(row, 3, code).font = code_font
-        inputs.cell(row, 4, q.value).font = strong
+        cell = inputs.cell(row, 4, q.value)
+        cell.font = strong
+        if q.decimals is not None:
+            cell.number_format = "0" + ("." + "0" * q.decimals if q.decimals else "")
         inputs.cell(row, 6, _source(q, lang)).font = muted
         define(code, inputs, row)
         row += 1
@@ -630,6 +647,13 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
         formula = K.live_formula(words, known)
         return ws.cell(row, col, formula) if formula else typed(ws, row, col, fallback)
 
+    def row_net(op: dict) -> Any:
+        """A row's net thread per garment, live from its math (seam or events), in the report's length unit."""
+        code = next((c for c in (f'seam_m_r{op["row"]}', f'events_m_r{op["row"]}') if c in codes), None)
+        if code is None:
+            return round(_length(op["net_m"], units), 6)
+        return f"={code}/{sm.METERS_PER_YARD}" if units == "us" else f"={code}"
+
     def live(code: str, fallback: float) -> Any:
         return f"={code}" if code in codes else fallback
 
@@ -641,7 +665,12 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
             ws.column_dimensions[col].width = width
         typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {layout.title}')).font = muted
         ws.cell(2, 1, section.title).font = title_font
-        q = typed(ws, 3, 1, (section.question))
+        # The cones question names the order's quantity, so it follows the Inputs sheet too.
+        asks = None
+        if section.key == "cones":
+            count = x["piece"] if results["order"]["quantity"] == 1 else x["pieces"]
+            asks = K.live(x["q_cones"].replace("{quantity}", count), v=("quantity", 0))
+        q = sentence(ws, 3, 1, asks, section.question)
         q.font, q.alignment = Font(name=sans, size=12, color=K.INK), wrap
         ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=6)
         ws.row_dimensions[3].height = 32
@@ -695,7 +724,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
             for op in results["operations"]:
                 row += 1
                 ws.cell(row, 2, f'{x["row_axis"]} {op["row"]}').font = body
-                c = ws.cell(row, 4, round(_length(op["net_m"], units), 4))
+                c = ws.cell(row, 4, row_net(op))
                 c.font, c.number_format = body, "#,##0.0000"
             chart = BarChart()
             chart.add_data(Reference(ws, min_col=4, min_row=first - 1, max_row=row), titles_from_data=True)
@@ -713,7 +742,8 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
                 up.font, up.number_format = strong, "#,##0"
                 ex = ws.cell(row, 5, live(f"cones_exact_i{k}", item["cones_exact"]))
                 ex.font, ex.number_format = body, "#,##0.00"
-                typed(ws, row, 6, (f'{_num(_length(item["per_order_m"], units), 2)} {lu}')).font = muted
+                sentence(ws, row, 6, K.live("{v} " + lu, v=(f'{"order_yd" if units == "us" else "order_m"}_i{k}', 2)),
+                         f'{_num(_length(item["per_order_m"], units), 2)} {lu}').font = muted
             chart = BarChart()
             chart.add_data(Reference(ws, min_col=5, min_row=first - 1, max_row=row), titles_from_data=True)
             chart.set_categories(Reference(ws, min_col=2, min_row=first, max_row=row))
@@ -766,7 +796,12 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
                 typed(ws, row, 2, (f.label)).font = body
                 ws.cell(row, 3, f.code).font = code_font
                 expr = mathview.excel(f.term, names)
-                ws.cell(row, 4, f"=ROUND({expr},{f.decimals})" if f.decimals is not None else f"={expr}").font = strong
+                # Full precision in the cell, decimals only in its format: the chain carries every digit, as the
+                # page does, so the workbook lands on the same figures as the tables.
+                cell = ws.cell(row, 4, f"={expr}")
+                cell.font = strong
+                if f.decimals is not None:
+                    cell.number_format = "0" + ("." + "0" * f.decimals if f.decimals else "")
                 ws.cell(row, 5, f.unit).font = muted
                 typed(ws, row, 6, (mathview.as_text(parts_["formula"]))).font = body
                 numbers = ws.cell(row, 7, mathview.as_text(parts_["values"]))
@@ -817,12 +852,44 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool) -> b
     for col, width in zip("ABCDE", (34, 18, 18, 60, 28), strict=True):
         ws.column_dimensions[col].width = width
 
-    # Appendix: the full tables, as the PDF ends.
+    # Appendix: the full tables, as the PDF ends. The thread items and rows are live on the named cells and hold
+    # numbers, units in their headings; the settings and warnings are what the run recorded.
+    wu = "lb" if units == "us" else "g"
+    order_l, order_w = ("order_yd", "order_lb") if units == "us" else ("order_m", "order_g")
+    garment_l = "garment_yd" if units == "us" else "garment_m"
     for table in layout.appendix:
         sheet = wb.create_sheet(table.title[:31])
-        header_row(sheet, 1, table.columns)
-        for values in table.rows:
-            _append_numbers(sheet, values)
+        if table.title == x["items_table"]:
+            header_row(sheet, 1, [x["item"], f'{x["per_garment"]} ({lu})', f'{x["per_order"]} ({lu})',
+                                  f'{x["weight_order"]} ({wu})', x["cones_exact"], x["cones_up"], x["waste"]])
+            for k, item in enumerate(results["items"], start=1):
+                r_ = k + 1
+                typed(sheet, r_, 1, item["name"])
+                for col, (code, fallback, fmt) in enumerate((
+                        (f"{garment_l}_i{k}", _length(item["per_garment_m"], units), "#,##0.0000"),
+                        (f"{order_l}_i{k}", _length(item["per_order_m"], units), "#,##0.00"),
+                        (f"{order_w}_i{k}", _weight(item["per_order_g"], units), "#,##0.0000"),
+                        (f"cones_exact_i{k}", item["cones_exact"], "#,##0.00"),
+                        (f"cones_up_i{k}", item["cones_to_buy"], "#,##0"),
+                        (f"waste_i{k}", item["waste_percent"], "0.##")), start=2):
+                    cell = sheet.cell(r_, col, live(code, fallback) if code in codes else
+                                      (f"={code}" if code in names else fallback))
+                    cell.number_format = fmt
+        elif table.title == x["ops_table"]:
+            header_row(sheet, 1, [x["row"], x["operation"], x["class"], x["path"], x["ratio"],
+                                  f'{x["net_garment"]} ({lu})'])
+            for k, op in enumerate(results["operations"], start=2):
+                sheet.cell(k, 1, op["row"])
+                typed(sheet, k, 2, op["name"])
+                sheet.cell(k, 3, op.get("stitch_class") or "")
+                sheet.cell(k, 4, op["path"])
+                ratio = sheet.cell(k, 5, live(f'ratio_r{op["row"]}', op["ratio"]) if op.get("ratio") else None)
+                ratio.number_format = "0.0000"
+                sheet.cell(k, 6, row_net(op)).number_format = "#,##0.0000"
+        else:
+            header_row(sheet, 1, table.columns)
+            for values in table.rows:
+                _append_numbers(sheet, values)
         for col in sheet.columns:
             width = max(len(str(c.value or "")) for c in col)
             sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)

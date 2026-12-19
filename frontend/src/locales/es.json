@@ -3,10 +3,10 @@
     "title": "Calculadora de consumo de hilo",
     "signedInAs": "{user}, {role}",
     "signOut": "Cerrar sesión",
-    "loadFailed": "La calculadora no pudo comunicarse con su backend. Revisa que esté corriendo y vuelve a cargar la página.",
+    "loadFailed": "La calculadora no pudo comunicarse con su backend. Revise que esté corriendo y vuelva a cargar la página.",
     "subtitle": "Hilo de coser por prenda y por orden, con métodos publicados",
     "footer": "Por Manuel Campos · tipografías: Archivo y Source Sans 3, SIL Open Font License · iconos: Tabler Icons y Phosphor Icons, licencia MIT",
-    "solo": "Modo solo: eres Admin"
+    "solo": "Modo solo: usted es Admin"
   },
   "shell": {
     "language": "Idioma de la interfaz",
@@ -36,8 +36,8 @@
     "password": "Contraseña",
     "submit": "Iniciar sesión",
     "failed": "El usuario o la contraseña no son correctos.",
-    "tooMany": "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.",
-    "needsAdmin": "Aún no existe una cuenta Admin. Crea la primera en la línea de comandos, como indica el README."
+    "tooMany": "Demasiados intentos. Espere 15 minutos e inténtelo de nuevo.",
+    "needsAdmin": "Aún no existe una cuenta Admin. Cree la primera en la línea de comandos, como indica el README."
   },
   "run": {
     "orderName": "Nombre de la orden",
@@ -63,7 +63,7 @@
     "bobbinItem": "Hilo de bobina",
     "addSeam": "Agregar una costura",
     "addEvent": "Agregar un evento",
-    "problems": "La respuesta se detuvo. Corrige esto:",
+    "problems": "La respuesta se detuvo. Corrija esto:",
     "notANumber": "{field} no es un número.",
     "notANumberRow": "Fila {row}: {field} no es un número.",
     "field": {
@@ -94,7 +94,7 @@
     },
     "oneRun": {
       "title": "Cambios solo para este cálculo",
-      "hint": "Nombra un ajuste por su ruta, con los elementos de una lista por su id. El resultado marca cada cambio y los ajustes guardados quedan como estaban.",
+      "hint": "Nombre un ajuste por su ruta, con los elementos de una lista por su id. El resultado marca cada cambio y los ajustes guardados quedan como estaban.",
       "path": "Ruta del ajuste",
       "value": "Valor para este cálculo",
       "add": "Agregar un cambio",
@@ -105,22 +105,23 @@
     "defaultIs": "Por defecto: {value}",
     "useDefaultIs": "Por defecto ({value})",
     "save": "Guardar",
+    "savedButton": "Guardado",
     "saved": "Guardado como resultado {id}.",
     "startOwn": "Empezar mi propia orden",
     "loadSample": "Cargar la muestra",
-    "sampleLoaded": "La orden de muestra reemplazó tu orden.",
+    "sampleLoaded": "La orden de muestra reemplazó su orden.",
     "undoSample": "Deshacer la carga de la muestra",
     "clear": "Borrar la orden",
-    "clearQuestion": "¿Borrar todas las filas de tu orden?",
+    "clearQuestion": "¿Borrar todas las filas de su orden?",
     "keepEditing": "Seguir editando",
-    "cleared": "Tu orden se borró.",
+    "cleared": "Su orden se borró.",
     "undoClear": "Deshacer el borrado de la orden",
     "rowRemoved": "Fila {row} quitada.",
     "undoRow": "Deshacer quitar la fila {row}",
     "pasted": "Se pegó {rows} fila. | Se pegaron {rows} filas.",
     "pastedFlagged": "{count} valor por revisar. | {count} valores por revisar.",
     "undoPaste": "Deshacer lo pegado",
-    "pasteTip": "Consejo: pega filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila."
+    "pasteTip": "Consejo: pegue filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila."
   },
   "result": {
     "meta": "Resultado {id}, {name} · versión de ajustes {version} · {by} · {at}",
@@ -177,14 +178,14 @@
     "title": "Resultados guardados"
   },
   "settings": {
-    "editable": "Versión de ajustes {version}. Guardar crea una versión nueva con tu nombre y la hora.",
+    "editable": "Versión de ajustes {version}. Guardar crea una versión nueva con su nombre y la hora.",
     "readOnly": "Versión de ajustes {version}. Solo un PowerUser o Admin puede cambiar los ajustes.",
     "defaults": "Valores por defecto",
     "catalog": "Catálogo de hilos",
     "events": "Biblioteca de eventos",
     "measured": "Mediciones aprobadas",
     "advanced": "Todos los ajustes en JSON",
-    "advancedHint": "Cada ajuste, incluidas las tablas de coeficientes, repartos y razones, el rango de calibración, los factores de puntadas de seguridad y el mapeo de máquinas. Aplica el JSON al formulario y luego guarda.",
+    "advancedHint": "Cada ajuste, incluidas las tablas de coeficientes, repartos y razones, el rango de calibración, los factores de puntadas de seguridad y el mapeo de máquinas. Aplique el JSON al formulario y luego guarde.",
     "applyJson": "Aplicar JSON",
     "badJson": "No se pudo leer el JSON: {error}",
     "note": "Qué cambió",
@@ -206,6 +207,17 @@
       "needle": "% aguja",
       "bobbin": "% bobina",
       "note": "Nota"
+    },
+    "default": {
+      "stitch_class": "Clase de puntada",
+      "density": "Densidad de puntada",
+      "thickness": "Grosor del material",
+      "ratio_path": "Razón desde",
+      "ratio_table": "Tabla de razones",
+      "count": "Veces por prenda",
+      "order_quantity": "Cantidad de la orden",
+      "waste_percent": "Desperdicio de un hilo nuevo",
+      "cone_length_m": "Largo del cono de un hilo nuevo"
     }
   },
   "accounts": {
@@ -266,8 +278,9 @@
   },
   "answer": {
     "label": "Hilo por prenda",
-    "empty": "Escribe el largo de una costura para ver el hilo por prenda",
-    "second": "{weight} {weightUnit} para {quantity} prendas · {cones} cono a comprar | {weight} {weightUnit} para {quantity} prendas · {cones} conos a comprar"
+    "empty": "Escriba el largo de una costura para ver el hilo por prenda",
+    "second": "{weight} {weightUnit} para {quantity} · {cones} cono a comprar | {weight} {weightUnit} para {quantity} · {cones} conos a comprar",
+    "garments": "{n} prenda | {n} prendas"
   },
   "items": {
     "title": "Hilo a comprar",
@@ -275,7 +288,7 @@
     "cones": "cono a comprar | conos a comprar",
     "exact": "exacto {exact}",
     "perGarment": "{length} {unit} por prenda",
-    "perOrder": "{weight} {unit} por orden"
+    "perOrder": "{length} {lengthUnit}, {weight} {unit} por orden"
   },
   "sample": {
     "order": "Costuras de prueba en mezclilla",
@@ -288,10 +301,10 @@
     "source": "Basada en un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, y comparada con otros ejemplos publicados."
   },
   "guideHint": {
-    "sample": "Esta es una orden de muestra de un estudio publicado. Cambia cualquier valor para hacerla tuya, o presiona Empezar mi propia orden.",
+    "sample": "Esta es una orden de muestra de un estudio publicado. Cambie cualquier valor para hacerla suya, o presione Empezar mi propia orden.",
     "length": "Sigue: el largo de la costura de la fila {row}. Los demás campos pueden quedar vacíos y tomar su valor por defecto.",
-    "fix": "Corrige el problema bajo las filas; la respuesta vuelve en cuanto se corrige.",
-    "done": "La respuesta se actualiza mientras escribes. Presiona Guardar para conservar este resultado y exportarlo.",
+    "fix": "Corrija el problema bajo las filas; la respuesta vuelve en cuanto se corrige.",
+    "done": "La respuesta se actualiza mientras escribe. Presione Guardar para conservar este resultado y exportarlo.",
     "saved": "Guardado. Las exportaciones están bajo la respuesta; cualquier cambio empieza una respuesta nueva para guardar."
   },
   "defaults": {

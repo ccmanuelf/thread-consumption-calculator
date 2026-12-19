@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { ExportFormat, OperationResult, SavedResult, ValueUsed } from '@/api'
+import type { OperationResult, SavedResult, ValueUsed } from '@/api'
 import type { Formula } from '@/lib/formula'
-import { IconAlertTriangle, IconDownload, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
+import ExportsPanel from '@/components/thread/ExportsPanel.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import { api, ApiError } from '@/api'
 import { units } from '@/composables/useUnits'
@@ -14,7 +15,7 @@ import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
 // tables, what this run changed, and, once saved, the exports.
-const props = defineProps<{ view: SavedResult, mathId: string, canApprove: boolean }>()
+const props = withDefaults(defineProps<{ view: SavedResult, mathId: string, canApprove: boolean, withExports?: boolean }>(), { withExports: true })
 const emit = defineEmits<{ approved: [] }>()
 const { t } = useI18n()
 
@@ -27,10 +28,16 @@ function len(meters: number, decimals = 2) {
 }
 const asFormula = (f: unknown) => f as Formula
 
+// A number as people read it: at most six decimals, trailing zeros dropped, never a float's raw tail.
+function plain(value: unknown) {
+  return typeof value === 'number'
+    ? value.toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6, useGrouping: false })
+    : String(value)
+}
 function valueText(entry: ValueUsed) {
   if (typeof entry.value === 'object' && entry.value !== null)
-    return Object.entries(entry.value).map(([k, v]) => `${k} ${v}`).join(', ')
-  return String(entry.value)
+    return Object.entries(entry.value).map(([k, v]) => `${k} ${plain(v)}`).join(', ')
+  return plain(entry.value)
 }
 
 // Every input that took a default, with the value it took, so a default is never mistaken for a typed value.
@@ -83,23 +90,11 @@ async function approve(op: OperationResult) {
   }
 }
 
-const formats: ExportFormat[] = ['pdf', 'xlsx', 'csv', 'json']
-const exportUrl = (format: ExportFormat) => api.exportUrl(props.view.id!, format, units.value, language.value)
 </script>
 
 <template>
   <div class="details" data-testid="result">
-    <section v-if="view.id !== null" class="panel" aria-labelledby="exports-heading" data-testid="exports">
-      <div class="ph">
-        <h3 id="exports-heading" class="hic"><IconDownload class="ic" aria-hidden="true" />{{ t('result.exportTitle', { id: view.id }) }}</h3>
-        <span class="muted">{{ t('result.exportLead') }}</span>
-      </div>
-      <div class="links">
-        <a v-for="format in formats" :key="format" :href="exportUrl(format)" download class="obtn" :data-format="format">
-          {{ t(`result.export.${format}`) }}
-        </a>
-      </div>
-    </section>
+    <ExportsPanel v-if="withExports && view.id !== null" :id="view.id" />
 
     <section v-if="defaults.length" class="panel" aria-labelledby="defaults-heading" data-testid="defaults-used">
       <div class="ph">
@@ -111,7 +106,7 @@ const exportUrl = (format: ExportFormat) => api.exportUrl(props.view.id!, format
       </ul>
     </section>
 
-    <section v-if="view.math?.length" :id="mathId" class="panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
+    <section v-if="view.math?.length" :id="mathId" class="panel math-panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
       <div class="ph">
         <h3 :id="`${mathId}-heading`" class="hic" tabindex="-1"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.mathTitle') }}</h3>
         <span class="muted">{{ t('calc.mathLead') }}</span>
@@ -166,7 +161,7 @@ const exportUrl = (format: ExportFormat) => api.exportUrl(props.view.id!, format
               </td>
               <td class="r num" data-col="per-order">
                 {{ num(perOrder(line, units).length, 2) }} {{ perOrder(line, units).lengthUnit }}
-                · {{ num(perOrder(line, units).weight, 3) }} {{ perOrder(line, units).weightUnit }}
+                · {{ num(perOrder(line, units).weight, 4) }} {{ perOrder(line, units).weightUnit }}
               </td>
               <td class="r num">{{ num(line.cones_exact, 3) }}</td>
               <td class="r num" data-col="cones">{{ line.cones_to_buy }}</td>
@@ -277,6 +272,8 @@ h4 { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
 .wl li { margin: 4px 0; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .scroll { overflow-x: auto; }
+/* See the math lands with the heading below the slim answer bar (44 px), not under it. */
+.math-panel { scroll-margin-top: 64px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding: 6px 10px; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
 td { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }

@@ -90,9 +90,31 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
         for row in ws.iter_rows(min_row=1):
             if len(row) > 5 and isinstance(row[2].value, str) and row[1].value and isinstance(row[3].value, str):
                 formulas[row[2].value] = row[3].value
-    assert formulas["cones_up_i1"] == "=ROUND(ROUNDUP(ROUND((cones_exact_i1),9),0),0)"
-    assert formulas["order_m_i1"] == "=ROUND(((garment_m_i1)*(quantity)),4)"
+    assert formulas["cones_up_i1"] == "=ROUNDUP(ROUND((cones_exact_i1),9),0)"
+    assert formulas["order_m_i1"] == "=((garment_m_i1)*(quantity))"
     assert book["Thread per garment"]._charts and book["Cones to buy"]._charts and book["Thread cost"]._charts
+    # The full tables and the chart data are live too, and numbers are numbers.
+    items = book["Thread items"]
+    assert [items.cell(2, c).value for c in range(2, 8)] == ["=garment_m_i1", "=order_m_i1", "=order_g_i1",
+                                                              "=cones_exact_i1", "=cones_up_i1", "=waste_i1"]
+    assert book["Rows"].cell(2, 6).value == "=seam_m_r1" and book["Rows"].cell(2, 5).value == "=ratio_r1"
+    garment = book["Thread per garment"]
+    assert any(c.value == "=seam_m_r4" for row in garment.iter_rows() for c in row)
+    cones = book["Cones to buy"]
+    assert cones["A3"].value.startswith('="How many cones') and "FIXED(quantity,0)" in cones["A3"].value
+    assert not any(isinstance(c.value, str) and c.value[:1].isdigit() and " m" in c.value
+                   for ws in (items, book["Rows"]) for row in ws.iter_rows(min_row=2) for c in row)
+
+
+def test_the_reports_print_the_saved_time_on_the_readers_clock(saved) -> None:
+    client, result = saved
+    status, _, raw = client.call("GET", f"/api/runs/{result['id']}/export?format=pdf&lang=en&units=us"
+                                        "&tz=America/Matamoros")
+    assert status == 200
+    meta = next(line for line in pdf_text(raw).splitlines() if "Saved by" in line)
+    assert meta.rstrip().endswith("Yards and pounds") and (" CST " in meta or " CDT " in meta)
+    status, _, raw = client.call("GET", f"/api/runs/{result['id']}/export?format=pdf&tz=../../etc/passwd")
+    assert status == 200
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
@@ -109,8 +131,10 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
     for ws in book.worksheets:
         for row in ws.iter_rows(min_row=1, values_only=True):
             if len(row) > 6 and row[2] and isinstance(row[6], str) and row[6].startswith("= "):
-                shown = float(row[6].rsplit("= ", 1)[-1].split()[0].replace(",", ""))
-                assert row[3] == pytest.approx(shown, abs=1e-9), (ws.title, row[1])
+                text = row[6].rsplit("= ", 1)[-1].split()[0].replace(",", "")
+                places = len(text.split(".")[1]) if "." in text else 0
+                # The cell carries full precision; shown at the math view's decimals, it reads the same.
+                assert round(row[3], places) == pytest.approx(float(text), abs=1e-9), (ws.title, row[1])
                 checked += 1
     assert checked > 40
 
@@ -120,6 +144,10 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
     layout = exports.pdf_report(view, "en", units, True)
     typed = {c.value for s in layout.sections for c in s.conditions}
     typed |= {line for s in layout.sections for line in s.answer.lines} | {c.detail for c in layout.cover}
+    typed |= {s.question for s in layout.sections}
+    lu = "m" if units == "metric" else "yd"
+    typed |= {f'{(i["per_order_m"] if units == "metric" else i["per_order_m"] / 0.9144):,.2f} {lu}'
+              for i in view["results"]["items"]}
     original = load_workbook(source)
     sentences = 0
     for ws in original.worksheets:
@@ -133,3 +161,8 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
     expected = total if units == "metric" else total / 0.9144
     assert book["Summary"]["B7"].value == pytest.approx(expected, abs=0.006)
     assert book["Summary"]["B8"].value == 13
+    items = book["Thread items"]
+    for k, item in enumerate(result["results"]["items"], start=2):
+        meters = item["per_order_m"] if units == "metric" else item["per_order_m"] / 0.9144
+        assert items.cell(k, 3).value == pytest.approx(meters, rel=1e-9)
+        assert items.cell(k, 6).value == item["cones_to_buy"]

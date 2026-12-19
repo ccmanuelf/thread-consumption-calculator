@@ -13,7 +13,7 @@ import { numberOf } from '@/lib/operations'
 const props = defineProps<{ answer: SettingsAnswer }>()
 const emit = defineEmits<{ saved: [] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const draft = ref<Record<string, any>>({})
 const json = ref('')
 const note = ref('')
@@ -41,6 +41,12 @@ function setValue(target: Record<string, any>, key: string, value: string | numb
   const typed = String(value)
   const n = numberOf(typed)
   target[key] = n === null || Number.isNaN(n) ? typed : n
+}
+
+// A default's label in plain words, with its unit when it has one; an unknown key still shows, readably.
+function defaultLabel(key: string, unit: unknown) {
+  const name = te(`settings.default.${key}`) ? t(`settings.default.${key}`) : key.replace(/_/g, ' ')
+  return unit ? `${name} (${unit})` : name
 }
 
 function addItem() {
@@ -98,7 +104,7 @@ async function save() {
         {{ t('settings.defaults') }}
       </h3>
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <Field v-for="(entry, key) in draft.defaults" :key="key" v-slot="{ id }" :label="`${key} (${entry.unit})`">
+        <Field v-for="(entry, key) in draft.defaults" :key="key" v-slot="{ id }" :label="defaultLabel(String(key), entry.unit)">
           <Input :id="id" :model-value="text(entry.value)" :disabled="!editable" @update:model-value="setValue(entry, 'value', $event)" />
         </Field>
       </div>
@@ -210,8 +216,8 @@ async function save() {
     </section>
 
     <section v-if="editable" class="flex flex-wrap items-end gap-3">
-      <Field v-slot="{ id }" :label="t('settings.note')">
-        <Input :id="id" v-model="note" class="w-96" />
+      <Field v-slot="{ id }" :label="t('settings.note')" class="w-full max-w-96 min-w-0">
+        <Input :id="id" v-model="note" class="w-full" />
       </Field>
       <Button variant="primary" @click="save">
         {{ t('settings.save') }}

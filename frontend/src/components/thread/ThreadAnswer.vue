@@ -28,9 +28,9 @@ const second = computed(() => {
   const weight = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_order_lb : line.per_order_g), 0)
   const cones = r.value.items.reduce((sum, line) => sum + line.cones_to_buy, 0)
   return t('answer.second', {
-    weight: shown(weight, us.value ? 3 : 1, language.value),
+    weight: shown(weight, 4, language.value),
     weightUnit: us.value ? 'lb' : 'g',
-    quantity: shown(r.value.order.quantity, 0, language.value),
+    quantity: t('answer.garments', { n: shown(r.value.order.quantity, 0, language.value) }, r.value.order.quantity === 1 ? 1 : 2),
     cones: shown(cones, 0, language.value),
   }, cones)
 })

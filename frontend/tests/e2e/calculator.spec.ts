@@ -93,7 +93,10 @@ test('the math view writes out every number, and See the math goes there', async
   await expect(page.getByTestId('answer-value')).toHaveText('50.80')
   await page.getByTestId('see-math').click()
   const math = page.getByTestId('math')
-  await expect(math.getByRole('heading', { name: 'The math behind every number' })).toBeFocused()
+  const heading = math.getByRole('heading', { name: 'The math behind every number' })
+  await expect(heading).toBeFocused()
+  // It lands below the slim answer bar (44 px), not under it.
+  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(44)
   expect(await math.getByTestId('math-step').count()).toBeGreaterThan(5)
   await expect(math).toContainText('Stitch length, row 1 (mm)')
   await expect(math).toContainText('2.116667')
@@ -112,6 +115,13 @@ test('the units switch shows the same answer in yards and pounds', async ({ page
   await expect(page.getByTestId('answer-value')).toHaveText('55.56')
   await page.getByRole('button', { name: 'Meters and grams' }).click()
   await expect(perOrder).toContainText('11,065.22 m')
+})
+
+test('in metric, a blank density and thickness name their defaults in the row\'s own units', async ({ page }) => {
+  await open(page, 'metric')
+  await startEmpty(page)
+  await expect(field(row(page, 1), 'density')).toHaveAttribute('placeholder', 'Default: 4.72 st/cm')
+  await expect(field(row(page, 1), 'thickness')).toHaveAttribute('placeholder', 'Default: 1 mm')
 })
 
 test('a field that is not a number is named, and nothing is sent', async ({ page }) => {
@@ -145,6 +155,11 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   await page.getByTestId('save').click()
   const exports = page.getByTestId('exports')
   await expect(exports).toBeVisible()
+  // Saved: the button says so and waits for a change, so a second press cannot store the run twice; the exports sit
+  // under the answer, in view without scrolling.
+  await expect(page.getByTestId('save')).toHaveText('Saved')
+  await expect(page.getByTestId('save')).toBeDisabled()
+  await expect(exports).toBeInViewport()
 
   const links = await exports.getByRole('link').evaluateAll(anchors => anchors.map(a => (a as HTMLAnchorElement).href))
   expect(links).toHaveLength(4)
@@ -163,6 +178,7 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   await page.getByRole('tab', { name: 'Saved results' }).click()
   const list = page.getByTestId('saved-list')
   await expect(list).toContainText('Example order 1')
+  await expect(list.locator('tr', { hasText: 'Example order 1' })).toHaveCount(1)
   await list.getByRole('button', { name: /^Open result/ }).first().click()
   await expect(page.locator('[data-testid="result"]:visible')).toContainText('Net thread per garment 44.1743 m')
 })
@@ -247,6 +263,20 @@ test.describe('on a device set to reduced motion', () => {
 
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 390, height: 900 } })
+
+  test('Saved results keep Open in view, and Settings does not scroll sideways', async ({ page }) => {
+    await open(page)
+    await toSample(page)
+    await page.getByTestId('save').click()
+    await expect(page.getByTestId('save')).toHaveText('Saved')
+    await page.getByRole('tab', { name: 'Saved results' }).click()
+    const openButton = page.getByRole('button', { name: /^Open result/ }).first()
+    await expect(openButton).toBeVisible()
+    expect((await openButton.boundingBox())!.x + (await openButton.boundingBox())!.width).toBeLessThanOrEqual(390)
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    await expect(page.getByLabel('What changed')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  })
 
   test('the app bar keeps its controls on one row, the units switch included', async ({ page }) => {
     await page.goto('/')
