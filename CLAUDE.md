@@ -412,7 +412,10 @@ Its publication check (*Publication check*, above, run by the reviewer agent) al
   0; no value is borrowed from a neighboring class; no rounding inside a chain of calculations; results are
   add-only; the hand-off file never carries a rate or cost; Creator and Reader exports carry no cost.
 - Real rates, costs, workbooks and orders never enter this repository. The private check and its word list live
-  outside it and run before a push; nothing from them is committed, printed or quoted here.
+  outside it and run before a push; nothing from them is committed, printed or quoted here. `scripts/prepush_scan.py`
+  scans the staged files, the commits since the base, the branch name and the pull request text against the word list
+  named by `THREAD_PRIVATE_WORDS` (README › *The pre-push scan*); it fails when the list is missing or empty and masks
+  any listed word in what it prints.
 
 ## Commands
 
@@ -432,6 +435,13 @@ Check command, the same as CI:
 ```sh
 cd backend && .venv/bin/python -m pytest
 cd frontend && npm run typecheck && npm test && npm run build && npm run test:e2e
+```
+
+Before the first push of a pull request, with the private word list on hand:
+
+```sh
+THREAD_PRIVATE_WORDS=<private word list> backend/.venv/bin/python scripts/prepush_scan.py \
+  --base origin/main --pr-text <pull request text file>
 ```
 
 CI is `.github/workflows/ci.yml`. It installs the backend with pip into `backend/.venv` from the same pinned files; it runs the backend tests, the page's typecheck, unit tests, build and browser tests, and the

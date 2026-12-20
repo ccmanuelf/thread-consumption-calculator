@@ -117,3 +117,15 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     - Placeholders convert the default density and thickness into the row's unit; trace numbers print at most six
       decimals; Settings and Accounts show plain names, not keys; the tex label now reads as grams per 1,000 m;
       Spanish uses usted throughout.
+
+- **2026-12-20 — Separate review of the pre-push scan: six behaviour gaps fixed** (the pre-push scan pull request)
+  - Produced: a pre-push scan modelled on the embroidery calculator's, reading the working copy of tracked files.
+  - Wrong: a listed word in a file's path was printed; run from a subfolder it read almost nothing and reported clean;
+    a figure after a comma or period (`item,12.5`) was missed; a word committed and later removed, or only staged,
+    was not read; empty files and Finder files in the private folder blocked every push; files in the folder's
+    subfolders were not checked; and a scan that crashed exited as a hit.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent. Words in places are masked; git runs from the repository's top; the number guard
+    looks across a decimal point or thousands comma; the scan reads the staged copy and every line the commits since
+    the base add; empty files, dotfiles and Finder icons are skipped and subfolders read; a scan that cannot run exits
+    3. Each is pinned in `backend/tests/test_prepush_scan.py`, shown failing on the altered script.

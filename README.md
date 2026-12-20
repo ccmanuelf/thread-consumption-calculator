@@ -99,6 +99,22 @@ The backend tests include every known answer in SPEC.md and the User Guide's wor
 own text. `npm run test:e2e` builds the page, starts the real backend with an empty database of its own and drives the
 page in a browser; it needs the backend's port free, so stop your own backend first.
 
+## The pre-push scan
+
+Before a push, the pre-push scan looks for the words on the owner's private word list (kept outside this repository)
+in the staged copy of every tracked file and its path, the lines each commit since the base adds, the commit messages,
+the branch name and the pull request text, and stops a push that carries a file from the folder that holds the list.
+It names the place and line of each hit and masks any listed word in it, so its output never shows one; it fails when
+the list is missing or empty:
+
+```sh
+THREAD_PRIVATE_WORDS=/path/to/private-word-list.txt backend/.venv/bin/python scripts/prepush_scan.py \
+  --base origin/main --pr-text /path/to/pr-text.md
+```
+
+Exit code 0 is clean, 1 is a hit, 2 is a missing or empty list, 3 is a scan that could not run (it says why). The
+scan's own tests use a made-up list in a throwaway repository (`backend/tests/test_prepush_scan.py`).
+
 ## Exports and the hand-off file
 
 Every saved result can be exported as a PDF report, an XLSX workbook, CSV and a JSON hand-off file, each a copy of
