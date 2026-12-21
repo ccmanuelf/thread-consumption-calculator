@@ -239,6 +239,12 @@
     "atLeast": "Al menos",
     "undo": "Deshacer",
     "seeTheMath": "Ver el cálculo",
+    "fold": {
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "showMath": "Ver cómo se calculó",
+      "hideMath": "Ocultar cómo se calculó"
+    },
     "mathTitle": "El cálculo detrás de cada número",
     "mathLead": "cada fórmula y, debajo, los números de este cálculo, para revisarla con una calculadora",
     "mathRead": "Los nombres entre paréntesis son datos o resultados anteriores. Resuelva primero los paréntesis de adentro. \"Redondeo hacia arriba de\" es el siguiente número entero.",

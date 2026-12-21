@@ -72,6 +72,11 @@ no rate or cost; the hand-off file never does, whoever exports it.
   results. Thickness stays 1 mm by default and is flagged above it.
 - Safety-stitch factors, machine mappings and event values are derived or estimated, and flagged until verified.
 - No rounding inside a chain of calculations; values are rounded only for display.
+- The working detail folds (【M】 Dec 21): under the answer, the math, the operations table and the thread-per-item
+  table start folded, each behind its own Show button, so the answer comes first; See the math opens the math. The
+  inputs that took a default, every warning and what the run changed always show; a measured ratio waiting for this
+  person's approval opens the operations table. A fold is kept only while the result is on the page. The exports are
+  unchanged.
 
 ### Method
 
@@ -188,6 +193,7 @@ drawstring exit 0.68 (all 50/50).
 | AC16 | A first visit opens on the sample order with its note; any change swaps the note for the configurable line | e2e |
 | AC17 | The PDF opens on a cover with one line per answer linking to its section; each section has its question, conditions, answer, chart and math; the cost section appears only for PowerUser and Admin | `backend/tests/test_report.py` |
 | AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
+| AC19 | The math, the operations table and the thread-per-item table start folded on the run and saved screens; each opens and closes with its own button, by mouse or keyboard, which reports its state (`aria-expanded`) and names its section; warnings and what the run changed stay in view; a ratio waiting for approval opens the operations table; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 
 ## Known-answer checks
 

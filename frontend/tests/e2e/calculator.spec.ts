@@ -91,8 +91,13 @@ test('the math view writes out every number, and See the math goes there', async
   await startEmpty(page)
   await typeTheGuideExample(page)
   await expect(page.getByTestId('answer-value')).toHaveText('50.80')
-  await page.getByTestId('see-math').click()
   const math = page.getByTestId('math')
+  // Folded until asked for; See the math opens it and takes the reader there
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(math.getByTestId('math-body')).toBeHidden()
+  await page.getByTestId('see-math').click()
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(math.getByTestId('math-body')).toBeVisible()
   const heading = math.getByRole('heading', { name: 'The math behind every number' })
   await expect(heading).toBeFocused()
   // It lands below the slim answer bar (44 px), not under it.
@@ -101,6 +106,34 @@ test('the math view writes out every number, and See the math goes there', async
   await expect(math).toContainText('Stitch length, row 1 (mm)')
   await expect(math).toContainText('2.116667')
   await expect(math).toContainText('Thread per garment, all items (m)')
+})
+
+test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  // The answer and the thread to buy stay in view
+  await expect(page.getByTestId('items-panel')).toBeVisible()
+  for (const section of ['math', 'items-section', 'ops-section']) {
+    const toggle = page.getByTestId(section).getByTestId('fold-toggle')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`)).toBeHidden()
+  }
+  await expect(page.getByTestId('items')).toBeHidden()
+  await expect(page.getByTestId('operations')).toBeHidden()
+  // The button names its section for a screen reader, and opens and closes from the keyboard
+  await expect(page.getByRole('button', { name: 'Show Operations' })).toHaveCount(1)
+  const ops = page.getByTestId('ops-section').getByTestId('fold-toggle')
+  await ops.focus()
+  await page.keyboard.press('Enter')
+  await expect(ops).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('operations').locator('tr[data-row="1"]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide Operations' })).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(page.getByTestId('operations')).toBeHidden()
+  // Opening one leaves the others as they were
+  await expect(page.getByTestId('items-section').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('the units switch shows the same answer in yards and pounds', async ({ page }) => {
