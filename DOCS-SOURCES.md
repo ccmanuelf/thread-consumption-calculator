@@ -29,7 +29,7 @@ code* is not tested: update it by hand when a toolchain pin moves.
 
 Docs addresses come from each package's own metadata at the version in *Checked at*: `homepage` in its `package.json`
 on npm, `project_urls` on PyPI (Documentation where it is given, otherwise Homepage). Read on 2026-11-19 from the npm
-registry and PyPI; the pages themselves were not opened from the session that wrote them.
+registry and PyPI (`vite` and `vue-i18n` on 2026-12-21, from the same metadata in their installed packages); the pages themselves were not opened from the session that wrote them.
 
 ## Dependencies
 
