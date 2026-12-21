@@ -10,7 +10,7 @@ Abra **Calcular**. La primera vez muestra una orden de muestra tomada de un estu
 
 Bajo la respuesta, el resultado lista las entradas que tomaron un valor por defecto, el cálculo detrás de cada número, la razón de cada operación (metros de hilo por metro de costura) y su hilo neto dividido en aguja, looper y cubierta, y luego cada hilo por prenda y por orden, con el % de desperdicio de ese hilo sumado una sola vez, su peso y sus conos.
 
-El cálculo y las dos tablas completas (operaciones, e hilo por artículo) empiezan plegados, para que la respuesta vaya primero: cada uno se abre con su propio botón **Mostrar** y se cierra con **Ocultar**, y **Ver el cálculo** abre el cálculo. Las entradas que tomaron un valor por defecto, cada aviso y lo que esta corrida cambió siempre se muestran. Cuando una razón medida espera que un PowerUser o Admin la apruebe, la tabla de operaciones se abre sola, con el botón que la aprueba.
+El cálculo y las dos tablas completas (operaciones, e hilo por artículo) empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con **Ver cómo se calculó** o **Ver el cálculo**, cada tabla con **Mostrar**, y cada uno se cierra con **Ocultar**. Las entradas que tomaron un valor por defecto, cada aviso y lo que esta corrida cambió siempre se muestran. Para un PowerUser o Admin, una vez guardada la corrida, la tabla de operaciones se abre sola cuando una razón medida espera aprobación, con el botón que la aprueba.
 
 El ejemplo resuelto de abajo es una playera genérica con cuatro operaciones, con los ajustes por defecto (15% de desperdicio en cada hilo, conos de 5,000 m, hilo de aguja tex 27, hilo de looper tex 18). Se muestra en metros, la unidad en la que corre el cálculo.
 

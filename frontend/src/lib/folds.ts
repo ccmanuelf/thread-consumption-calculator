@@ -1,9 +1,10 @@
 import { onBeforeUnmount, reactive, watchEffect } from 'vue'
 
-// The sections of working detail under an answer that each app folds (its ResultDetails or result screen names them)
-// start folded, so the answer leads and the detail stays one press away. Folds are remembered only while the result is on the page: a new
-// visit, or another saved result, starts folded again. A link or button that points at a folded section opens it first
-// (reveal), so "See the math" opens the math before it scrolls there (tests/unit/folds.test.ts).
+// The sections of working detail under an answer that each app folds (the components that hold them name them) start
+// folded, so the answer leads and the detail stays one press away. A fold lasts as long as the component that holds
+// it: a new visit starts folded again, and so does another saved result, since each app mounts a saved result's
+// detail afresh. A link or button that points at a folded section opens it first (reveal), so "See the math" opens the
+// math before it scrolls there (tests/unit/folds.test.ts).
 
 const openers = new Map<string, () => void>()
 
@@ -22,17 +23,23 @@ export function reveal(id: string): boolean {
  */
 export function useFolds(ids: () => string[]) {
   const open = reactive<Record<string, boolean>>({})
-  let mine: string[] = []
+  // The openers this component set, so it removes only its own: another component that took the same id keeps its.
+  const mine = new Map<string, () => void>()
+  const release = () => {
+    for (const [id, opener] of mine) {
+      if (openers.get(id) === opener)
+        openers.delete(id)
+    }
+    mine.clear()
+  }
   watchEffect(() => {
-    for (const id of mine)
-      openers.delete(id)
-    mine = ids()
-    for (const id of mine)
-      openers.set(id, () => { open[id] = true })
+    release()
+    for (const id of ids()) {
+      const opener = () => { open[id] = true }
+      mine.set(id, opener)
+      openers.set(id, opener)
+    }
   })
-  onBeforeUnmount(() => {
-    for (const id of mine)
-      openers.delete(id)
-  })
+  onBeforeUnmount(release)
   return open
 }

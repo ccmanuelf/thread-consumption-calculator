@@ -216,6 +216,28 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   await expect(page.locator('[data-testid="result"]:visible')).toContainText('Net thread per garment 44.1743 m')
 })
 
+test('each saved result opens with its detail folded, whatever was open on the one before', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  for (const [i, name] of ['Fold check A', 'Fold check B'].entries()) {
+    // A change to an input as well as the name, so the second run is a new result to save
+    await page.getByLabel('Order quantity', { exact: true }).fill(['1200', '1300'][i])
+    await page.getByLabel('Order name').fill(name)
+    await page.getByTestId('save').click()
+    await expect(page.getByTestId('save')).toHaveText('Saved')
+  }
+  await page.getByRole('tab', { name: 'Saved results' }).click()
+  const list = page.getByTestId('saved-list')
+  const saved = page.getByTestId('saved-result')
+  await list.locator('tr', { hasText: 'Fold check A' }).getByRole('button', { name: /^Open result/ }).click()
+  await saved.getByTestId('math').getByTestId('fold-toggle').click()
+  await expect(saved.getByTestId('math-body')).toBeVisible()
+  await list.locator('tr', { hasText: 'Fold check B' }).getByRole('button', { name: /^Open result/ }).click()
+  await expect(saved.getByTestId('math').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(saved.getByTestId('math-body')).toBeHidden()
+})
+
 test('clearing your own order asks first; Keep editing keeps it, and Undo brings a cleared order back', async ({ page }) => {
   await open(page)
   await startEmpty(page)

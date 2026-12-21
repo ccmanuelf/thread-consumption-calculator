@@ -74,9 +74,9 @@ no rate or cost; the hand-off file never does, whoever exports it.
 - No rounding inside a chain of calculations; values are rounded only for display.
 - The working detail folds (【M】 Dec 21): under the answer, the math, the operations table and the thread-per-item
   table start folded, each behind its own Show button, so the answer comes first; See the math opens the math. The
-  inputs that took a default, every warning and what the run changed always show; a measured ratio waiting for this
-  person's approval opens the operations table. A fold is kept only while the result is on the page. The exports are
-  unchanged.
+  inputs that took a default, every warning and what the run changed always show. The exports are unchanged. 【C】 A
+  measured ratio waiting for this person's approval opens the operations table; a fold lasts while its result is
+  shown, and each saved result opens folded.
 
 ### Method
 
