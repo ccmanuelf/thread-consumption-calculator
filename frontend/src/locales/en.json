@@ -229,7 +229,7 @@
       "count": "Count per garment",
       "order_quantity": "Order quantity",
       "waste_percent": "Waste on a new thread item",
-      "cone_length_m": "Cone length of a new thread item"
+      "cone_length_m": "Cone length, new thread item"
     }
   },
   "accounts": {

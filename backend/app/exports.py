@@ -107,7 +107,7 @@ WORDS = {
                           "thickness": "Material thickness", "ratio_path": "Ratio from", "ratio_table": "Ratio table",
                           "count": "Count per garment", "order_quantity": "Order quantity",
                           "waste_percent": "Waste on a new thread item",
-                          "cone_length_m": "Cone length of a new thread item"},
+                          "cone_length_m": "Cone length, new thread item"},
         "setting_roots": {"format": "Format", "note": "Note", "defaults": "Defaults", "calibration": "Calibration", "coefficients": "Ratio coefficients", "shares": "Thread shares", "tables": "Thread maker's tables", "safety": "Safety-stitch factors", "machines": "Special machines", "events": "Events", "catalog": "Thread catalog", "measured_library": "Measured ratios"},
         "item_fields": {"waste_percent": "waste %", "cone_length_m": "cone length (m)",
                         "tex": "tex (grams per 1,000 m)", "cone_price": "cone price",
