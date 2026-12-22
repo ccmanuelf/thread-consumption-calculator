@@ -80,7 +80,7 @@ Dec 19, 2026.
 4. A stitch class reads by its name with its code beside it; the ratio paths read in words; density, thickness and the
    ratio path sit under Fine-tune this seam, folded on every seam until opened (its line counts the values set; a
    pasted value that needs a look opens it); a one-run change picks its setting
-   by name.
+   by name, a thread item or event first and then which of its values, so no choice is wider than a phone.
 5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
    none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
    garment (agent's call, Dec 22; changeable).
@@ -102,6 +102,11 @@ Dec 19, 2026.
    default ("default: ratio path"); number headings align with their numbers; the fold carries an arrow and starts
    folded on every seam; on a phone each field takes the row; a converted default shows three significant figures
    (0.0394 in); a run's changed settings read in the list's plain words, and a default's unit reads in Spanish.
+   The Mac recheck found five more (the owner said fix all five): a one-run change keeps its setting's type, so a
+   stitch class such as 401 goes as text; the PDF, XLSX and CSV name a changed setting as the screen does, and a
+   change to a thread or event the run did not use reads by its name (the result carries those names); the one-run
+   pick is two short steps; the description is a two-line box; and a browser sweep checks that every hint, typed
+   text and choice fits its box, in English and Spanish, on a desktop and a phone, on every tab.
 
 ## Open, not faults yet
 
