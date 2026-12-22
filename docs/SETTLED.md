@@ -107,6 +107,14 @@ Dec 19, 2026.
    change to a thread or event the run did not use reads by its name (the result carries those names); the one-run
    pick is two short steps; the description is a two-line box; and a browser sweep checks that every hint, typed
    text and choice fits its box, in English and Spanish, on a desktop and a phone, on every tab.
+   The second recheck found six more (the owner said fix all six): a one-run change is listed once in the PDF and
+   XLSX, beside the default it replaced; a setting typed by its path reads by section and steps in words; a table
+   cell whose longest word is wider than its column is set a little smaller, so no word breaks inside; the Accounts
+   role box keeps its width; seam fields need 17rem before sharing a row and the ratio choice takes its own; on a
+   phone of 400 px or less the paddings shrink and the app title wraps beside its status. The fit sweep runs at
+   1440, 1280, 1160, 1020, 900, 768, 600, 390, 375 and 360 px in both languages, on every tab including Accounts in
+   team mode; at 320 px it checks only that the page never scrolls sideways (a long choice may show shortened in
+   its closed box there).
 
 ## Open, not faults yet
 
