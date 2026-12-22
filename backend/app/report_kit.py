@@ -210,6 +210,13 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
+    # A table on the cover, under the answers (a bill of materials, say), so page 1 carries it whole.
+    cover_table: Table | None = None
+    # The math behind every number, after the sections and before the full tables (the caller leaves each section's
+    # math empty when it fills this).
+    math: list[MathStep] = field(default_factory=list)
+    math_title: str = ""
+    math_lead: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -359,6 +366,8 @@ class _Draw:
                 pdf.link(pdf.l_margin, y, pdf.epw, h, link)
             pdf.set_y(y + h + 3)
 
+        if r.cover_table:
+            self.table(r.cover_table)
         pdf.ln(3)
         self.heading("defaults", w.defaults, 11.5)
         self.defaults_block()
@@ -700,6 +709,26 @@ class _Draw:
             pdf.set_line_width(0.25)
             pdf.ln(1.2)
 
+    def math_pages(self):
+        """Every step of the math on pages of its own, after the sections: a reader who wants to redo a number finds
+        them all in one place, in the order the calculation works them out."""
+        pdf, r = self.pdf, self.r
+        if not r.math:
+            return
+        pdf.add_page()
+        self.pages["math"] = pdf.page_no()
+        pdf.section_label = r.math_title
+        y = pdf.get_y()
+        self.icon_tile("math", pdf.l_margin, y, 13)
+        pdf.set_xy(pdf.l_margin + 17, y + 1.5)
+        self.font("Display", "B", 20)
+        pdf.cell(0, 10, r.math_title, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_y(y + 15)
+        self.font("Sans", "", 9.5, MUTED)
+        pdf.multi_cell(0, 4.8, r.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
+        for step in r.math:
+            self.math_step(step)
+
     def appendix(self):
         pdf, w = self.pdf, self.r.words
         pdf.add_page()
@@ -780,10 +809,12 @@ def render(report: Report) -> bytes:
     first.cover()
     for n, s in enumerate(report.sections, start=1):
         first.section(n, s)
+    first.math_pages()
     first.appendix()
     final = _Draw(report, first.pages)
     final.cover()
     for n, s in enumerate(report.sections, start=1):
         final.section(n, s)
+    final.math_pages()
     final.appendix()
     return bytes(final.pdf.output())

@@ -66,7 +66,9 @@ Dec 19, 2026.
 2. The guide has a part for PowerUser and Admin, shown only to them: minimal required inputs, defaults marked, where
    settings live.
 3. The PDF and XLSX follow the shared report layout: a cover with one line per answer, sections that stand alone
-   (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables.
+   (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables. Since Dec 22 the
+   cover leads with the thread per garment by weight and carries the bill of materials, and the PDF's math follows
+   the sections (see the Dec 22 face below).
 
 ## Settled in the Dec 22 face (the owner's picks of Dec 22)
 
@@ -81,6 +83,10 @@ Dec 19, 2026.
 5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
    none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
    garment (agent's call, Dec 22; changeable).
+6. The report follows the screen: page 1 leads with the thread per garment by weight and the bill of materials (item,
+   color, size, thread per garment by weight and by length), then the cones to buy and the cost; the PDF's math comes
+   after the sections, before the full tables. The XLSX keeps each section's math on that section's sheet, as live
+   formulas beside the answer they feed.
 
 ## Open, not faults yet
 

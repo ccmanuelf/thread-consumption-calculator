@@ -45,18 +45,23 @@ WORDS = {
         "appendix": "Appendix: full tables", "appendix_lead": "Every number the sections used, in one place.",
         "defaults": "Filled with defaults", "defaults_lead": "Left blank, so the calculation used these values.",
         "no_defaults": "Every value was typed; no default was used.",
-        "standalone": "Each section stands alone: its question, the conditions it used, its answer and its own math.",
+        "standalone": "Each section stands alone: its question, the conditions it used and its answer. The math behind "
+                      "every number follows the sections, in the order the calculation works it out.",
+        "math_all": "The math behind every number",
+        "math_all_lead": "Every step, in the order the calculation works it out. Each formula names every value and "
+                         "brackets every group, then repeats with this run's numbers.",
+        "bom_table": "Bill of materials: thread per garment", "color": "Color", "size": "Thread size (tex)",
         "footer": "Thread consumption calculator · By Manuel Campos · Page {n}",
         "meta": "{result} · Saved by {by}, {at} · Settings version {version} · {units}",
         "units_us": "Yards and pounds", "units_metric": "Meters and grams",
         "default": "default", "estimate": "estimate",
-        "garment": "Thread per garment",
-        "q_garment": "How much sewing thread does one garment use, counting every seam and event and each thread "
-                     "item's waste?",
-        "garment_label": "Thread per garment, all items",
+        "garment": "Thread per garment (BOM)",
+        "q_garment": "How much sewing thread, by weight, does one garment use, counting every seam and event and each "
+                     "thread item's waste?",
+        "garment_label": "Thread per garment by weight, all items",
         "garment_line": "Net {net} {u}; with waste {total} {u}.",
         "item_line": "{name}: {value} {u}",
-        "tile_detail": "{weight} {wu} · waste {waste} %",
+        "tile_detail": "{length} {u} · waste {waste} %",
         "chart_rows": "Net thread per garment, by row", "chart_rows_caption":
             "Before waste. Waste is added once per thread item, so the rows add up to the net line above.",
         "row_axis": "Row", "length_axis": "Thread ({u})",
@@ -78,7 +83,7 @@ WORDS = {
         "chart_cost": "Cones bought, by what the order uses", "chart_cost_caption":
             "What the order uses, and what stays on the last cones.",
         "thread_used": "Thread the order uses", "left_on_cones": "Left on the cones",
-        "cover_garment": "Net {net} {u}; {items}", "cover_cost": "Per garment {per}",
+        "cover_garment": "{items}", "cover_cost": "Per garment {per}",
         "items_table": "Thread items", "ops_table": "Rows", "settings_table": "Settings this run changed",
         "warnings_table": "Warnings", "item": "Thread item", "per_garment": "Per garment", "per_order": "Per order",
         "weight_order": "Weight per order", "cones_exact": "Cones (exact)", "cones_up": "Cones to buy",
@@ -95,6 +100,8 @@ WORDS = {
         "value_names": {"stitch class": "stitch class", "count per garment": "count per garment",
                         "stitch density": "stitch density", "material thickness": "material thickness",
                         "ratio path": "ratio path", "ratio": "ratio"},
+        "path_names": {"parametric": "calculated from the stitch", "table": "thread maker's table",
+                       "measured": "measured"},
         "result": "Saved result", "order": "Order", "quantity": "Quantity", "settings": "Settings version",
         "by": "Saved by", "at": "Saved at", "source": "Source", "cost_col": "Cost", "changes": "One-run changes",
         "differences": "Settings that differ from the defaults", "garments": "garments",
@@ -112,19 +119,23 @@ WORDS = {
         "defaults": "Llenado con valores por defecto",
         "defaults_lead": "Quedaron en blanco, así que el cálculo usó estos valores.",
         "no_defaults": "Cada valor se escribió; no se usó ningún valor por defecto.",
-        "standalone": "Cada sección se sostiene sola: su pregunta, las condiciones que usó, su respuesta y su propio "
-                      "cálculo.",
+        "standalone": "Cada sección se sostiene sola: su pregunta, las condiciones que usó y su respuesta. El cálculo "
+                      "detrás de cada número sigue a las secciones, en el orden en que se resuelve.",
+        "math_all": "El cálculo detrás de cada número",
+        "math_all_lead": "Cada paso, en el orden en que se resuelve el cálculo. Cada fórmula nombra cada valor y "
+                         "encierra cada grupo, y luego se repite con los números de esta corrida.",
+        "bom_table": "Lista de materiales: hilo por prenda", "color": "Color", "size": "Calibre del hilo (tex)",
         "footer": "Calculadora de consumo de hilo · Por Manuel Campos · Página {n}",
         "meta": "{result} · Guardado por {by}, {at} · Versión de ajustes {version} · {units}",
         "units_us": "Yardas y libras", "units_metric": "Metros y gramos",
         "default": "por defecto", "estimate": "estimado",
-        "garment": "Hilo por prenda",
-        "q_garment": "¿Cuánto hilo de costura usa una prenda, contando cada costura y evento y el desperdicio de cada "
-                     "hilo?",
-        "garment_label": "Hilo por prenda, todos los hilos",
+        "garment": "Hilo por prenda (BOM)",
+        "q_garment": "¿Cuánto hilo de costura, en peso, usa una prenda, contando cada costura y evento y el "
+                     "desperdicio de cada hilo?",
+        "garment_label": "Hilo por prenda en peso, todos los hilos",
         "garment_line": "Neto {net} {u}; con desperdicio {total} {u}.",
         "item_line": "{name}: {value} {u}",
-        "tile_detail": "{weight} {wu} · desperdicio {waste} %",
+        "tile_detail": "{length} {u} · desperdicio {waste} %",
         "chart_rows": "Hilo neto por prenda, por fila", "chart_rows_caption":
             "Antes del desperdicio. El desperdicio se suma una vez por hilo, así que las filas suman la línea neta de "
             "arriba.",
@@ -148,7 +159,7 @@ WORDS = {
         "chart_cost": "Conos comprados, según lo que usa la orden", "chart_cost_caption":
             "Lo que usa la orden y lo que queda en los últimos conos.",
         "thread_used": "Hilo que usa la orden", "left_on_cones": "Queda en los conos",
-        "cover_garment": "Neto {net} {u}; {items}", "cover_cost": "Por prenda {per}",
+        "cover_garment": "{items}", "cover_cost": "Por prenda {per}",
         "items_table": "Hilos", "ops_table": "Filas", "settings_table": "Ajustes que cambió esta corrida",
         "warnings_table": "Advertencias", "item": "Hilo", "per_garment": "Por prenda", "per_order": "Por orden",
         "weight_order": "Peso por orden", "cones_exact": "Conos (exacto)", "cones_up": "Conos a comprar",
@@ -167,6 +178,8 @@ WORDS = {
         "value_names": {"stitch class": "clase de puntada", "count per garment": "veces por prenda",
                         "stitch density": "densidad de puntada", "material thickness": "grosor del material",
                         "ratio path": "razón desde", "ratio": "razón"},
+        "path_names": {"parametric": "calculada de la puntada", "table": "tabla del fabricante de hilo",
+                       "measured": "medida"},
         "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad", "settings": "Versión de ajustes",
         "by": "Guardado por", "at": "Guardado el", "source": "Fuente", "cost_col": "Costo",
         "changes": "Cambios de una corrida", "differences": "Ajustes distintos de los valores por defecto",
@@ -177,8 +190,14 @@ WORDS = {
 GARMENT_KEYS = ("seam", "event")
 ORDER_CODES = ("order_m", "order_yd", "order_g", "order_lb", "item_tex", "cone_m", "cones_exact", "cones_up",
                "total_cones")
-ANSWER_CODE = {"garment": "total_garment", "cones": "total_cones", "cost": "total_cost_cones"}
-NUMBER_FORMAT = {"garment": "#,##0.00", "cones": "#,##0", "cost": "#,##0.00"}
+ANSWER_CODE = {"garment": "total_garment_weight", "cones": "total_cones", "cost": "total_cost_cones"}
+NUMBER_FORMAT = {"garment": "#,##0.000", "cones": "#,##0", "cost": "#,##0.00"}
+# A garment takes a few thousandths of a pound, so pounds read in five decimals and grams in three, as on the page.
+WEIGHT_PLACES = {"us": 5, "metric": 3}
+
+
+def number_format(key: str, units: str) -> str:
+    return "#,##0.00000" if key == "garment" and units == "us" else NUMBER_FORMAT[key]
 _SUFFIX = re.compile(r"_[ri]\d+$")
 FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
@@ -256,7 +275,10 @@ def defaults_used(results: dict[str, Any], lang: str) -> list[tuple[str, str]]:
                 continue
             unit = "" if v["unit"] in ("ISO 4915", "per garment") else v["unit"]
             name = x["value_names"].get(v["name"], v["name"])
-            out.append((x["row_value"].format(row=op["row"], name=name), f"{_g(v['value'])} {unit}".strip()))
+            value = f"{_g(v['value'])} {unit}".strip()
+            if v["name"] == "ratio path":
+                value = x["path_names"].get(str(v["value"]), value)
+            out.append((x["row_value"].format(row=op["row"], name=name), value))
     return out
 
 
@@ -395,8 +417,9 @@ def _split_step(step: dict) -> dict[str, list]:
 
 def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
                tz: str | None = None) -> report_kit.Report:
-    """The report's content: a cover with one line per answer, then a section for each answer that stands alone
-    (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables."""
+    """The report's content: a cover with one line per answer and the bill of materials, then a section for each
+    answer that stands alone (thread per garment by weight, cones to buy, and the cost for PowerUser and Admin), then
+    the math behind every number, then the full tables."""
     K, x = report_kit, WORDS[lang]
     results = _visible(saved, with_costs)
     lu, wu = _units(units)
@@ -406,6 +429,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     us = units == "us"
     garment_code, order_code, weight_code = ("garment_yd", "order_yd", "order_lb") if us else ("garment_m", "order_m",
                                                                                               "order_g")
+    garment_w_code = "garment_lb" if us else "garment_g"
+    places = WEIGHT_PLACES[units]
     # Every number in a sentence is the number the math shows (mathview), so the page, the PDF and the workbook agree
     # to the last decimal; a code the math lacks (a result saved before the math view) falls back to the result.
     shown = {f.code: f.value for step in mathview.build(results, lang, units, with_costs).steps for f in step["formulas"]}
@@ -414,7 +439,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
         return shown.get(code, fallback)
 
     per_garment = [v(f"{garment_code}_i{k}", _length(line["per_garment_m"], units)) for k, line in zip(ks, items)]
-    total_garment = v("total_garment", sum(per_garment))
+    weights = [v(f"{garment_w_code}_i{k}", _weight(line["per_garment_g"], units)) for k, line in zip(ks, items)]
+    total_weight = v("total_garment_weight", sum(weights))
     nets = [shown.get(f"net_m_i{k}") for k in ks]
     net_garment = (_length(sum(nets), units) if all(n is not None for n in nets)
                    else _length(results["net_per_garment_m"], units))
@@ -422,7 +448,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     total_cones = sum(line["cones_to_buy"] for line in items)
     quantity_tags = [x["default"]] if order.get("quantity_source") == "default" else []
     quantity_live = K.live(x["piece"] if order["quantity"] == 1 else x["pieces"], v=("quantity", 0))
-    per_item = [x["item_line"].format(name=line["name"], value=_num(g, 4), u=lu) for line, g in zip(items, per_garment)]
+    per_item = [x["item_line"].format(name=line["name"], value=_num(w, places), u=wu) for line, w in zip(items, weights)]
     cone_lines = [x["cones_line"].format(name=line["name"], up=f'{line["cones_to_buy"]:,}', exact=_exact(e))
                   for line, e in zip(items, exacts)]
 
@@ -432,7 +458,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
         return "+".join(f"{code}_i{k}" for k in ks)
 
     net_expr = f'({total("net_m")})' + ("/0.9144" if us else "")
-    live_item = [L(x["item_line"], name=line["name"], u=lu, value=(f"{garment_code}_i{k}", 4))
+    live_item = [L(x["item_line"], name=line["name"], u=wu, value=(f"{garment_w_code}_i{k}", places))
                  for k, line in zip(ks, items)]
     live_cones = [L(x["cones_line"], name=line["name"], up=(f"cones_up_i{k}", 0),
                     exact=(f"cones_exact_i{k}", 2 if e >= 0.1 or e == 0 else 4)) for k, line, e in zip(ks, items, exacts)]
@@ -455,12 +481,13 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     sections = [
         K.Section(
             "garment", "needle_thread", x["garment"], x["q_garment"], _row_conditions(results, lang),
-            answer=K.Answer(x["garment_label"], _num(total_garment, 2), lu,
-                            [x["garment_line"].format(net=_num(net_garment, 4), total=_num(sum(per_garment), 4), u=lu)]
-                            + per_item, live_lines=[live_garment] + live_item),
-            tiles=[K.Tile("needle_thread", line["name"], f'{_num(g, 4)} {lu}',
-                          x["tile_detail"].format(weight=_num(_weight(line["per_garment_g"], units), 6), wu=wu,
-                                                  waste=f'{line["waste_percent"]:g}')) for line, g in zip(items, per_garment)],
+            answer=K.Answer(x["garment_label"], _num(total_weight, places), wu,
+                            per_item + [x["garment_line"].format(net=_num(net_garment, 4), total=_num(sum(per_garment), 4),
+                                                                 u=lu)],
+                            live_lines=live_item + [live_garment]),
+            tiles=[K.Tile("needle_thread", line["name"], f'{_num(w, places)} {wu}',
+                          x["tile_detail"].format(length=_num(g, 4), u=lu, waste=f'{line["waste_percent"]:g}'))
+                   for line, w, g in zip(items, weights, per_garment)],
             visuals=[K.BarChart(x["chart_rows"], x["chart_rows_caption"], [f'{x["row_axis"]} {op["row"]}' for op in ops],
                                 [_length(op["net_m"], units) for op in ops],
                                 [_num(_length(op["net_m"], units), 2) for op in ops], None,
@@ -484,10 +511,9 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
         ),
     ]
     cover = [
-        K.CoverLine("needle_thread", x["garment"], _num(total_garment, 2), lu,
-                    x["cover_garment"].format(net=_num(net_garment, 4), u=lu, items="; ".join(per_item)), "garment",
-                    live_detail=K.Live([(x["cover_garment"].split("{items}")[0], {"net": (net_expr, 4), "u": lu})]
-                                       + joined(live_item).parts)),
+        K.CoverLine("needle_thread", x["garment"], _num(total_weight, places), wu,
+                    x["cover_garment"].format(items="; ".join(per_item)), "garment",
+                    live_detail=joined(live_item)),
         K.CoverLine("package", x["cones"], f"{total_cones:,}", x["cone_unit"] if total_cones == 1 else x["cones_unit"],
                     "; ".join(cone_lines), "cones", live_detail=joined(live_cones)),
     ]
@@ -514,16 +540,20 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
         cover.append(K.CoverLine("coin", x["cost"], _num(bought, 2), "", x["cover_cost"].format(per=_num(per, 4)),
                                  "cost", live_detail=L(x["cover_cost"], per=("total_cost_garment", 4))))
 
-    # Each section carries its own math, from the same tree the page shows; a step that feeds two sections is
-    # split between them, each part ending on its own last line.
-    by_key = {s.key: s for s in sections}
+    # The math behind every number, after the sections, from the same tree the page shows, in the order the
+    # calculation works it out.
+    math_steps = []
     for step in mathview.build(results, lang, units, with_costs).steps:
-        for target, formulas in _split_step(step).items():
-            if target not in by_key or not formulas:
-                continue
-            result = step["result"] if step["result"] in formulas else formulas[-1]
-            shown = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
-            by_key[target].math.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in formulas]))
+        result = step["result"]
+        shown_value = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
+        math_steps.append(K.MathStep(step["title"], shown_value, [f.parts(lang) for f in step["formulas"]]))
+
+    # The bill of materials on the cover: one line per thread item, by weight and by length per garment.
+    bom = K.Table(x["bom_table"], [x["item"], x["color"], x["size"], f'{x["per_garment"]} ({wu})',
+                                   f'{x["per_garment"]} ({lu})'],
+                  [[line["name"], line.get("color") or "", f'{line["tex"]:g}', _num(w, places), _num(g, 4)]
+                   for line, w, g in zip(items, weights, per_garment)],
+                  [52, 26, 26, 34, 34], {2, 3, 4})
 
     at = local_time(saved["created_at"], tz)
     meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
@@ -544,7 +574,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
                 settings_table(saved, results, lang, with_costs) or [[x["none"], "", ""]], [80, 45, 45]),
         K.Table(x["warnings_table"], [x["row"], x["message"]], warning_table(results) or [[x["none"], ""]], [40, 130]),
     ]
-    return K.Report(x["app"], order["name"], meta, words, cover, defaults_used(results, lang), sections, appendix)
+    return K.Report(x["app"], order["name"], meta, words, cover, defaults_used(results, lang), sections, appendix,
+                    cover_table=bom, math=math_steps, math_title=x["math_all"], math_lead=x["math_all_lead"])
 
 
 def to_pdf(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
@@ -697,7 +728,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         ws.cell(row, 2, a.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
         big = ws.cell(row + 1, 2, f"={ANSWER_CODE[section.key]}")
         big.font = Font(name=display, bold=True, size=24, color=K.INK)
-        big.number_format = NUMBER_FORMAT[section.key]
+        big.number_format = number_format(section.key, units)
         big.alignment = Alignment(horizontal="left", vertical="center")
         ws.cell(row + 1, 3, a.unit).font = Font(name=display, bold=True, size=12, color=K.MUTED)
         ws.row_dimensions[row + 1].height = 30
@@ -711,13 +742,17 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         chart = None
         if section.key == "garment":
             per = "garment_yd" if units == "us" else "garment_m"
-            header_row(ws, row, ["", x["per_garment"], x["unit"]], start=2)
+            per_w, wu_ = ("garment_lb", "lb") if units == "us" else ("garment_g", "g")
+            header_row(ws, row, ["", x["per_garment"], x["unit"], x["per_garment"], x["unit"]], start=2)
             for k, item in enumerate(results["items"], start=1):
                 row += 1
                 typed(ws, row, 2, (item["name"])).font = body
-                c = ws.cell(row, 3, live(f"{per}_i{k}", _length(item["per_garment_m"], units)))
-                c.font, c.number_format = strong, "#,##0.0000"
-                ws.cell(row, 4, lu).font = muted
+                w = ws.cell(row, 3, live(f"{per_w}_i{k}", _weight(item["per_garment_g"], units)))
+                w.font, w.number_format = strong, number_format("garment", units)
+                ws.cell(row, 4, wu_).font = muted
+                c = ws.cell(row, 5, live(f"{per}_i{k}", _length(item["per_garment_m"], units)))
+                c.font, c.number_format = body, "#,##0.0000"
+                ws.cell(row, 6, lu).font = muted
             row += 2
             header_row(ws, row, [x["row_axis"], "", x["length_axis"].format(u=lu)], start=2)
             first = row + 1
@@ -828,7 +863,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         ws.cell(row, 1, cover.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
         value = ws.cell(row, 2, f"={ANSWER_CODE[cover.section]}")
         value.font = Font(name=display, bold=True, size=16, color=K.INK)
-        value.number_format = NUMBER_FORMAT[cover.section]
+        value.number_format = number_format(cover.section, units)
         ws.cell(row, 3, cover.unit).font = muted
         sentence(ws, row, 4, cover.live_detail, cover.detail).font = muted
         target = sheets[cover.section]
@@ -836,6 +871,25 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
         link.font = Font(name=sans, bold=True, color=K.PRIMARY, underline="single")
         ws.row_dimensions[row].height = 26
+    # The bill of materials, as on the PDF's cover: live on the same named cells as the sections.
+    row += 2
+    ws.cell(row, 1, x["bom_table"]).font = heading
+    row += 1
+    wu_s = "lb" if units == "us" else "g"
+    header_row(ws, row, [x["item"], x["color"], x["size"], f'{x["per_garment"]} ({wu_s})',
+                         f'{x["per_garment"]} ({lu})'])
+    for k, item in enumerate(results["items"], start=1):
+        row += 1
+        typed(ws, row, 1, item["name"]).font = body
+        typed(ws, row, 2, item.get("color") or "").font = body
+        tex = ws.cell(row, 3, live(f"item_tex_i{k}", item["tex"]))
+        tex.font, tex.number_format = body, "0.##"
+        w = ws.cell(row, 4, live(f'{"garment_lb" if units == "us" else "garment_g"}_i{k}',
+                                 _weight(item["per_garment_g"], units)))
+        w.font, w.number_format = strong, number_format("garment", units)
+        g = ws.cell(row, 5, live(f'{"garment_yd" if units == "us" else "garment_m"}_i{k}',
+                                 _length(item["per_garment_m"], units)))
+        g.font, g.number_format = body, "#,##0.0000"
     row += 2
     ws.cell(row, 1, x["defaults"]).font = heading
     row += 1
