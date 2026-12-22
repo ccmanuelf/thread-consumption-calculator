@@ -392,7 +392,10 @@ test.describe('at phone width', () => {
       })
       expect(fits, key).toBe(true)
     }
-    for (const select of await first.locator('select').all()) {
+    // A field's own choice list (not a unit beside a number) takes the row
+    const choices = first.locator('.f > select')
+    expect(await choices.count()).toBeGreaterThan(2)
+    for (const select of await choices.all()) {
       if (!(await select.isVisible()))
         continue
       expect((await select.boundingBox())!.width).toBeGreaterThan(250)
