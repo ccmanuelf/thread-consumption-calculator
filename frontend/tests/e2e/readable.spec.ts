@@ -77,13 +77,35 @@ for (const language of ['English', 'Spanish'] as const) {
         if (!(await fine.evaluate(el => (el as HTMLDetailsElement).open)))
           await fine.locator('summary').click()
       }
-      await page.getByTestId('one-run').locator('button.obtn').click()
-      await expect(page.getByTestId('one-run').locator('select').first()).toBeVisible()
-      const cuts = await cutText(page, `${device} ${language} Run`)
+      // Every kind of field: an event row, a measured ratio with each method, a one-run change on a thread item (its
+      // second step shows) and one by its path.
+      await page.getByTestId('add-event').click()
+      const first = editor.locator('li[data-row="1"]')
+      await first.locator('select[id$="path"]').selectOption('measured')
+      const cuts: Cut[] = []
+      for (const method of ['unravel', 'weighing', 'library', 'ratio']) {
+        await first.locator('select[id$="method"]').selectOption(method)
+        cuts.push(...await cutText(page, `${device} ${language} Run, measured by ${method}`))
+      }
+      const oneRun = page.getByTestId('one-run')
+      await oneRun.locator('button.obtn').click()
+      await oneRun.locator('select[id^="one-pick-"]').first().selectOption('catalog.spun-polyester-63')
+      await oneRun.locator('button.obtn').click()
+      await oneRun.locator('select[id^="one-pick-"]').nth(1).selectOption('__other')
+      cuts.push(...await cutText(page, `${device} ${language} Run`))
+      // A saved result, open on Saved results
+      await oneRun.locator('input[id^="one-value-"]').first().fill('7')
+      await oneRun.locator('input[id^="one-path-"]').fill('defaults.count.value')
+      await oneRun.locator('input[id^="one-value-"]').nth(1).fill('2')
+      await page.getByTestId('save').click()
+      await expect(page.getByTestId('exports')).toBeVisible()
       const tabs = page.getByRole('tab')
       for (let k = 1; k < await tabs.count(); k++) {
         await tabs.nth(k).click()
         await page.waitForTimeout(300)
+        const open = page.getByRole('button', { name: /^(Open result|Abrir el resultado)/ }).first()
+        if (await open.isVisible())
+          await open.click()
         cuts.push(...await cutText(page, `${device} ${language} ${(await tabs.nth(k).innerText()).trim()}`))
       }
       expect(cuts).toEqual([])
