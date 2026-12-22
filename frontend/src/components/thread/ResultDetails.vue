@@ -2,22 +2,28 @@
 import type { OperationResult, SavedResult, ValueUsed } from '@/api'
 import type { Formula } from '@/lib/formula'
 import { IconAlertTriangle, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import FoldButton from '@/components/calc/FoldButton.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import ExportsPanel from '@/components/thread/ExportsPanel.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import { api, ApiError } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
+import { useFolds } from '@/lib/folds'
 import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
-// tables, what this run changed, and, once saved, the exports.
+// tables, what this run changed, and, once saved, the exports. The math and the two full tables start folded, each
+// behind its own button, so the answer leads; the inputs that took a default, every warning and what this run changed
+// always show. The operations table opens by itself when it holds a ratio waiting for this person to approve it.
 const props = withDefaults(defineProps<{ view: SavedResult, mathId: string, canApprove: boolean, withExports?: boolean }>(), { withExports: true })
 const emit = defineEmits<{ approved: [] }>()
 const { t } = useI18n()
+const ids = computed(() => ({ math: props.mathId, items: `${props.mathId}-items`, ops: `${props.mathId}-ops` }))
+const fold = useFolds(() => Object.values(ids.value))
 
 const results = computed(() => props.view.results)
 const hasCosts = computed(() => results.value.items.some(line => line.cost))
@@ -66,6 +72,12 @@ function approvable(op: OperationResult) {
 }
 const approving = ref<number | null>(null)
 const approved = ref<number[]>([])
+// An approval waits inside the operations table: open it, so the action starts in view for the person who can take it.
+const waiting = computed(() => results.value.operations.filter(op => approvable(op) && !approved.value.includes(op.row)).length)
+watch(waiting, (n) => {
+  if (n > 0)
+    fold[ids.value.ops] = true
+}, { immediate: true })
 async function approve(op: OperationResult) {
   const shares = op.values.find(v => v.name === 'shares')?.value as Record<string, number> | undefined
   approving.value = op.row
@@ -106,15 +118,18 @@ async function approve(op: OperationResult) {
       </ul>
     </section>
 
-    <section v-if="view.math?.length" :id="mathId" class="panel math-panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
+    <section v-if="view.math?.length" :id="ids.math" class="panel math-panel" :class="{ folded: !fold[ids.math] }" :aria-labelledby="`${mathId}-heading`" data-testid="math">
       <div class="ph">
         <h3 :id="`${mathId}-heading`" class="hic" tabindex="-1"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.mathTitle') }}</h3>
         <span class="muted">{{ t('calc.mathLead') }}</span>
+        <FoldButton v-model:open="fold[ids.math]" :controls="`${ids.math}-body`" :show="t('calc.fold.showMath')" :hide="t('calc.fold.hideMath')" />
       </div>
-      <p class="mread">{{ t('calc.mathRead') }}</p>
-      <MathStep v-for="(step, i) in view.math" :key="`${step.key}-${i}`" :index="i + 1" :title="step.title" :result="step.result">
-        <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
-      </MathStep>
+      <div v-show="fold[ids.math]" :id="`${ids.math}-body`" data-testid="math-body">
+        <p class="mread">{{ t('calc.mathRead') }}</p>
+        <MathStep v-for="(step, i) in view.math" :key="`${step.key}-${i}`" :index="i + 1" :title="step.title" :result="step.result">
+          <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
+        </MathStep>
+      </div>
     </section>
 
     <section v-if="results.warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="warnings">
@@ -126,12 +141,13 @@ async function approve(op: OperationResult) {
       </ul>
     </section>
 
-    <section class="panel" aria-labelledby="items-table-heading">
+    <section :id="ids.items" class="panel" :class="{ folded: !fold[ids.items] }" aria-labelledby="items-table-heading" data-testid="items-section">
       <div class="ph">
         <h3 id="items-table-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.items') }}</h3>
         <span class="muted">{{ t('result.net', { net: len(results.net_per_garment_m, 4), total: len(results.per_garment_m, 4) }) }}</span>
+        <FoldButton v-model:open="fold[ids.items]" :controls="`${ids.items}-body`" :name="t('result.items')" />
       </div>
-      <div class="scroll">
+      <div v-show="fold[ids.items]" :id="`${ids.items}-body`" class="scroll">
         <table data-testid="items">
           <thead>
             <tr>
@@ -175,11 +191,12 @@ async function approve(op: OperationResult) {
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="ops-heading">
+    <section :id="ids.ops" class="panel" :class="{ folded: !fold[ids.ops] }" aria-labelledby="ops-heading" data-testid="ops-section">
       <div class="ph">
         <h3 id="ops-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.operations') }}</h3>
+        <FoldButton v-model:open="fold[ids.ops]" :controls="`${ids.ops}-body`" :name="t('result.operations')" />
       </div>
-      <div class="scroll">
+      <div v-show="fold[ids.ops]" :id="`${ids.ops}-body`" class="scroll">
         <table data-testid="operations">
           <thead>
             <tr>
@@ -258,6 +275,7 @@ async function approve(op: OperationResult) {
 .details { display: flex; flex-direction: column; gap: 20px; padding-top: 28px; padding-bottom: 28px; }
 .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; min-width: 0; }
 .panel.warn { border-color: var(--warning-line); }
+.folded > .ph { margin-bottom: 0; }
 .ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .ph h3 { font-size: 17px; font-weight: 700; }
 .hic { display: inline-flex; align-items: center; gap: 8px; }

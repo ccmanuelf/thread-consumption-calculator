@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One step of "the math behind every number" (rule 16): a heading that folds, with the step's result beside it, and
-// the step's formulas inside. Steps start open, so the math is never hidden behind a click.
+// the step's formulas inside. Steps start open: the math section folds as a whole (lib/folds.ts), and once it is open
+// every step shows.
 defineProps<{ index: number, title: string, result: string }>()
 const open = defineModel<boolean>('open', { default: true })
 </script>

@@ -86,7 +86,8 @@ defineExpose({ refresh })
         <ItemsPanel :view="open" />
       </template>
       <div class="shell-wrap">
-        <ResultDetails :view="open" math-id="saved-math" :can-approve="canApprove" @approved="emit('approved')" />
+        <!-- Keyed by the result, so each saved result opens with its detail folded and its own approvals. -->
+        <ResultDetails :key="open.id ?? ''" :view="open" math-id="saved-math" :can-approve="canApprove" @approved="emit('approved')" />
       </div>
     </CalcLayout>
   </div>

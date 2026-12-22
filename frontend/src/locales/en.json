@@ -239,6 +239,12 @@
     "atLeast": "At least",
     "undo": "Undo",
     "seeTheMath": "See the math",
+    "fold": {
+      "show": "Show",
+      "hide": "Hide",
+      "showMath": "Show how this was calculated",
+      "hideMath": "Hide how this was calculated"
+    },
     "mathTitle": "The math behind every number",
     "mathLead": "each formula, then this run's numbers in it, so you can check it with a calculator",
     "mathRead": "Names in parentheses are inputs or earlier results. Work the innermost parentheses first. \"Round up of\" means the next whole number.",

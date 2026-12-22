@@ -7,6 +7,7 @@ import AnswerCard from '@/components/calc/AnswerCard.vue'
 import { motionAllowed } from '@/composables/useMotion'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
+import { reveal } from '@/lib/folds'
 import { shown } from '@/lib/units'
 
 // The answer card (rule 11): the thread one garment takes, all items together, leads; the second line is the order's
@@ -38,6 +39,8 @@ const second = computed(() => {
 function seeTheMath() {
   if (!props.mathId)
     return
+  // The math starts folded under the answer: open it, then take the reader to it.
+  reveal(props.mathId)
   document.getElementById(props.mathId)?.scrollIntoView({ behavior: motionAllowed() ? 'smooth' : 'auto', block: 'start' })
   document.getElementById(`${props.mathId}-heading`)?.focus({ preventScroll: true })
 }
