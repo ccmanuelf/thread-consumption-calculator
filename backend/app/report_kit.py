@@ -224,6 +224,18 @@ class Report:
 
 
 # ----------------------------------------------------------------------------------------------- drawing
+def word_size(pdf: FPDF, text: str, width: float, style: str, size: float, floor: float = 6.0) -> float:
+    """The font size at which the text's longest word fits the width, from the given size down to a floor, so a line
+    breaks between words and never inside one."""
+    words = str(text).split() or [""]
+    while size > floor:
+        pdf.set_font("Sans", style, size)
+        if max(pdf.get_string_width(w) for w in words) <= width:
+            break
+        size = round(size - 0.25, 2)
+    return size
+
+
 def bar_shape(height: float, width: float) -> tuple[float, float]:
     """A bar's drawn height and corner radius (mm). A radius larger than half the height turns a short bar into spikes,
     so the radius never passes half the height, and a bar under 1 mm draws square, at least 0.4 mm tall so a small
@@ -793,13 +805,17 @@ class _Draw:
         widths = [x * pdf.epw / sum(t.widths) for x in t.widths]
         size, line_h, pad = 8.3, 3.9, 1.0
 
-        def lines_of(text: str, width: float, style: str) -> list[str]:
-            pdf.set_font("Sans", style, size)
+        def lines_of(text: str, width: float, style: str, cell_size: float) -> list[str]:
+            pdf.set_font("Sans", style, cell_size)
             return pdf.multi_cell(width - 2 * pad, line_h, str(text), dry_run=True, output="LINES") or [""]
 
         def draw(row: list[str], header: bool, shade: bool):
             style = "B" if header else ""
-            wrapped = [lines_of(text, wd, style) for text, wd in zip(row, widths, strict=True)]
+            # A cell whose longest word is wider than its column (less the cell's own margins) is set a little smaller,
+            # so it wraps between words, never inside one ("Desperdicio %", not "Desperd / icio %").
+            sizes = [word_size(pdf, str(text), wd - 2 * pad - 2 * pdf.c_margin, style, size)
+                     for text, wd in zip(row, widths, strict=True)]
+            wrapped = [lines_of(text, wd, style, s) for text, wd, s in zip(row, widths, sizes, strict=True)]
             h = max(len(x) for x in wrapped) * line_h + 2 * pad
             if pdf.get_y() + h > pdf.h - pdf.b_margin:
                 pdf.add_page()
@@ -812,7 +828,7 @@ class _Draw:
             pdf.set_draw_color(*rgb(BORDER))
             pdf.rect(x, y, sum(widths), h, style="DF")
             for k, (lines, wd) in enumerate(zip(wrapped, widths, strict=True)):
-                self.font("Sans", style, size, INK if header or k == 0 else INK)
+                self.font("Sans", style, sizes[k], INK)
                 for j, text in enumerate(lines):
                     pdf.set_xy(x + pad, y + pad + j * line_h)
                     pdf.cell(wd - 2 * pad, line_h, text, align="R" if k in t.numeric else "L")

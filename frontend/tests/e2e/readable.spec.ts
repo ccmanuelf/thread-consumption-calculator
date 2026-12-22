@@ -56,15 +56,23 @@ async function cutText(page: Page, where: string): Promise<Cut[]> {
       if (hides && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? '').trim())
         cuts.push({ where: `${where}: ${el.tagName.toLowerCase()}.${el.className}`, text: (el.textContent ?? '').trim().slice(0, 60), needs: el.scrollWidth, has: el.clientWidth })
     }
+    // The page itself never scrolls sideways.
+    const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth
+    if (sideways > 0)
+      cuts.push({ where: `${where}: the page`, text: 'scrolls sideways', needs: document.documentElement.scrollWidth, has: document.documentElement.clientWidth })
     probe.remove()
     return cuts
   }, where)
 }
 
+// From a wide desktop down to the narrowest phone, including the widths where a column count changes.
+const WIDTHS = [1440, 1280, 1160, 1020, 900, 768, 600, 390, 375, 360, 320]
+
 for (const language of ['English', 'Spanish'] as const) {
-  for (const [device, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 900 }]] as const) {
-    test(`every hint and choice reads whole, in ${language}, on a ${device}`, async ({ page }) => {
-      await page.setViewportSize(viewport)
+  for (const width of WIDTHS) {
+    const device = `${width} px`
+    test(`every hint and choice reads whole, in ${language}, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
       await page.goto('/')
       if (language === 'Spanish')
         await page.getByRole('button', { name: 'Spanish' }).click()
@@ -110,6 +118,28 @@ for (const language of ['English', 'Spanish'] as const) {
         cuts.push(...await cutText(page, `${device} ${language} ${(await tabs.nth(k).innerText()).trim()}`))
       }
       expect(cuts).toEqual([])
+    })
+  }
+}
+
+// The Accounts tab shows only to an Admin in team mode, so the sweep plays that part: the page is told it is in team
+// mode, signed in as an Admin, with accounts whose names and roles run long.
+for (const language of ['English', 'Spanish'] as const) {
+  for (const width of WIDTHS) {
+    test(`the Accounts tab reads whole, in ${language}, at ${width} px`, async ({ page }) => {
+      await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', user: 'example-admin', role: 'admin', needs_admin: false } }))
+      await page.route('**/api/users', route => route.request().method() === 'GET'
+        ? route.fulfill({ json: ['admin', 'poweruser', 'creator', 'reader'].map((role, k) =>
+          ({ id: k + 1, username: `example-${role}-account`, role, active: true })) })
+        : route.continue())
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      if (language === 'Spanish')
+        await page.getByRole('button', { name: 'Spanish' }).click()
+      const tabs = page.getByRole('tab')
+      await tabs.last().click()
+      await expect(page.getByTestId('accounts')).toBeVisible()
+      expect(await cutText(page, `${width} px ${language} Accounts`)).toEqual([])
     })
   }
 }

@@ -53,7 +53,9 @@ describe('changed settings in plain words', () => {
     expect(changeName('catalog.needle-example.waste_percent', items, t, te)).toBe('Example needle thread: waste %')
     expect(changeName('catalog.other-thread.tex', items, t, te)).toBe('other-thread: tex (grams per 1,000 m)')
     expect(changeName('defaults.order_quantity.value', items, t, te)).toBe(t('settings.default.order_quantity'))
-    expect(changeName('shares.tables.coats', items, t, te)).toBe('shares.tables.coats')
+    expect(changeName('coefficients.rows.301.A', items, t, te)).toBe('Ratio coefficients › rows › 301 › A')
+    expect(changeName('catalog.needle-example.color', items, t, te)).toBe('Thread catalog › Example needle thread › color')
+    expect(changeName('unknown.path', items, t, te)).toBe('unknown.path')
     expect(changeName('events.button.value_m', { button: 'Button' }, t, te)).toBe('Button: thread per event (m)')
   })
 

@@ -374,6 +374,20 @@
     "unit": {
       "per garment": "por prenda",
       "garments": "prendas"
+    },
+    "root": {
+      "format": "Formato",
+      "note": "Nota",
+      "defaults": "Valores por defecto",
+      "calibration": "Calibración",
+      "coefficients": "Coeficientes de razón",
+      "shares": "Reparto del hilo",
+      "tables": "Tablas del fabricante de hilo",
+      "safety": "Factores de puntada de seguridad",
+      "machines": "Máquinas especiales",
+      "events": "Eventos",
+      "catalog": "Catálogo de hilos",
+      "measured_library": "Razones medidas"
     }
   }
 }

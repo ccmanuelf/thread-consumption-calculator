@@ -384,3 +384,53 @@ def test_a_one_run_stitch_class_is_taken_as_text(server: tuple[str, int]) -> Non
     status, result = Client(server).json("POST", "/api/runs", run)
     assert status == 200
     assert result["results"]["operations"][3]["stitch_class"] == "401"
+
+
+def one_run_saved(client: Client) -> dict[str, Any]:
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.needle-example.waste_percent", "value": 20},
+                              {"path": "coefficients.rows.301.A", "value": 1.1}]
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200, result
+    return result
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_each_one_run_change_is_listed_once_by_a_readable_name(server: tuple[str, int], lang: str) -> None:
+    from app import exports
+    client = Client(server)
+    saved = one_run_saved(client)
+    rows = exports.settings_table(saved, saved["results"], lang, True)
+    labels = [row[0] for row in rows]
+    assert len(labels) == len(set(labels)) == 2
+    coefficient = "Ratio coefficients › rows › 301 › A" if lang == "en" else "Coeficientes de razón › rows › 301 › A"
+    assert coefficient in labels and not any(label.startswith(("catalog.", "coefficients.")) for label in labels)
+    # Each line keeps the default it replaced beside the value for this run
+    needle = next(row for row in rows if row[0] != coefficient)
+    assert needle[1] == "15" and needle[2].startswith("20")
+    book = load_workbook(io.BytesIO(export(client, saved["id"], "xlsx", lang=lang)))
+    cells = [str(c.value) for ws in book.worksheets for r in ws.iter_rows() for c in r if c.value is not None]
+    assert sum(cell == coefficient for cell in cells) == 1
+    text = pdf_text(export(client, saved["id"], "pdf", lang=lang))
+    assert text.count(coefficient) == 1 and "coefficients.rows" not in text
+
+
+@pytest.mark.parametrize("lang, units", [("en", "us"), ("es", "metric"), ("es", "us")])
+def test_no_table_word_is_split_across_lines(server: tuple[str, int], lang: str, units: str) -> None:
+    from app import exports, report_kit
+    client = Client(server)
+    saved = one_run_saved(client)
+    report = exports.pdf_report(saved, lang, units, True)
+    tokens = set(pdf_text(export(client, saved["id"], "pdf", lang=lang, units=units)).split())
+    tables = [t for t in [report.cover_table, *report.appendix] if isinstance(t, report_kit.Table)]
+    words = {w for t in tables for row in [t.columns, *t.rows] for cell in row for w in str(cell).split()}
+    assert words and sorted(w for w in words if w not in tokens) == []
+
+
+def test_a_long_word_is_set_smaller_rather_than_split() -> None:
+    from app.report_kit import _Pdf, word_size
+    pdf = _Pdf("Page {n}")
+    size = word_size(pdf, "Desperdicio %", 12, "B", 8.3)
+    pdf.set_font("Sans", "B", size)
+    assert size < 8.3 and pdf.get_string_width("Desperdicio") <= 12
+    assert word_size(pdf, "Waste %", 40, "B", 8.3) == 8.3

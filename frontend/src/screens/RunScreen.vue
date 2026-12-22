@@ -600,7 +600,7 @@ function pasteMessage(row: Line, key: string) {
                       </div>
                       <span v-if="pasteMessage(row, 'thickness')" class="msg">{{ pasteMessage(row, 'thickness') }}</span>
                     </div>
-                    <div class="f">
+                    <div class="f wide">
                       <label :for="fieldId(row, 'path')">{{ t('run.ratioPath') }}</label>
                       <select :id="fieldId(row, 'path')" v-model="row.path" @change="edited">
                         <option v-for="o in pathOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -776,7 +776,7 @@ function pasteMessage(row: Line, key: string) {
 .fine summary .set { font-weight: 500; color: var(--foreground); }
 .fine summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .fine[open] summary { margin-bottom: 8px; }
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
 .fields.two { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 14px; }
 .f { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
 .f.wide { grid-column: 1 / -1; }

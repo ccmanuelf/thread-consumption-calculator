@@ -108,6 +108,7 @@ WORDS = {
                           "count": "Count per garment", "order_quantity": "Order quantity",
                           "waste_percent": "Waste on a new thread item",
                           "cone_length_m": "Cone length of a new thread item"},
+        "setting_roots": {"format": "Format", "note": "Note", "defaults": "Defaults", "calibration": "Calibration", "coefficients": "Ratio coefficients", "shares": "Thread shares", "tables": "Thread maker's tables", "safety": "Safety-stitch factors", "machines": "Special machines", "events": "Events", "catalog": "Thread catalog", "measured_library": "Measured ratios"},
         "item_fields": {"waste_percent": "waste %", "cone_length_m": "cone length (m)",
                         "tex": "tex (grams per 1,000 m)", "cone_price": "cone price",
                         "value_m": "thread per event (m)"},
@@ -196,6 +197,7 @@ WORDS = {
                           "ratio_table": "Tabla de razones", "count": "Veces por prenda",
                           "order_quantity": "Cantidad de la orden", "waste_percent": "Desperdicio de un hilo nuevo",
                           "cone_length_m": "Largo del cono de un hilo nuevo"},
+        "setting_roots": {"format": "Formato", "note": "Nota", "defaults": "Valores por defecto", "calibration": "Calibración", "coefficients": "Coeficientes de razón", "shares": "Reparto del hilo", "tables": "Tablas del fabricante de hilo", "safety": "Factores de puntada de seguridad", "machines": "Máquinas especiales", "events": "Eventos", "catalog": "Catálogo de hilos", "measured_library": "Razones medidas"},
         "item_fields": {"waste_percent": "% de desperdicio", "cone_length_m": "largo del cono (m)",
                         "tex": "tex (gramos por 1,000 m)", "cone_price": "precio del cono",
                         "value_m": "hilo por evento (m)"},
@@ -330,14 +332,22 @@ def setting_label(path: str, results: dict[str, Any], lang: str) -> str:
         return x["setting_names"][parts[1]]
     if len(parts) == 3 and parts[0] in ("catalog", "events") and parts[2] in x["item_fields"]:
         return f'{names.get(parts[1], parts[1])}: {x["item_fields"][parts[2]]}'
+    # Any other path, such as one typed under "Another setting": its section by name, then each step in words.
+    if parts[0] in x["setting_roots"]:
+        steps = [names.get(part, part.replace("_", " ")) for part in parts[1:]]
+        return " › ".join([x["setting_roots"][parts[0]], *steps])
     return path
 
 
 def settings_table(saved: dict[str, Any], results: dict[str, Any], lang: str, with_costs: bool) -> list[list[str]]:
     x = WORDS[lang]
+    # A one-run change is listed once, on its own line with the default it replaced, not again among the differences.
+    one_run = {str(c.get("path", "")) for c in saved.get("one_run_changes", [])}
+    defaults = {d["path"]: d["default"] for d in results.get("settings_differences", [])}
     rows = [[setting_label(d["path"], results, lang), _g(d["default"]), _g(d["used"])]
-            for d in results.get("settings_differences", []) if _shown(d["path"], with_costs)]
-    rows += [[setting_label(str(c.get("path", "")), results, lang), "", x["one_run"].format(value=_g(c.get("value")))]
+            for d in results.get("settings_differences", []) if _shown(d["path"], with_costs) and d["path"] not in one_run]
+    rows += [[setting_label(str(c.get("path", "")), results, lang), _g(defaults.get(str(c.get("path", "")), "")),
+              x["one_run"].format(value=_g(c.get("value")))]
              for c in saved.get("one_run_changes", []) if _shown(str(c.get("path", "")), with_costs)]
     return rows
 

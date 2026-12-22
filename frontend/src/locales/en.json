@@ -374,6 +374,20 @@
     "unit": {
       "per garment": "per garment",
       "garments": "garments"
+    },
+    "root": {
+      "format": "Format",
+      "note": "Note",
+      "defaults": "Defaults",
+      "calibration": "Calibration",
+      "coefficients": "Ratio coefficients",
+      "shares": "Thread shares",
+      "tables": "Thread maker's tables",
+      "safety": "Safety-stitch factors",
+      "machines": "Special machines",
+      "events": "Events",
+      "catalog": "Thread catalog",
+      "measured_library": "Measured ratios"
     }
   }
 }
