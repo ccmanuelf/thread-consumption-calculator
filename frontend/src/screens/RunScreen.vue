@@ -9,6 +9,7 @@ import {
   IconEraser,
   IconPlus,
   IconSettings,
+  IconShoppingBag,
   IconX,
 } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -29,6 +30,7 @@ import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
+import { className, settingOptions } from '@/lib/names'
 import { entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -37,7 +39,7 @@ import { entryUnits } from '@/lib/units'
 const props = defineProps<{ settings: Settings, canChangeForOneRun: boolean, canApprove: boolean }>()
 const emit = defineEmits<{ saved: [], approved: [] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const guide = useGuide('thread-consumption-calculator')
 const undoNote = useUndoNote()
 
@@ -46,7 +48,7 @@ const itemOptions = computed(() => catalog.value.map(item => ({ value: item.id, 
 const defaults = computed(() => props.settings.defaults ?? {})
 const classOptions = computed(() => {
   const classes = [...Object.keys(props.settings.coefficients?.rows ?? {}), ...Object.keys(props.settings.safety ?? {})]
-  return [{ value: '', label: t('run.useDefaultIs', { value: defaults.value.stitch_class?.value ?? '' }) }, ...[...new Set(classes)].sort().map(c => ({ value: c, label: c }))]
+  return [{ value: '', label: t('run.useDefaultIs', { value: defaults.value.stitch_class?.value ?? '' }) }, ...[...new Set(classes)].sort().map(c => ({ value: c, label: className(c, t, te) }))]
 })
 const classList = computed(() => classOptions.value.slice(1).map(o => o.value))
 const eventOptions = computed(() => ((props.settings.events ?? []) as { id: string, name: string }[]).map(e => ({ value: e.id, label: e.name })))
@@ -93,7 +95,7 @@ const withId = (row: Row): Line => ({ ...row, id: nextId++ })
 const orderName = ref('')
 const quantity = ref('')
 const rows = ref<Line[]>([blank('seam')])
-const changes = ref<{ path: string, value: string }[]>([])
+const changes = ref<{ path: string, value: string, other?: boolean }[]>([])
 const sample = ref(false)
 const pasteProblems = ref<Record<string, PasteProblem>>({})
 
@@ -326,6 +328,37 @@ function addChange() {
   changes.value.push({ path: '', value: '' })
   edited()
 }
+// A one-run change names its setting from a list of plain names; a setting the list does not hold (a table value,
+// say) is still reachable by its path, under "Another setting".
+const OTHER = '__other'
+const oneRunOptions = computed(() => settingOptions(props.settings, t, te, props.canChangeForOneRun))
+function pickOf(change: { path: string, other?: boolean }) {
+  if (change.other)
+    return OTHER
+  if (!change.path || oneRunOptions.value.some(o => o.value === change.path))
+    return change.path
+  return OTHER
+}
+function pick(change: { path: string, other?: boolean }, value: string) {
+  change.other = value === OTHER
+  change.path = value === OTHER ? (oneRunOptions.value.some(o => o.value === change.path) ? '' : change.path) : value
+  edited()
+}
+
+// "Fine-tune this seam" holds density, thickness and where the ratio comes from: folded, so a seam reads as its name,
+// stitch, length and count, and open by itself while any of them holds a value or a pasted value needs a look.
+const fineOpen = ref(new Set<number>())
+function fineHasValue(row: Line) {
+  return Boolean(row.density || row.thickness || row.path || pasteMessage(row, 'density') || pasteMessage(row, 'thickness'))
+}
+const isFineOpen = (row: Line) => fineOpen.value.has(row.id) || fineHasValue(row)
+function onFineToggle(row: Line, event: Event) {
+  const open = (event.target as HTMLDetailsElement).open
+  if (open)
+    fineOpen.value.add(row.id)
+  else
+    fineOpen.value.delete(row.id)
+}
 
 const pasteFields = computed<PasteField[]>(() => [
   { key: 'name', kind: 'text', names: ['name', 'operation', 'nombre', 'operación', t('run.name').toLowerCase()] },
@@ -429,17 +462,6 @@ function pasteMessage(row: Line, key: string) {
           <GuideHint v-if="guide.isOn.value" id="run-guide" :text="hint" />
           <p class="legend">{{ t('run.legend') }}</p>
 
-          <div class="fields two">
-            <div class="f">
-              <label for="run-name">{{ t('run.orderName') }}</label>
-              <input id="run-name" v-model="orderName" maxlength="120" :placeholder="t('run.orderNameHint')" @input="edited">
-            </div>
-            <div class="f">
-              <label for="run-quantity">{{ t('run.quantity') }}</label>
-              <input id="run-quantity" v-model="quantity" inputmode="decimal" :placeholder="t('run.defaultIs', { value: defaults.order_quantity?.value ?? 1 })" @input="edited">
-            </div>
-          </div>
-
           <ol class="ops" data-testid="operations-editor" @paste="onPaste">
             <li v-for="(row, index) in rows" :key="row.id" class="op" :data-row="index + 1">
               <div class="oph">
@@ -493,89 +515,6 @@ function pasteMessage(row: Line, key: string) {
                     <input :id="fieldId(row, 'count')" v-model="row.count" data-key="count" inputmode="decimal" :placeholder="t('run.defaultIs', { value: defaults.count?.value ?? 1 })" @input="edited">
                     <span v-if="pasteMessage(row, 'count')" class="msg">{{ pasteMessage(row, 'count') }}</span>
                   </div>
-                  <div class="f">
-                    <label :for="fieldId(row, 'density')">{{ t('run.field.density') }}</label>
-                    <div class="pair">
-                      <input :id="fieldId(row, 'density')" v-model="row.density" data-key="density" inputmode="decimal" :placeholder="t('run.defaultIs', { value: densityDefault(row) })" @input="edited">
-                      <select v-model="row.densityUnit" :aria-label="t('run.densityUnit')" @change="edited">
-                        <option v-for="u in densityUnits" :key="u" :value="u">{{ u }}</option>
-                      </select>
-                    </div>
-                    <span v-if="pasteMessage(row, 'density')" class="msg">{{ pasteMessage(row, 'density') }}</span>
-                  </div>
-                  <div class="f">
-                    <label :for="fieldId(row, 'thickness')">{{ t('run.field.thickness') }}</label>
-                    <div class="pair">
-                      <input :id="fieldId(row, 'thickness')" v-model="row.thickness" data-key="thickness" inputmode="decimal" :placeholder="t('run.defaultIs', { value: thicknessDefault(row) })" @input="edited">
-                      <select v-model="row.thicknessUnit" :aria-label="t('run.thicknessUnit')" @change="edited">
-                        <option v-for="u in thicknessUnits" :key="u" :value="u">{{ u }}</option>
-                      </select>
-                    </div>
-                    <span v-if="pasteMessage(row, 'thickness')" class="msg">{{ pasteMessage(row, 'thickness') }}</span>
-                  </div>
-                  <div class="f">
-                    <label :for="fieldId(row, 'path')">{{ t('run.ratioPath') }}</label>
-                    <select :id="fieldId(row, 'path')" v-model="row.path" @change="edited">
-                      <option v-for="o in pathOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-                    </select>
-                  </div>
-                  <template v-if="row.path === 'measured'">
-                    <div class="f">
-                      <label :for="fieldId(row, 'method')">{{ t('run.method.label') }}</label>
-                      <select :id="fieldId(row, 'method')" v-model="row.method" @change="edited">
-                        <option v-for="o in methodOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-                      </select>
-                    </div>
-                    <div v-if="row.method === 'ratio'" class="f">
-                      <label :for="fieldId(row, 'ratio')">{{ t('run.field.ratio') }}</label>
-                      <input :id="fieldId(row, 'ratio')" v-model="row.ratio" inputmode="decimal" @input="edited">
-                    </div>
-                    <div v-if="row.method === 'library'" class="f wide">
-                      <label :for="fieldId(row, 'library')">{{ t('run.libraryEntry') }}</label>
-                      <select :id="fieldId(row, 'library')" v-model="row.libraryId" @change="edited">
-                        <option value="">—</option>
-                        <option v-for="o in libraryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-                      </select>
-                    </div>
-                    <template v-if="row.method === 'unravel'">
-                      <div class="f">
-                        <label :for="fieldId(row, 'sample')">{{ t('run.field.sample') }}</label>
-                        <div class="pair">
-                          <input :id="fieldId(row, 'sample')" v-model="row.sample" inputmode="decimal" @input="edited">
-                          <select v-model="row.sampleUnit" :aria-label="t('run.sampleUnit')" @change="edited">
-                            <option v-for="u in lengthUnits" :key="u" :value="u">{{ u }}</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div class="f">
-                        <label :for="fieldId(row, 'needleLength')">{{ t('run.field.needleLength') }}</label>
-                        <input :id="fieldId(row, 'needleLength')" v-model="row.needleLength" inputmode="decimal" @input="edited">
-                      </div>
-                      <div class="f">
-                        <label :for="fieldId(row, 'looperLength')">{{ t('run.field.looperLength') }}</label>
-                        <input :id="fieldId(row, 'looperLength')" v-model="row.looperLength" inputmode="decimal" @input="edited">
-                      </div>
-                    </template>
-                    <template v-if="row.method === 'weighing'">
-                      <div class="f">
-                        <label :for="fieldId(row, 'sewn')">{{ t('run.field.sewn') }}</label>
-                        <div class="pair">
-                          <input :id="fieldId(row, 'sewn')" v-model="row.sewn" inputmode="decimal" @input="edited">
-                          <select v-model="row.sewnUnit" :aria-label="t('run.sewnUnit')" @change="edited">
-                            <option v-for="u in lengthUnits" :key="u" :value="u">{{ u }}</option>
-                          </select>
-                        </div>
-                      </div>
-                      <div class="f">
-                        <label :for="fieldId(row, 'needleGrams')">{{ t('run.field.needleGrams') }}</label>
-                        <input :id="fieldId(row, 'needleGrams')" v-model="row.needleGrams" inputmode="decimal" @input="edited">
-                      </div>
-                      <div class="f">
-                        <label :for="fieldId(row, 'looperGrams')">{{ t('run.field.looperGrams') }}</label>
-                        <input :id="fieldId(row, 'looperGrams')" v-model="row.looperGrams" inputmode="decimal" @input="edited">
-                      </div>
-                    </template>
-                  </template>
                 </template>
                 <template v-else>
                   <div class="f wide">
@@ -602,6 +541,94 @@ function pasteMessage(row: Line, key: string) {
                   </select>
                 </div>
               </div>
+              <details v-if="row.kind === 'seam'" class="fine" :open="isFineOpen(row)" data-testid="fine-tune" @toggle="onFineToggle(row, $event)">
+                <summary>{{ t('run.fineTune') }}</summary>
+                <div class="fields">
+                    <div class="f">
+                      <label :for="fieldId(row, 'density')">{{ t('run.field.density') }}</label>
+                      <div class="pair">
+                        <input :id="fieldId(row, 'density')" v-model="row.density" data-key="density" inputmode="decimal" :placeholder="t('run.defaultIs', { value: densityDefault(row) })" @input="edited">
+                        <select v-model="row.densityUnit" :aria-label="t('run.densityUnit')" @change="edited">
+                          <option v-for="u in densityUnits" :key="u" :value="u">{{ u }}</option>
+                        </select>
+                      </div>
+                      <span v-if="pasteMessage(row, 'density')" class="msg">{{ pasteMessage(row, 'density') }}</span>
+                    </div>
+                    <div class="f">
+                      <label :for="fieldId(row, 'thickness')">{{ t('run.field.thickness') }}</label>
+                      <div class="pair">
+                        <input :id="fieldId(row, 'thickness')" v-model="row.thickness" data-key="thickness" inputmode="decimal" :placeholder="t('run.defaultIs', { value: thicknessDefault(row) })" @input="edited">
+                        <select v-model="row.thicknessUnit" :aria-label="t('run.thicknessUnit')" @change="edited">
+                          <option v-for="u in thicknessUnits" :key="u" :value="u">{{ u }}</option>
+                        </select>
+                      </div>
+                      <span v-if="pasteMessage(row, 'thickness')" class="msg">{{ pasteMessage(row, 'thickness') }}</span>
+                    </div>
+                    <div class="f">
+                      <label :for="fieldId(row, 'path')">{{ t('run.ratioPath') }}</label>
+                      <select :id="fieldId(row, 'path')" v-model="row.path" @change="edited">
+                        <option v-for="o in pathOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                      </select>
+                    </div>
+                    <template v-if="row.path === 'measured'">
+                      <div class="f">
+                        <label :for="fieldId(row, 'method')">{{ t('run.method.label') }}</label>
+                        <select :id="fieldId(row, 'method')" v-model="row.method" @change="edited">
+                          <option v-for="o in methodOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                        </select>
+                      </div>
+                      <div v-if="row.method === 'ratio'" class="f">
+                        <label :for="fieldId(row, 'ratio')">{{ t('run.field.ratio') }}</label>
+                        <input :id="fieldId(row, 'ratio')" v-model="row.ratio" inputmode="decimal" @input="edited">
+                      </div>
+                      <div v-if="row.method === 'library'" class="f wide">
+                        <label :for="fieldId(row, 'library')">{{ t('run.libraryEntry') }}</label>
+                        <select :id="fieldId(row, 'library')" v-model="row.libraryId" @change="edited">
+                          <option value="">—</option>
+                          <option v-for="o in libraryOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                        </select>
+                      </div>
+                      <template v-if="row.method === 'unravel'">
+                        <div class="f">
+                          <label :for="fieldId(row, 'sample')">{{ t('run.field.sample') }}</label>
+                          <div class="pair">
+                            <input :id="fieldId(row, 'sample')" v-model="row.sample" inputmode="decimal" @input="edited">
+                            <select v-model="row.sampleUnit" :aria-label="t('run.sampleUnit')" @change="edited">
+                              <option v-for="u in lengthUnits" :key="u" :value="u">{{ u }}</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="f">
+                          <label :for="fieldId(row, 'needleLength')">{{ t('run.field.needleLength') }}</label>
+                          <input :id="fieldId(row, 'needleLength')" v-model="row.needleLength" inputmode="decimal" @input="edited">
+                        </div>
+                        <div class="f">
+                          <label :for="fieldId(row, 'looperLength')">{{ t('run.field.looperLength') }}</label>
+                          <input :id="fieldId(row, 'looperLength')" v-model="row.looperLength" inputmode="decimal" @input="edited">
+                        </div>
+                      </template>
+                      <template v-if="row.method === 'weighing'">
+                        <div class="f">
+                          <label :for="fieldId(row, 'sewn')">{{ t('run.field.sewn') }}</label>
+                          <div class="pair">
+                            <input :id="fieldId(row, 'sewn')" v-model="row.sewn" inputmode="decimal" @input="edited">
+                            <select v-model="row.sewnUnit" :aria-label="t('run.sewnUnit')" @change="edited">
+                              <option v-for="u in lengthUnits" :key="u" :value="u">{{ u }}</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="f">
+                          <label :for="fieldId(row, 'needleGrams')">{{ t('run.field.needleGrams') }}</label>
+                          <input :id="fieldId(row, 'needleGrams')" v-model="row.needleGrams" inputmode="decimal" @input="edited">
+                        </div>
+                        <div class="f">
+                          <label :for="fieldId(row, 'looperGrams')">{{ t('run.field.looperGrams') }}</label>
+                          <input :id="fieldId(row, 'looperGrams')" v-model="row.looperGrams" inputmode="decimal" @input="edited">
+                        </div>
+                      </template>
+                    </template>
+                </div>
+              </details>
             </li>
           </ol>
           <p class="legend tip">{{ t('run.pasteTip') }}</p>
@@ -613,12 +640,33 @@ function pasteMessage(row: Line, key: string) {
               <IconPlus class="ic" aria-hidden="true" />{{ t('run.addEvent') }}
             </button>
           </div>
+          <h3 class="sub hic"><IconShoppingBag class="ic" aria-hidden="true" />{{ t('run.orderTitle') }}</h3>
+          <p class="legend">{{ t('run.orderLegend') }}</p>
+          <div class="fields two">
+            <div class="f">
+              <label for="run-name">{{ t('run.orderName') }}</label>
+              <input id="run-name" v-model="orderName" maxlength="120" :placeholder="t('run.orderNameHint')" @input="edited">
+            </div>
+            <div class="f">
+              <label for="run-quantity">{{ t('run.quantity') }}</label>
+              <input id="run-quantity" v-model="quantity" inputmode="decimal" :placeholder="t('run.defaultIs', { value: defaults.order_quantity?.value ?? 1 })" @input="edited">
+            </div>
+          </div>
+
 
           <fieldset v-if="canChangeForOneRun" class="group" data-testid="one-run">
             <legend class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('run.oneRun.title') }}</legend>
             <p class="legend">{{ t('run.oneRun.hint') }}</p>
             <div v-for="(change, index) in changes" :key="index" class="orow">
               <div class="f">
+                <label :for="`one-pick-${index}`">{{ t('run.oneRun.setting') }}</label>
+                <select :id="`one-pick-${index}`" :value="pickOf(change)" @change="pick(change, ($event.target as HTMLSelectElement).value)">
+                  <option value="" disabled>{{ t('run.oneRun.pick') }}</option>
+                  <option v-for="o in oneRunOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  <option :value="OTHER">{{ t('run.oneRun.other') }}</option>
+                </select>
+              </div>
+              <div v-if="pickOf(change) === OTHER" class="f">
                 <label :for="`one-path-${index}`">{{ t('run.oneRun.path') }}</label>
                 <input :id="`one-path-${index}`" v-model="change.path" placeholder="catalog.needle-example.waste_percent" @input="edited">
               </div>
@@ -667,6 +715,11 @@ function pasteMessage(row: Line, key: string) {
 .hic :deep(svg) { color: var(--subtle-foreground); }
 .legend { font-size: 14px; color: var(--subtle-foreground); margin: 2px 0 12px; }
 .legend.tip { margin-top: 10px; }
+.sub { font-size: 15px; margin: 18px 0 2px; }
+.fine { margin-top: 6px; }
+.fine summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; }
+.fine summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
+.fine[open] summary { margin-bottom: 8px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
 .fields.two { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 14px; }
 .f { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
@@ -689,15 +742,14 @@ function pasteMessage(row: Line, key: string) {
 .adds { display: flex; flex-wrap: wrap; gap: 8px; }
 .group { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-top: 14px; }
 .group legend { padding: 0 6px; font-size: 15px; }
-.orow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 8px; }
+.orow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
+.orow > .f { flex: 1 1 12rem; }
 .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .problem p { margin: 0 0 4px; font-weight: 600; }
 .problem ul { margin: 0; padding-left: 20px; }
 @container (max-width: 700px) {
   .panel { padding: 14px; border-radius: var(--radius); }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .orow { grid-template-columns: minmax(0, 1fr) auto; }
-  .orow > .f:nth-child(2) { grid-column: 1; }
   .gbar { gap: 8px; padding-block: 8px 0; }
 }
 </style>

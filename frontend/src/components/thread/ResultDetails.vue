@@ -13,6 +13,7 @@ import { api, ApiError } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { useFolds } from '@/lib/folds'
+import { className, pathName } from '@/lib/names'
 import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
@@ -21,7 +22,7 @@ import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 // always show. The operations table opens by itself when it holds a ratio waiting for this person to approve it.
 const props = withDefaults(defineProps<{ view: SavedResult, mathId: string, canApprove: boolean, withExports?: boolean }>(), { withExports: true })
 const emit = defineEmits<{ approved: [] }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const ids = computed(() => ({ math: props.mathId, items: `${props.mathId}-items`, ops: `${props.mathId}-ops` }))
 const fold = useFolds(() => Object.values(ids.value))
 
@@ -217,8 +218,8 @@ async function approve(op: OperationResult) {
               <tr :data-row="op.row">
                 <td class="r">{{ op.row }}</td>
                 <td>{{ op.name }}</td>
-                <td>{{ op.stitch_class ?? '' }}</td>
-                <td>{{ op.path }}</td>
+                <td>{{ op.stitch_class ? className(op.stitch_class, t, te) : '' }}</td>
+                <td>{{ pathName(op.path, t, te) }}</td>
                 <td class="r num" data-col="ratio">{{ op.ratio === null ? '' : num(op.ratio, 4) }}</td>
                 <td class="r num" data-col="net">{{ len(op.net_m, 4) }}</td>
                 <td class="r num">{{ len(op.positions.needle ?? 0, 4) }}</td>

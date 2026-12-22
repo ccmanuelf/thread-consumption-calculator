@@ -68,6 +68,17 @@ Dec 19, 2026.
 3. The PDF and XLSX follow the shared report layout: a cover with one line per answer, sections that stand alone
    (thread per garment, cones to buy, and the cost for PowerUser and Admin), then the full tables.
 
+## Settled in the Dec 22 face (the owner's picks of Dec 22)
+
+1. The answer leads with the thread per garment by weight, all thread items together, as the BOM figure, with one line
+   per thread item under it and the order's weight after them. Yards and meters stay in the working detail.
+2. Cones to buy leave the answer and stay in the Thread to buy panel and the per-item table: they are a buying
+   figure, counted by cone length. Cones on the machines (thread positions in a cell) are not part of this; that would be new logic.
+3. Inputs follow the order a style arrives: the operations, each with its thread items, then the order quantity last.
+4. A stitch class reads by its name with its code beside it; the ratio paths read in words; density, thickness and the
+   ratio path sit under Fine-tune this seam, folded until opened or given a value; a one-run change picks its setting
+   by name.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SavedResult } from '@/api'
-import { IconMathFunction, IconRuler2 } from '@tabler/icons-vue'
+import { IconMathFunction, IconWeight } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
@@ -10,30 +10,38 @@ import { language } from '@/i18n'
 import { reveal } from '@/lib/folds'
 import { shown } from '@/lib/units'
 
-// The answer card (rule 11): the thread one garment takes, all items together, leads; the second line is the order's
-// weight and the cones to buy, the BOM and buying figures (thread spec decision 1).
+// The answer card (rule 11): the thread one garment takes by weight, all items together, leads, as the BOM figure
+// (thread spec decision 1); under it, one BOM line per thread item, then the order's weight. Cones to buy stay in the
+// buying panel beside the answer, since they are a buying figure, not a consumption one.
 const props = defineProps<{ view: SavedResult | null, empty: string, mathId?: string }>()
 const { t } = useI18n()
 
 const r = computed(() => props.view?.results ?? null)
 const us = computed(() => units.value === 'us')
+// A garment takes a few thousandths of a pound, so pounds read in five decimals and grams in three.
+const places = computed(() => (us.value ? 5 : 3))
+const weightUnit = computed(() => (us.value ? 'lb' : 'g'))
 const value = computed(() => {
   if (!r.value)
     return null
-  const total = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_garment_yd : line.per_garment_m), 0)
-  return shown(total, 2, language.value)
+  const total = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_garment_lb : line.per_garment_g), 0)
+  return shown(total, places.value, language.value)
 })
+const lines = computed(() => (r.value?.items ?? []).map(line => ({
+  item: line.item,
+  name: line.color ? `${line.name} (${line.color})` : line.name,
+  weight: shown(us.value ? line.per_garment_lb : line.per_garment_g, places.value, language.value),
+})))
 const second = computed(() => {
   if (!r.value)
     return ''
   const weight = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_order_lb : line.per_order_g), 0)
-  const cones = r.value.items.reduce((sum, line) => sum + line.cones_to_buy, 0)
   return t('answer.second', {
-    weight: shown(weight, 4, language.value),
-    weightUnit: us.value ? 'lb' : 'g',
+    // An order under one pound or gram reads with the same places as the per-garment figure.
+    weight: shown(weight, weight < 1 ? places.value : (us.value ? 2 : 0), language.value),
+    weightUnit: weightUnit.value,
     quantity: t('answer.garments', { n: shown(r.value.order.quantity, 0, language.value) }, r.value.order.quantity === 1 ? 1 : 2),
-    cones: shown(cones, 0, language.value),
-  }, cones)
+  })
 })
 
 function seeTheMath() {
@@ -47,13 +55,19 @@ function seeTheMath() {
 </script>
 
 <template>
-  <AnswerCard :label="t('answer.label')" :value="value" :unit="us ? 'yd' : 'm'" :second="second" :empty="empty">
+  <AnswerCard :label="t('answer.label')" :value="value" :unit="weightUnit" :second="second" :empty="empty">
     <template #icon>
-      <IconRuler2 class="ic" aria-hidden="true" />
+      <IconWeight class="ic" aria-hidden="true" />
     </template>
     <template #note>
       <slot name="note" />
     </template>
+    <ul v-if="value" class="bom" data-testid="bom-lines" :aria-label="t('answer.bomLines')">
+      <li v-for="line in lines" :key="line.item" :data-item="line.item">
+        <span class="bname">{{ line.name }}</span>
+        <span class="num"><b>{{ line.weight }}</b> {{ weightUnit }}</span>
+      </li>
+    </ul>
     <slot />
     <template #actions>
       <button v-if="value && mathId" type="button" class="hbtn" data-testid="see-math" @click="seeTheMath">
@@ -63,3 +77,10 @@ function seeTheMath() {
     </template>
   </AnswerCard>
 </template>
+
+<style scoped>
+.bom { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; max-width: 30rem; }
+.bom li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 4px; }
+.bom .bname { min-width: 0; overflow-wrap: anywhere; }
+.bom b { color: var(--foreground); font-weight: 700; }
+</style>

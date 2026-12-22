@@ -81,8 +81,8 @@
       "looperGrams": "Looper cone grams used"
     },
     "path": {
-      "parametric": "Parametric (A + B × t / s)",
-      "table": "Table",
+      "parametric": "Calculated from the stitch",
+      "table": "Thread maker's table",
       "measured": "Measured"
     },
     "method": {
@@ -94,13 +94,16 @@
     },
     "oneRun": {
       "title": "Changes for this run only",
-      "hint": "Name a setting by its path, with list items by their id. The result marks every change, and saved settings stay as they are.",
+      "hint": "Pick a setting and give its value for this run. The result marks every change, and saved settings stay as they are.",
       "path": "Setting path",
       "value": "Value for this run",
       "add": "Add a change",
-      "remove": "Remove change {n}"
+      "remove": "Remove change {n}",
+      "setting": "Setting",
+      "pick": "Pick a setting",
+      "other": "Another setting, by its path"
     },
-    "title": "The order",
+    "title": "The style's operations",
     "legend": "Only the seam length is needed (marked *). A blank field takes the default shown in grey, and the result lists it.",
     "defaultIs": "Default: {value}",
     "useDefaultIs": "Default ({value})",
@@ -121,7 +124,10 @@
     "pasted": "Pasted {rows} row. | Pasted {rows} rows.",
     "pastedFlagged": "{count} value to check. | {count} values to check.",
     "undoPaste": "Undo the paste",
-    "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row."
+    "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row.",
+    "orderTitle": "The order",
+    "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy.",
+    "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from"
   },
   "result": {
     "meta": "Result {id}, {name} · settings version {version} · {by} · {at}",
@@ -283,10 +289,11 @@
     }
   },
   "answer": {
-    "label": "Thread per garment",
+    "label": "Thread per garment, by weight (BOM)",
     "empty": "Enter a seam length to see the thread per garment",
-    "second": "{weight} {weightUnit} for {quantity} · {cones} cone to buy | {weight} {weightUnit} for {quantity} · {cones} cones to buy",
-    "garments": "{n} garment | {n} garments"
+    "second": "{weight} {weightUnit} for {quantity}",
+    "garments": "{n} garment | {n} garments",
+    "bomLines": "Thread per garment, by thread item"
   },
   "items": {
     "title": "Thread to buy",
@@ -324,6 +331,35 @@
       "stitch_density": "stitch density",
       "material_thickness": "material thickness",
       "ratio_path": "ratio from"
+    }
+  },
+  "stitch": {
+    "101": "Single-thread chainstitch",
+    "103": "Single-thread blindstitch",
+    "301": "Lockstitch",
+    "401": "Two-thread chainstitch",
+    "406": "Bottom coverstitch, 2 needles",
+    "407": "Bottom coverstitch, 3 needles",
+    "503": "Over-edge, 2 threads",
+    "504": "Over-edge, 3 threads",
+    "512": "Mock safety stitch, 4 threads",
+    "514": "Over-edge, 4 threads",
+    "515": "Safety stitch, 4 threads",
+    "516": "Safety stitch, 5 threads",
+    "602": "Coverstitch, 4 threads",
+    "605": "Coverstitch, 5 threads",
+    "607": "Coverstitch, 6 threads"
+  },
+  "names": {
+    "itemField": "{item}: {field}",
+    "item": {
+      "waste_percent": "waste %",
+      "cone_length_m": "cone length (m)",
+      "tex": "tex (grams per 1,000 m)",
+      "cone_price": "cone price"
+    },
+    "event": {
+      "value_m": "thread per event (m)"
     }
   }
 }
