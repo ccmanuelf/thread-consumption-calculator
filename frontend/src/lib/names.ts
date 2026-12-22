@@ -43,8 +43,24 @@ export function settingOptions(settings: SettingsLike, t: T, te: Te, showsPrices
   return options
 }
 
-// A default's label in plain words, with its unit when it has one; an unknown key still shows, readably.
+// A default's label in plain words, with its unit in the reader's language when it has one; an unknown key still
+// shows, readably.
 export function defaultName(key: string, unit: string | undefined, t: T, te: Te) {
   const name = te(`settings.default.${key}`) ? t(`settings.default.${key}`) : key.replace(/_/g, ' ')
-  return unit ? `${name} (${unit})` : name
+  if (!unit)
+    return name
+  return `${name} (${te(`names.unit.${unit}`) ? t(`names.unit.${unit}`) : unit})`
+}
+
+// A changed setting's path, as a run stores it, in the same plain words the one-run list uses: a default by its name,
+// a thread item's or event's field by the item's name. A path with no known name still shows, as it is.
+export function changeName(path: string, itemNames: Record<string, string>, t: T, te: Te) {
+  const [root, id, field] = path.split('.')
+  if (root === 'defaults' && id && field === 'value')
+    return te(`settings.default.${id}`) ? t(`settings.default.${id}`) : path
+  if (root === 'catalog' && id && field && te(`names.item.${field}`))
+    return t('names.itemField', { item: itemNames[id] ?? id, field: t(`names.item.${field}`) })
+  if (root === 'events' && id && field === 'value_m')
+    return t('names.itemField', { item: itemNames[id] ?? id, field: t('names.event.value_m') })
+  return path
 }

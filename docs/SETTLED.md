@@ -78,7 +78,8 @@ Dec 19, 2026.
    figure, counted by cone length. Cones on the machines (thread positions in a cell) are not part of this; that would be new logic.
 3. Inputs follow the order a style arrives: the operations, each with its thread items, then the order quantity last.
 4. A stitch class reads by its name with its code beside it; the ratio paths read in words; density, thickness and the
-   ratio path sit under Fine-tune this seam, folded until opened or given a value; a one-run change picks its setting
+   ratio path sit under Fine-tune this seam, folded on every seam until opened (its line counts the values set; a
+   pasted value that needs a look opens it); a one-run change picks its setting
    by name.
 5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
    none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
@@ -91,9 +92,16 @@ Dec 19, 2026.
    know which garment they belong to). The order takes an optional product or style (up to 120 characters) and
    description (up to 240), set beside the order name. They show on the answer, under the PDF's title, in the CSV
    header and on the XLSX summary, and left blank, each of those says the order names no product. A named product
-   also heads each PDF section's footer (cut with an ellipsis to its half of the line) and each XLSX section sheet. The
+   also heads each PDF section's footer (cut with an ellipsis where the line runs out) and each XLSX section sheet. The
    sample order carries a made-up product. The JSON hand-off file is left as it is: its fields are versioned with the
    other calculators (`docs/CONVENTIONS.md`), so adding the product there is a shared change, not this one.
+8. The Mac check of Dec 22 found nine display flaws; the owner said fix all nine (agent's calls on how, changeable):
+   a bar under 1 mm draws square and at least a hairline tall, so a small value never draws as spikes; a blank order
+   name or product leaves no stray separator; a section's footer puts the product before the order's name and gets
+   the room the page number leaves, so a long order name is what gets cut; the "default" tag names what took a
+   default ("default: ratio path"); number headings align with their numbers; the fold carries an arrow and starts
+   folded on every seam; on a phone each field takes the row; a converted default shows three significant figures
+   (0.0394 in); a run's changed settings read in the list's plain words, and a default's unit reads in Spanish.
 
 ## Open, not faults yet
 

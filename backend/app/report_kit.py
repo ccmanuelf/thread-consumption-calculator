@@ -224,6 +224,17 @@ class Report:
 
 
 # ----------------------------------------------------------------------------------------------- drawing
+def bar_shape(height: float, width: float) -> tuple[float, float]:
+    """A bar's drawn height and corner radius (mm). A radius larger than half the height turns a short bar into spikes,
+    so the radius never passes half the height, and a bar under 1 mm draws square, at least 0.4 mm tall so a small
+    value still shows; a zero stays empty."""
+    if height <= 0:
+        return 0.0, 0.0
+    if height < 1:
+        return max(height, 0.4), 0.0
+    return height, min(1.0, width / 3, height / 2)
+
+
 class _Pdf(FPDF):
     def __init__(self, footer: str):
         super().__init__(orientation="P", unit="mm", format="Letter")
@@ -242,12 +253,14 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
-        self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+        right = self.footer_text.format(n=self.page_no())
+        room = self.epw - self.get_string_width(right) - 6
+        self.cell(room, 5, self.fit(self.section_label, room))
+        self.cell(self.epw - room, 5, right, align="R")
 
     def fit(self, text: str, width: float) -> str:
-        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
-        name never runs into the page number beside it."""
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long name never
+        runs into the page number beside it."""
         if self.get_string_width(text) <= width:
             return text
         while text and self.get_string_width(text + "…") > width:
@@ -425,8 +438,10 @@ class _Draw:
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
         # Which section, of which report, sits in the footer, so a printed section still says where it came from.
-        about = f'{self.r.title} · {self.r.product}' if self.r.product else self.r.title
-        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {about}'
+        # The product comes before the order's name, so where the line runs out it is the order's name that is cut; an
+        # empty name or product leaves no stray separator.
+        parts = [w.section_of.format(n=n, total=len(self.r.sections)), s.title, self.r.product, self.r.title]
+        pdf.section_label = " · ".join(part for part in parts if part)
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)
@@ -626,7 +641,11 @@ class _Draw:
             h = height * v / ymax
             picked = i == c.picked
             pdf.set_fill_color(*rgb(PRIMARY if picked else CHART_1))
-            pdf.rect(x, base - h, bw, h, style="F", round_corners=True, corner_radius=min(1.0, bw / 3))
+            h, radius = bar_shape(h, bw)
+            if radius:
+                pdf.rect(x, base - h, bw, h, style="F", round_corners=True, corner_radius=radius)
+            elif h:
+                pdf.rect(x, base - h, bw, h, style="F")
             if picked or c.label_all or i == n - 1 and c.picked is None:
                 self.font("Sans", "B", 8, PRIMARY if picked else INK)
                 text = c.value_text[i]
@@ -792,7 +811,7 @@ class _Draw:
                 self.font("Sans", style, size, INK if header or k == 0 else INK)
                 for j, text in enumerate(lines):
                     pdf.set_xy(x + pad, y + pad + j * line_h)
-                    pdf.cell(wd - 2 * pad, line_h, text, align="R" if (k in t.numeric and not header) else "L")
+                    pdf.cell(wd - 2 * pad, line_h, text, align="R" if k in t.numeric else "L")
                 x += wd
             pdf.set_y(y + h)
 

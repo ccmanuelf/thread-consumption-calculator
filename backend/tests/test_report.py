@@ -231,8 +231,9 @@ def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: 
     # The product line sits under the order's title, ahead of the first answer
     assert subject in lines
     assert lines.index(subject) < lines.index("Thread per garment (BOM)")
-    # Each section's running footer names the product too, so a loose page still says what it is about
-    assert any("Example order 1 · Example jeans, style 1001" in line for line in lines[lines.index(subject) + 1:])
+    # Each section's running footer names the product too, before the order's name, so a loose page still says what
+    # it is about
+    assert any("Example jeans, style 1001 · Example order 1" in line for line in lines[lines.index(subject) + 1:])
     spanish = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
     assert "Producto: Example jeans, style 1001 · Example fabric, sizes 28 to 40" in spanish
     csv = export(client, result["id"], "csv").decode("utf-8-sig")
@@ -241,7 +242,7 @@ def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: 
     summary = book.worksheets[0]
     assert summary.cell(4, 1).value == subject
     section_heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
-    assert section_heads and all(head.endswith("Example order 1 · Example jeans, style 1001") for head in section_heads)
+    assert section_heads and all(head.endswith("Example jeans, style 1001 · Example order 1") for head in section_heads)
 
 
 def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
@@ -281,3 +282,52 @@ def test_a_product_name_past_its_limit_stops_the_run_and_names_it(server: tuple[
     status, body = Client(server).json("POST", "/api/runs", run)
     assert status == 422
     assert any("Product or style" in problem for problem in body["detail"])
+
+
+def test_a_tiny_bar_draws_square_and_never_as_spikes() -> None:
+    from app.report_kit import bar_shape
+    # 0.24 yd beside 23.51 on a 27 mm chart is about 0.2 mm tall: square, raised to a visible hairline
+    assert bar_shape(0.2, 20) == (0.4, 0.0)
+    height, radius = bar_shape(3, 20)
+    assert height == 3 and radius <= height / 2
+    assert bar_shape(1.2, 20) == (1.2, 0.6)
+    assert bar_shape(0, 20) == (0.0, 0.0)
+
+
+def test_a_blank_order_name_leaves_no_stray_separator(server: tuple[str, int]) -> None:
+    client = Client(server)
+    run = named_run()
+    run["inputs"]["order"]["name"] = ""
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert any(line.startswith("Saved by ") for line in lines)
+    assert not any(line.startswith("·") or "· ·" in line for line in lines)
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    assert not book.worksheets[0].cell(3, 1).value.startswith("·")
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all("· ·" not in head and head.endswith("Example jeans, style 1001") for head in heads)
+
+
+def test_a_long_order_name_never_pushes_the_product_out_of_the_footer(server: tuple[str, int]) -> None:
+    client = Client(server)
+    run = named_run()
+    run["inputs"]["order"]["name"] = "Example order with a very long name " * 3
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    footers = [line for line in lines if line.startswith("Section 1 of 3 · ")]
+    assert footers and all("Example jeans, style 1001" in line and line.endswith("…") for line in footers)
+
+
+def test_the_default_tag_names_only_what_took_a_default(saved, server: tuple[str, int]) -> None:
+    client, result = saved
+    # The guide's seams type their density and thickness; only the ratio path is left to its default
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "default: ratio path" in lines and "default" not in lines
+    run = guide_run()
+    del run["inputs"]["operations"][3]["density"]
+    status, blank = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, blank["id"], "pdf", lang="es")).splitlines()
+    assert "por defecto: densidad de puntada, razón desde" in lines

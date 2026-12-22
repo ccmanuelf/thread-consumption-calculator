@@ -5,6 +5,7 @@ import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
   IconClipboardList,
   IconClipboardText,
+  IconChevronRight,
   IconDeviceFloppy,
   IconEraser,
   IconPlus,
@@ -74,7 +75,8 @@ function defaultIn(entry: { value?: unknown, unit?: string } | undefined, unit: 
     return `${entry?.value ?? ''} ${entry?.unit ?? ''}`.trim()
   // Each unit's factor to millimetres: stitches per mm for a density, mm for a thickness.
   const converted = value * PER[entry.unit!]! / PER[unit]!
-  return `${Number(converted.toFixed(2)).toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US')} ${unit}`
+  // Three significant figures, so the default shown is the one the calculation uses (1 mm reads 0.0394 in, not 0.04).
+  return `${Number(converted.toPrecision(3)).toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6 })} ${unit}`
 }
 const densityDefault = (row: Row) => defaultIn(defaults.value.density, row.densityUnit)
 const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.thicknessUnit)
@@ -356,13 +358,13 @@ function pick(change: { path: string, other?: boolean }, value: string) {
   edited()
 }
 
-// "Fine-tune this seam" holds density, thickness and where the ratio comes from: folded, so a seam reads as its name,
-// stitch, length and count, and open by itself while any of them holds a value or a pasted value needs a look.
+// "Fine-tune this seam" holds density, thickness and where the ratio comes from: folded on every seam, the sample's
+// included, so a seam reads as its name, stitch, length and count. Its line says how many of them hold a value; it
+// opens by itself only when a pasted value needs a look, and stays as the user leaves it.
 const fineOpen = ref(new Set<number>())
-function fineHasValue(row: Line) {
-  return Boolean(row.density || row.thickness || row.path || pasteMessage(row, 'density') || pasteMessage(row, 'thickness'))
-}
-const isFineOpen = (row: Line) => fineOpen.value.has(row.id) || fineHasValue(row)
+const fineSet = (row: Line) => [row.density, row.thickness, row.path].filter(Boolean).length
+const fineNeedsLook = (row: Line) => Boolean(pasteMessage(row, 'density') || pasteMessage(row, 'thickness'))
+const isFineOpen = (row: Line) => fineOpen.value.has(row.id) || fineNeedsLook(row)
 function onFineToggle(row: Line, event: Event) {
   const open = (event.target as HTMLDetailsElement).open
   if (open)
@@ -553,7 +555,10 @@ function pasteMessage(row: Line, key: string) {
                 </div>
               </div>
               <details v-if="row.kind === 'seam'" class="fine" :open="isFineOpen(row)" data-testid="fine-tune" @toggle="onFineToggle(row, $event)">
-                <summary>{{ t('run.fineTune') }}</summary>
+                <summary>
+                  <IconChevronRight class="ic chev" aria-hidden="true" />
+                  <span>{{ t('run.fineTune') }}<span v-if="fineSet(row)" class="set" data-testid="fine-set"> · {{ t('run.fineSet', { n: fineSet(row) }, fineSet(row)) }}</span></span>
+                </summary>
                 <div class="fields">
                     <div class="f">
                       <label :for="fieldId(row, 'density')">{{ t('run.field.density') }}</label>
@@ -738,7 +743,11 @@ function pasteMessage(row: Line, key: string) {
 .legend.tip { margin-top: 10px; }
 .sub { font-size: 15px; margin: 18px 0 2px; }
 .fine { margin-top: 6px; }
-.fine summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; }
+.fine summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.fine summary::-webkit-details-marker { display: none; }
+.fine summary .chev { flex: none; transition: transform var(--duration-fast); }
+.fine[open] summary .chev { transform: rotate(90deg); }
+.fine summary .set { font-weight: 500; color: var(--foreground); }
 .fine summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .fine[open] summary { margin-bottom: 8px; }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
@@ -772,5 +781,10 @@ function pasteMessage(row: Line, key: string) {
   .panel { padding: 14px; border-radius: var(--radius); }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gbar { gap: 8px; padding-block: 8px 0; }
+}
+/* On a phone each field takes the row, so a default in grey and a long stitch class or ratio choice read whole. */
+@container (max-width: 480px) {
+  .fields, .fields.two { grid-template-columns: minmax(0, 1fr); }
+  .f.wide { grid-column: auto; }
 }
 </style>

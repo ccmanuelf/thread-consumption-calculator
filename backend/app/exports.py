@@ -411,7 +411,9 @@ def _row_conditions(results: dict[str, Any], lang: str) -> list[report_kit.Condi
             value = x["event_value"].format(count=_g(b.get("count", "")))
             live = K.live(x["event_value"], count=("events" + cs, None))
         estimated = bool(op.get("flags"))
-        tags = ([x["default"]] if defaulted else []) + ([x["estimate"]] if estimated else [])
+        # The tag names what took a default, so typed values beside it never read as defaults.
+        names = [x["value_names"].get(v["name"], v["name"]) for v in defaulted]
+        tags = ([f'{x["default"]}: {", ".join(names)}'] if names else []) + ([x["estimate"]] if estimated else [])
         rows.append(K.Condition(x["c_row"].format(row=op["row"], name=op["name"]), value, tags, warn=estimated,
                                 live=live))
     for k, line in enumerate(results["items"], start=1):
@@ -576,6 +578,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     at = local_time(saved["created_at"], tz)
     meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
                             units=x["units_metric"] if units == "metric" else x["units_us"])
+    if not order["name"]:
+        meta = meta.removeprefix(" · ")  # a blank order name leaves no stray separator
     words = K.Words(
         report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],
         conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_lead"],
@@ -715,8 +719,8 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         ws = sheets[section.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        about = f'{layout.title} · {layout.product}' if layout.product else layout.title
-        typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {about}')).font = muted
+        top_line = [x["section_of"].format(n=n, total=total), x["app"], layout.product, layout.title]
+        typed(ws, 1, 1, " · ".join(part for part in top_line if part)).font = muted
         ws.cell(2, 1, section.title).font = title_font
         # The cones question names the order's quantity, so it follows the Inputs sheet too.
         asks = None

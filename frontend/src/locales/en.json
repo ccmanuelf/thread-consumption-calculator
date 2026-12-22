@@ -131,7 +131,8 @@
     "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row.",
     "orderTitle": "The order",
     "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy. The product, if you name it, tells a reader of the report which garment the numbers are for.",
-    "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from"
+    "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from",
+    "fineSet": "1 value set | {n} values set"
   },
   "result": {
     "meta": "Result {id}, {name} · settings version {version} · {by} · {at}",
@@ -368,6 +369,10 @@
     },
     "event": {
       "value_m": "thread per event (m)"
+    },
+    "unit": {
+      "per garment": "per garment",
+      "garments": "garments"
     }
   }
 }

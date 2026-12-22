@@ -13,7 +13,7 @@ import { api, ApiError } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { useFolds } from '@/lib/folds'
-import { className, pathName } from '@/lib/names'
+import { changeName, className, pathName } from '@/lib/names'
 import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
@@ -27,6 +27,8 @@ const ids = computed(() => ({ math: props.mathId, items: `${props.mathId}-items`
 const fold = useFolds(() => Object.values(ids.value))
 
 const results = computed(() => props.view.results)
+// Thread items by id, so a changed setting reads by the item's name.
+const itemNames = computed(() => Object.fromEntries(results.value.items.map(line => [line.item, line.name])))
 const hasCosts = computed(() => results.value.items.some(line => line.cost))
 const num = (value: number, decimals: number) => shown(value, decimals, language.value)
 function len(meters: number, decimals = 2) {
@@ -259,13 +261,13 @@ async function approve(op: OperationResult) {
       <div v-if="results.one_run_changes?.length" data-testid="one-run-changes">
         <h4>{{ t('result.oneRunChanges') }}</h4>
         <ul class="wl">
-          <li v-for="change in results.one_run_changes" :key="change.path">{{ change.path }} = {{ change.value }}</li>
+          <li v-for="change in results.one_run_changes" :key="change.path">{{ changeName(change.path, itemNames, t, te) }}: {{ change.value }}</li>
         </ul>
       </div>
       <div v-if="results.settings_differences?.length" data-testid="differences">
         <h4>{{ t('result.differences') }}</h4>
         <ul class="wl">
-          <li v-for="d in results.settings_differences" :key="d.path">{{ d.path }}: {{ JSON.stringify(d.default) }} → {{ JSON.stringify(d.used) }}</li>
+          <li v-for="d in results.settings_differences" :key="d.path">{{ changeName(d.path, itemNames, t, te) }}: {{ JSON.stringify(d.default) }} → {{ JSON.stringify(d.used) }}</li>
         </ul>
       </div>
     </section>
