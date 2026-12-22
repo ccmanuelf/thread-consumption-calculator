@@ -117,3 +117,26 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     - Placeholders convert the default density and thickness into the row's unit; trace numbers print at most six
       decimals; Settings and Accounts show plain names, not keys; the tex label now reads as grams per 1,000 m;
       Spanish uses usted throughout.
+
+- **2026-12-20 — Separate review of the pre-push scan: six behaviour gaps fixed** (the pre-push scan pull request)
+  - Produced: a pre-push scan modelled on the embroidery calculator's, reading the working copy of tracked files.
+  - Wrong: a listed word in a file's path was printed; run from a subfolder it read almost nothing and reported clean;
+    a figure after a comma or period (`item,12.5`) was missed; a word committed and later removed, or only staged,
+    was not read; empty files and Finder files in the private folder blocked every push; files in the folder's
+    subfolders were not checked; and a scan that crashed exited as a hit.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent. Words in places are masked; git runs from the repository's top; the number guard
+    looks across a decimal point or thousands comma; the scan reads the staged copy and every line the commits since
+    the base add; empty files, dotfiles and Finder icons are skipped and subfolders read; a scan that cannot run exits
+    3. Each is pinned in `backend/tests/test_prepush_scan.py`, shown failing on the altered script.
+
+- **2026-12-22 — The pre-push scan reads a comma as a field boundary** (the pre-push scan pull request)
+  - Produced: a scan that skipped a listed figure right after a digit and a comma, as in a CSV row ("3,8712"), or
+    right before a comma and a digit ("8712,5"), since it read every such comma as a thousands comma.
+  - Wrong: a private figure in a CSV row would have left the machine with a clean scan.
+  - Caught by: the separate review of the same scan in the embroidery calculator.
+  - Decision: settled by the owner's word to fix the scan as in the embroidery calculator. A comma always ends a
+    field; a figure is skipped only when a digit, or a digit and a decimal point, comes right before it, or a digit
+    right after it. The cost is false alarms, never a figure the old pattern caught: a three-digit entry after a
+    thousands comma ("500" in "1,500"), any entry after a decimal comma, and a whole number before a decimal point
+    ("500" in "500.25"). The tests fail on the old pattern and pass on the new one.
