@@ -28,7 +28,7 @@ export interface Operation {
   looper_item?: string
 }
 
-export interface Inputs { order: { name?: string, quantity: number | null }, operations: Operation[] }
+export interface Inputs { order: { name?: string, product?: string, description?: string, quantity: number | null }, operations: Operation[] }
 export interface OneRunChange { path: string, value: number | string | null }
 
 export interface ItemLine {
@@ -82,7 +82,7 @@ export interface OperationResult {
 }
 
 export interface Results {
-  order: { name: string, quantity: number, quantity_source: string, unit: string }
+  order: { name: string, product?: string, description?: string, quantity: number, quantity_source: string, unit: string }
   operations: OperationResult[]
   positions_total_m: Record<string, number>
   net_per_garment_m: number

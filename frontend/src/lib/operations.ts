@@ -3,6 +3,9 @@
 
 import type { Inputs, Measure, Operation } from '@/api'
 
+/** What the numbers are for: the product or style, and a line describing it. Optional, never calculated with. */
+export interface About { product: string, description: string }
+
 export type RatioPath = '' | 'parametric' | 'table' | 'measured'
 export type MeasuredMethod = 'ratio' | 'unravel' | 'weighing' | 'library'
 
@@ -140,16 +143,21 @@ export function toOperation(row: Row): Operation {
   return op
 }
 
-export function toInputs(name: string, quantity: string, rows: Row[]): Inputs {
+export function toInputs(name: string, quantity: string, rows: Row[], about: About = { product: '', description: '' }): Inputs {
   return {
-    order: { name: name.trim() || undefined, quantity: numberOf(quantity) },
+    order: {
+      name: name.trim() || undefined,
+      product: about.product.trim() || undefined,
+      description: about.description.trim() || undefined,
+      quantity: numberOf(quantity),
+    },
     operations: rows.map(toOperation),
   }
 }
 
 const text = (value: unknown) => (value === null || value === undefined ? '' : String(value))
 
-export function fromInputs(inputs: Inputs, fallback: Row): { name: string, quantity: string, rows: Row[] } {
+export function fromInputs(inputs: Inputs, fallback: Row): { name: string, quantity: string, rows: Row[], about: About } {
   const rows = inputs.operations.map((op) => {
     const row: Row = { ...fallback, kind: op.kind }
     row.name = text(op.name)
@@ -185,7 +193,8 @@ export function fromInputs(inputs: Inputs, fallback: Row): { name: string, quant
     }
     return row
   })
-  return { name: text(inputs.order?.name), quantity: text(inputs.order?.quantity), rows }
+  const about = { product: text(inputs.order?.product), description: text(inputs.order?.description) }
+  return { name: text(inputs.order?.name), quantity: text(inputs.order?.quantity), rows, about }
 }
 
 // Fields with text that is not a number. They are named before anything is sent, so the run never reads them as
@@ -220,7 +229,8 @@ export const SAMPLE_ITEM = 'spun-polyester-63'
 export const SAMPLE_CLASSES = ['503', '504', '514', '516'] as const
 
 export function sampleOrder(make: (kind: Row['kind']) => Row, catalogIds: string[],
-  words: { order: string, row: (stitchClass: string) => string }): { name: string, quantity: string, rows: Row[] } {
+  words: { order: string, row: (stitchClass: string) => string, product?: string, description?: string }):
+  { name: string, quantity: string, rows: Row[], about: About } {
   const item = catalogIds.includes(SAMPLE_ITEM) ? SAMPLE_ITEM : ''
   const rows = SAMPLE_CLASSES.map((stitchClass) => {
     const name = words.row(stitchClass)
@@ -230,7 +240,7 @@ export function sampleOrder(make: (kind: Row['kind']) => Row, catalogIds: string
       Object.assign(row, { needleItem: item, looperItem: item })
     return row
   })
-  return { name: words.order, quantity: '', rows }
+  return { name: words.order, quantity: '', rows, about: { product: words.product ?? '', description: words.description ?? '' } }
 }
 
 /** The one input a seam cannot run without: its length. Every other field falls back to a default the result names. */
@@ -244,8 +254,8 @@ export function readyToRun(quantity: string, rows: Row[]): boolean {
 }
 
 /** Nothing typed yet: no name, no quantity, no row with anything in it but its defaults. */
-export function isBlankOrder(name: string, quantity: string, rows: Row[]): boolean {
-  return !name.trim() && !quantity.trim()
+export function isBlankOrder(name: string, quantity: string, rows: Row[], about: About = { product: '', description: '' }): boolean {
+  return !name.trim() && !quantity.trim() && !about.product.trim() && !about.description.trim()
     && rows.every(row => row.kind === 'seam' && !row.name.trim() && !row.length.trim() && !row.count.trim()
       && !row.density.trim() && !row.thickness.trim() && !row.stitchClass && !row.machine)
 }

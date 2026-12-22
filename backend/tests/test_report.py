@@ -213,3 +213,48 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
         meters = item["per_order_m"] if units == "metric" else item["per_order_m"] / 0.9144
         assert items.cell(k, 3).value == pytest.approx(meters, rel=1e-9)
         assert items.cell(k, 6).value == item["cones_to_buy"]
+
+
+def named_run() -> dict[str, Any]:
+    run = guide_run()
+    run["inputs"]["order"].update({"product": "Example jeans, style 1001", "description": "Example fabric, sizes 28 to 40"})
+    return run
+
+
+def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: tuple[str, int]) -> None:
+    client = Client(server)
+    status, result = client.json("POST", "/api/runs", named_run())
+    assert status == 200
+    assert result["results"]["order"]["product"] == "Example jeans, style 1001"
+    subject = "Product: Example jeans, style 1001 · Example fabric, sizes 28 to 40"
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    # The product line sits under the order's title, ahead of the first answer
+    assert subject in lines
+    assert lines.index(subject) < lines.index("Thread per garment (BOM)")
+    # Each section's running footer names the product too, so a loose page still says what it is about
+    assert any("Example order 1 · Example jeans, style 1001" in line for line in lines[lines.index(subject) + 1:])
+    spanish = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
+    assert "Producto: Example jeans, style 1001 · Example fabric, sizes 28 to 40" in spanish
+    csv = export(client, result["id"], "csv").decode("utf-8-sig")
+    assert "Product,\"Example jeans, style 1001\"" in csv and "Description,\"Example fabric, sizes 28 to 40\"" in csv
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    summary = book.worksheets[0]
+    assert summary.cell(4, 1).value == subject
+    section_heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert section_heads and all(head.endswith("Example order 1 · Example jeans, style 1001") for head in section_heads)
+
+
+def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
+    client, result = saved
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "Product: not named in the order" in lines
+    summary = load_workbook(io.BytesIO(export(client, result["id"], "xlsx"))).worksheets[0]
+    assert summary.cell(4, 1).value == "Product: not named in the order"
+
+
+def test_a_product_name_past_its_limit_stops_the_run_and_names_it(server: tuple[str, int]) -> None:
+    run = named_run()
+    run["inputs"]["order"]["product"] = "x" * 121
+    status, body = Client(server).json("POST", "/api/runs", run)
+    assert status == 422
+    assert any("Product or style" in problem for problem in body["detail"])

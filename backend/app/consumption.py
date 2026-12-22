@@ -24,6 +24,8 @@ SHARE_SUM_TOLERANCE = 0.01
 # No length, count, quantity or setting is larger than this. A guard against absurd input, not a spec value.
 MAX_NUMBER = 1e9
 MAX_ORDER_NAME = 120  # a guard against absurd input, not a spec value
+MAX_PRODUCT = 120  # the product or style the order is for, same guard
+MAX_DESCRIPTION = 240  # a line describing the garment, same guard
 
 
 class RunError(Exception):
@@ -614,6 +616,18 @@ class Calculator:
         if not isinstance(order_name, str) or len(order_name) > MAX_ORDER_NAME:
             problems.append(f"Order name must be text of at most {MAX_ORDER_NAME} characters")
             order_name = ""
+        # What the numbers are for, so a reader who did not fill the data knows the garment: optional text, carried
+        # into the result and every report as typed, never used in the calculation.
+        about: dict[str, str] = {}
+        for key, label, limit in (("product", "Product or style", MAX_PRODUCT),
+                                  ("description", "Product description", MAX_DESCRIPTION)):
+            text = order.get(key)
+            if text is None:
+                text = ""
+            if not isinstance(text, str) or len(text) > limit:
+                problems.append(f"{label} must be text of at most {limit} characters")
+                text = ""
+            about[key] = text.strip()
         quantity_raw = order.get("quantity")
         quantity = _number(problems, "Order quantity",
                            self.d["order_quantity"]["value"] if quantity_raw is None else quantity_raw)
@@ -698,7 +712,7 @@ class Calculator:
         per_garment_total = sum(line["per_garment_m"] for line in items_out)
         warnings = [{"row": op.row, "name": op.name, "flag": flag} for op in ops for flag in op.flags]
         return {
-            "order": {"name": order_name.strip(), "quantity": quantity,
+            "order": {"name": order_name.strip(), **about, "quantity": quantity,
                       "quantity_source": "default" if quantity_raw is None else "entered", "unit": "garments"},
             "operations": [
                 {"row": op.row, "name": op.name, "kind": op.kind, "stitch_class": op.stitch_class, "path": op.path,

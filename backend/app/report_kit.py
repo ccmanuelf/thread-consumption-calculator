@@ -210,6 +210,10 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
+    # What the numbers are for: a line under the title on the cover ("Product: ..."), and the product's short name,
+    # which every section's footer repeats after the result's name, so a printed page still says what it is about.
+    subject: str = ""
+    product: str = ""
     # A table on the cover, under the answers (a bill of materials, say), so the cover carries it.
     cover_table: Table | None = None
     # The math behind every number, after the sections and before the full tables (the caller leaves each section's
@@ -324,6 +328,10 @@ class _Draw:
         pdf.ln(3)
         self.font("Display", "", 15)
         pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
+        if r.subject:
+            self.font("Sans", "B", 11, INK)
+            pdf.multi_cell(0, 5.6, r.subject, new_x="LMARGIN", new_y="NEXT", align="L")
+            pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
         pdf.ln(6)
@@ -408,7 +416,8 @@ class _Draw:
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
         # Which section, of which report, sits in the footer, so a printed section still says where it came from.
-        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {self.r.title}'
+        about = f'{self.r.title} · {self.r.product}' if self.r.product else self.r.title
+        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {about}'
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)

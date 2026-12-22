@@ -52,6 +52,8 @@ WORDS = {
         "math_all_lead": "Every step, in the order the calculation works it out. Each formula names every value and "
                          "brackets every group, then repeats with this run's numbers.",
         "bom_table": "Bill of materials: thread per garment", "color": "Color", "size": "Thread size (tex)",
+        "product_line": "Product: {product}", "no_product": "Product: not named in the order",
+        "product": "Product", "description": "Description",
         "footer": "Thread consumption calculator · By Manuel Campos · Page {n}",
         "meta": "{result} · Saved by {by}, {at} · Settings version {version} · {units}",
         "units_us": "Yards and pounds", "units_metric": "Meters and grams",
@@ -126,6 +128,8 @@ WORDS = {
         "math_all_lead": "Cada paso, en el orden en que se resuelve el cálculo. Cada fórmula nombra cada valor y "
                          "encierra cada grupo, y luego se repite con los números de esta corrida.",
         "bom_table": "Lista de materiales: hilo por prenda", "color": "Color", "size": "Calibre del hilo (tex)",
+        "product_line": "Producto: {product}", "no_product": "Producto: no se nombró en la orden",
+        "product": "Producto", "description": "Descripción",
         "footer": "Calculadora de consumo de hilo · Por Manuel Campos · Página {n}",
         "meta": "{result} · Guardado por {by}, {at} · Versión de ajustes {version} · {units}",
         "units_us": "Yardas y libras", "units_metric": "Metros y gramos",
@@ -314,6 +318,16 @@ def warning_table(results: dict[str, Any]) -> list[list[str]]:
 
 
 # ----------------------------------------------------------------------------------------------- CSV
+def subject_line(order: dict[str, Any], lang: str) -> str:
+    """What the numbers are for, as typed: "Product: <product> · <description>", or a plain note that the order names
+    none (a result saved before the product fields reads the same)."""
+    x = WORDS[lang]
+    product, description = (order.get("product") or "").strip(), (order.get("description") or "").strip()
+    if not product and not description:
+        return x["no_product"]
+    return x["product_line"].format(product=" · ".join(part for part in (product, description) if part))
+
+
 def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = None) -> list[tuple[str, str]]:
     """The lines above the tables. A changed cost setting is listed only for PowerUser and Admin."""
     x = WORDS[lang]
@@ -324,6 +338,7 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
                        for d in saved["results"].get("settings_differences", [])
                        if _shown(d["path"], with_costs)) or x["none"]
     return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
+            (x["product"], order.get("product") or ""), (x["description"], order.get("description") or ""),
             (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
             (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
             (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]
@@ -577,6 +592,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
         K.Table(x["warnings_table"], [x["row"], x["message"]], warning_table(results) or [[x["none"], ""]], [40, 130]),
     ]
     return K.Report(x["app"], order["name"], meta, words, cover, defaults_used(results, lang), sections, appendix,
+                    subject=subject_line(order, lang), product=(order.get("product") or "").strip(),
                     cover_table=bom, math=math_steps, math_title=x["math_all"], math_lead=x["math_all_lead"])
 
 
@@ -698,7 +714,8 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         ws = sheets[section.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {layout.title}')).font = muted
+        about = f'{layout.title} · {layout.product}' if layout.product else layout.title
+        typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {about}')).font = muted
         ws.cell(2, 1, section.title).font = title_font
         # The cones question names the order's quantity, so it follows the Inputs sheet too.
         asks = None
@@ -856,6 +873,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
     ws.cell(1, 1, x["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
     typed(ws, 2, 1, (layout.title)).font = Font(name=display, bold=True, size=14, color=K.INK)
     typed(ws, 3, 1, (layout.meta)).font = muted
+    typed(ws, 4, 1, layout.subject).font = Font(name=sans, bold=True, size=12, color=K.INK)
     ws.cell(5, 1, x["answers"]).font = heading
     header_row(ws, 6, [x["answer"], x["value"], x["unit"], x["detail"], x["go_to_sheet"]])
     keys = [s.key for s in layout.sections]

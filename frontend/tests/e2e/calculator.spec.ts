@@ -72,6 +72,9 @@ test('a new person meets the sample order with its note, and any change makes it
   await expect(page.getByTestId('sample-note')).toContainText('Based on a published study')
   await expect(page.getByTestId('answer-value')).toBeVisible()
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
+  // The sample names its own made-up product, so the answer says what the numbers are for
+  await expect(page.locator('#run-product')).toHaveValue('Denim jeans, sample style')
+  await expect(page.getByTestId('answer-product')).toContainText('For: Denim jeans, sample style')
 
   await field(row(page, 1), 'length').fill('12')
   await expect(page.getByTestId('sample-note')).toContainText('The system is configurable')
@@ -209,6 +212,10 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   await startEmpty(page)
   await typeTheGuideExample(page)
   await expect(page.getByTestId('answer-value')).toHaveText('0.997')
+  await expect(page.getByTestId('answer-product')).toHaveText('For: product not named in the order')
+  await page.locator('#run-product').fill('Example jeans, style 1001')
+  await page.locator('#run-description').fill('Example fabric')
+  await expect(page.getByTestId('answer-product')).toHaveText('For: Example jeans, style 1001 · Example fabric')
   await page.getByTestId('save').click()
   const exports = page.getByTestId('exports')
   await expect(exports).toBeVisible()
@@ -227,6 +234,7 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   expect((await pdf!.body()).subarray(0, 5).toString()).toBe('%PDF-')
   expect((await xlsx!.body()).subarray(0, 2).toString()).toBe('PK')
   expect(await csv!.text()).toContain('Example order 1')
+  expect(await csv!.text()).toContain('Example jeans, style 1001')
   const handoff = await json!.json()
   expect(handoff.conventions_version).toBe('1.3')
   expect(handoff.order).toEqual({ name: 'Example order 1', quantity: 1200, unit: 'pieces' })
