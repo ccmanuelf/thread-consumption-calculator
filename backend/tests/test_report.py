@@ -324,7 +324,7 @@ def test_the_default_tag_names_only_what_took_a_default(saved, server: tuple[str
     client, result = saved
     # The guide's seams type their density and thickness; only the ratio path is left to its default
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
-    assert "default: ratio path" in lines and "default" not in lines
+    assert "default: ratio from" in lines and "default" not in lines
     run = guide_run()
     del run["inputs"]["operations"][3]["density"]
     status, blank = client.json("POST", "/api/runs", run)
@@ -463,6 +463,62 @@ def test_every_table_sets_its_headings_at_one_size_and_full_size_where_they_fit(
     # The full tables' headings, at their column widths (in mm of the 180 mm text width).
     columns = [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"], x["cones_up"],
                x["waste"]]
-    widths = [w * pdf.epw / 170 for w in [36, 24, 26, 26, 18, 20, 20]]
+    widths = [w * pdf.epw / 170 for w in [34, 24, 26, 26, 18, 20, 22]]
     sizes = [word_size(pdf, c, w - 2 - 2 * pdf.c_margin, "B", 8.3) for c, w in zip(columns, widths, strict=True)]
     assert sizes == [8.3] * len(sizes)
+
+
+def test_the_report_names_the_ratio_path_as_the_screen_does(saved) -> None:
+    # The screen heads the column "Ratio from"; the PDF's rows table and its default tag say the same.
+    client, result = saved
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "Ratio from" in lines
+    assert not any("ratio path" in line.lower() for line in lines)
+
+
+def test_the_spanish_waste_heading_sets_on_one_line(saved) -> None:
+    # The items table's waste column is wide enough for "Desperdicio %" whole, so the "%" never wraps alone.
+    client, result = saved
+    lines = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
+    assert "Desperdicio %" in lines
+    assert "%" not in lines
+
+
+def test_a_weight_too_small_for_its_places_reads_in_three_significant_figures(server: tuple[str, int]) -> None:
+    # One 2 cm lockstitch on one garment: every weight is far below 0.0001 lb, and none may read as zero.
+    client = Client(server)
+    run = guide_run()
+    run["inputs"]["order"]["quantity"] = 1
+    run["inputs"]["operations"] = [dict(run["inputs"]["operations"][3], length={"value": 2, "unit": "cm"})]
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    text = pdf_text(export(client, result["id"], "pdf", units="us"))
+    assert not re.search(r"(?<![\d.])0\.0+(?![\d])", text.replace(",", ""))
+
+
+def test_the_number_helper_keeps_its_places_unless_they_would_hide_the_figure() -> None:
+    from app.exports import _num
+    assert _num(0.6587, 4) == "0.6587"
+    assert _num(12101.07, 2) == "12,101.07"
+    assert _num(0, 4) == "0.0000"
+    assert _num(0.00000441, 4) == "0.00000441"
+    assert _num(0.00004, 4) == "0.0000400"
+
+
+def test_the_spanish_csv_names_paths_and_sources_in_spanish(saved) -> None:
+    client, result = saved
+    rows = export(client, result["id"], "csv", lang="es").decode("utf-8-sig").splitlines()
+    items = rows[rows.index(next(r for r in rows if r.startswith("Hilo,"))) + 1]
+    assert items.endswith(",ingresado")
+    assert any(r.startswith("1,Seam 514,514,calculada de la puntada,") for r in rows)
+    assert not any("parametric" in r or r.endswith(",entered") for r in rows)
+
+
+def test_the_exports_name_each_source_as_the_page_does() -> None:
+    # The CSV's words for where a value came from are the page's own words (case aside), in both languages.
+    import json
+    from app.exports import WORDS
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+    for lang in ("en", "es"):
+        page = json.loads((locales / f"{lang}.json").read_text(encoding="utf-8"))["sources"]
+        assert {k: v.lower() for k, v in page.items()} == WORDS[lang]["source_names"], lang

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from datetime import datetime
 from typing import Any
@@ -90,7 +91,7 @@ WORDS = {
         "items_table": "Thread items", "ops_table": "Rows", "settings_table": "Settings this run changed",
         "warnings_table": "Warnings", "item": "Thread item", "per_garment": "Per garment", "per_order": "Per order",
         "weight_order": "Weight per order", "cones_exact": "Cones (exact)", "cones_up": "Cones to buy",
-        "waste": "Waste %", "row": "Row", "operation": "Operation", "class": "Class", "path": "Ratio path",
+        "waste": "Waste %", "row": "Row", "operation": "Operation", "class": "Class", "path": "Ratio from",
         "ratio": "Ratio", "net_garment": "Net per garment", "setting": "Setting", "default_value": "Default",
         "used": "Used", "one_run": "{value} (this run only)", "message": "Message", "none": "None",
         "inputs_sheet": "Inputs", "inputs_lead": "The named cells every formula starts from.",
@@ -102,7 +103,7 @@ WORDS = {
         "row_value": "Row {row}, {name}",
         "value_names": {"stitch class": "stitch class", "count per garment": "count per garment",
                         "stitch density": "stitch density", "material thickness": "material thickness",
-                        "ratio path": "ratio path", "ratio": "ratio"},
+                        "ratio path": "ratio from", "ratio": "ratio"},
         "setting_names": {"stitch_class": "Stitch class", "density": "Stitch density",
                           "thickness": "Material thickness", "ratio_path": "Ratio from", "ratio_table": "Ratio table",
                           "count": "Count per garment", "order_quantity": "Order quantity",
@@ -115,6 +116,9 @@ WORDS = {
                         "value_m": "thread per event (m)"},
         "path_names": {"parametric": "calculated from the stitch", "table": "thread maker's table",
                        "measured": "measured"},
+        "source_names": {"entered": "entered", "default": "default", "table": "published data",
+                         "derived": "derived", "measured": "measured", "mapped": "mapped to the nearest class",
+                         "estimated": "estimated"},
         "result": "Saved result", "order": "Order", "quantity": "Quantity", "settings": "Settings version",
         "by": "Saved by", "at": "Saved at", "source": "Source", "cost_col": "Cost", "changes": "One-run changes",
         "differences": "Settings that differ from the defaults", "garments": "garments",
@@ -205,6 +209,9 @@ WORDS = {
                         "value_m": "hilo por evento (m)"},
         "path_names": {"parametric": "calculada de la puntada", "table": "tabla del fabricante de hilo",
                        "measured": "medida"},
+        "source_names": {"entered": "ingresado", "default": "por defecto", "table": "datos publicados",
+                         "derived": "derivado", "measured": "medido", "mapped": "asignado a la clase más cercana",
+                         "estimated": "estimado"},
         "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad", "settings": "Versión de ajustes",
         "by": "Guardado por", "at": "Guardado el", "source": "Fuente", "cost_col": "Costo",
         "changes": "Cambios de una corrida", "differences": "Ajustes distintos de los valores por defecto",
@@ -229,6 +236,10 @@ FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 # ----------------------------------------------------------------------------------------------- shared helpers
 def _num(value: float, places: int) -> str:
+    """A number at its usual places; one too small to show there reads in three significant figures instead, so a
+    figure that is not zero never reads as zero (0.00000441 lb, not 0.0000 lb)."""
+    if value and round(value, places) == 0:
+        places = 2 - math.floor(math.log10(abs(value)))
     return f"{value:,.{places}f}"
 
 
@@ -415,12 +426,12 @@ def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: s
         if has_cost:
             cost = line.get("cost") or {}
             row += [f'{cost["per_garment"]:.4f}' if cost else "", f'{cost["cones_to_buy"]:.2f}' if cost else ""]
-        write(row + [line["source"]])
+        write(row + [x["source_names"].get(line["source"], line["source"])])
     write([])
     write([x["ops_table"]])
     write([x["row"], x["operation"], x["class"], x["path"], x["ratio"], f'{x["net_garment"]} ({lu})'])
     for op in results["operations"]:
-        write([op["row"], op["name"], op.get("stitch_class") or "", op["path"],
+        write([op["row"], op["name"], op.get("stitch_class") or "", x["path_names"].get(op["path"], op["path"]),
                f'{op["ratio"]:.4f}' if op.get("ratio") else "", f'{_length(op["net_m"], units):.4f}'])
     write([])
     write([x["warnings_table"]])
@@ -632,7 +643,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     appendix = [
         K.Table(x["items_table"], [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"],
                                    x["cones_up"], x["waste"]], item_table(results, units),
-                [36, 24, 26, 26, 18, 20, 20], {1, 2, 3, 4, 5, 6}),
+                [34, 24, 26, 26, 18, 20, 22], {1, 2, 3, 4, 5, 6}),
         K.Table(x["ops_table"], [x["row"], x["operation"], x["class"], x["path"], x["ratio"], x["net_garment"]],
                 operation_table(results, units, lang), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
         K.Table(x["settings_table"], [x["setting"], x["default_value"], x["used"]],

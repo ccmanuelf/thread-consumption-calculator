@@ -140,3 +140,13 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     right after it. The cost is false alarms, never a figure the old pattern caught: a three-digit entry after a
     thousands comma ("500" in "1,500"), any entry after a decimal comma, and a whole number before a decimal point
     ("500" in "500.25"). The tests fail on the old pattern and pass on the new one.
+
+- **2026-12-22 — Where a value came from says only what the code knows** (the logo pull request)
+  - Produced: words for each value's source that claimed more than the code: "Matched by name" for a special
+    machine mapped to its nearest stitch class, "Published table" for a ratio calculated from published
+    coefficients, "Calculated" for a derived ratio (the same word as the parametric path), and "Typed in" for the
+    seed catalog's items, which nobody typed.
+  - Wrong: each was a label the code does not make true.
+  - Caught by: the separate review.
+  - Decision: settled by the agent: "Mapped to the nearest class", "Published data", "Derived" and "Entered" (with
+    Spanish to match), and a test that keeps the CSV's words and the page's words the same.

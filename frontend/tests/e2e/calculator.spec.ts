@@ -493,3 +493,17 @@ test('a one-run stitch class goes as text and is taken', async ({ page }) => {
   await expect(page.getByTestId('one-run-changes')).toContainText('Stitch class: 401')
   await expect(page.getByTestId('problems')).toHaveCount(0)
 })
+
+test('the operations table names where each ratio came from in the page language', async ({ page }) => {
+  await open(page)
+  await toSample(page)
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await page.getByTestId('ops-section').getByTestId('fold-toggle').click()
+  const sources = page.getByTestId('operations').locator('tr[data-row] td:last-child')
+  await expect(sources.first()).toBeVisible()
+  const words = await sources.allInnerTexts()
+  const spanish = ['Ingresado', 'Por defecto', 'Datos publicados', 'Derivado', 'Medido', 'Asignado a la clase más cercana', 'Estimado']
+  expect(words.length).toBeGreaterThan(0)
+  for (const word of words)
+    expect(spanish).toContain(word.trim())
+})

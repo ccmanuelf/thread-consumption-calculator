@@ -13,7 +13,7 @@ import { api, ApiError } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { useFolds } from '@/lib/folds'
-import { changeName, className, pathName } from '@/lib/names'
+import { changeName, className, pathName, sourceName } from '@/lib/names'
 import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
@@ -232,7 +232,7 @@ async function approve(op: OperationResult) {
                 <td class="r num">{{ len(op.positions.needle ?? 0, 4) }}</td>
                 <td class="r num">{{ len(op.positions.looper ?? 0, 4) }}</td>
                 <td class="r num">{{ len(op.positions.cover ?? 0, 4) }}</td>
-                <td>{{ sourceOf(op) }}</td>
+                <td>{{ sourceName(sourceOf(op), t, te) }}</td>
               </tr>
               <tr class="sub">
                 <td />
@@ -244,7 +244,7 @@ async function approve(op: OperationResult) {
                     <summary>{{ t('result.trace') }}</summary>
                     <ul class="vals">
                       <li v-for="entry in op.values" :key="entry.name">
-                        {{ entry.name }}: {{ valueText(entry) }} {{ entry.unit }} · {{ entry.source }}<template v-if="entry.table"> · {{ entry.table }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
+                        {{ entry.name }}: {{ valueText(entry) }} {{ entry.unit }} · {{ sourceName(entry.source, t, te) }}<template v-if="entry.table"> · {{ entry.table }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
                       </li>
                     </ul>
                   </details>

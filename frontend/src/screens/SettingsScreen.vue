@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, ApiError } from '@/api'
 import { language } from '@/i18n'
-import { defaultName } from '@/lib/names'
+import { defaultName, sourceName } from '@/lib/names'
 import { numberOf } from '@/lib/operations'
 
 const props = defineProps<{ answer: SettingsAnswer }>()
@@ -135,7 +135,7 @@ async function save() {
               <td class="px-2 py-1"><Input :model-value="text(item.waste_percent)" :disabled="!editable" class="w-20" :aria-label="t('settings.fieldOf', { field: t('settings.col.waste'), row: Number(index) + 1 })" @update:model-value="setNumber(item, 'waste_percent', $event)" /></td>
               <td class="px-2 py-1"><Input :model-value="text(item.cone_length_m)" :disabled="!editable" class="w-24" :aria-label="t('settings.fieldOf', { field: t('settings.col.cone'), row: Number(index) + 1 })" @update:model-value="setNumber(item, 'cone_length_m', $event)" /></td>
               <td v-if="showsPrices" class="px-2 py-1"><Input :model-value="text(item.cone_price)" :disabled="!editable" class="w-24" :aria-label="t('settings.fieldOf', { field: t('settings.col.price'), row: Number(index) + 1 })" @update:model-value="setNumber(item, 'cone_price', $event)" /></td>
-              <td class="px-2 py-1">{{ item.source }}</td>
+              <td class="px-2 py-1">{{ sourceName(item.source, t, te) }}</td>
               <td v-if="editable" class="px-2 py-1">
                 <Button size="sm" variant="ghost" @click="draft.catalog.splice(index, 1)">
                   {{ t('settings.remove') }}
@@ -172,7 +172,7 @@ async function save() {
               <td class="px-2 py-1"><Input :model-value="text(event.value_m)" :disabled="!editable" class="w-24" :aria-label="t('settings.fieldOf', { field: t('settings.col.perEvent'), row: Number(index) + 1 })" @update:model-value="setNumber(event, 'value_m', $event)" /></td>
               <td class="px-2 py-1"><Input :model-value="text(event.needle)" :disabled="!editable" class="w-20" :aria-label="t('settings.fieldOf', { field: t('settings.col.needle'), row: Number(index) + 1 })" @update:model-value="setNumber(event, 'needle', $event)" /></td>
               <td class="px-2 py-1"><Input :model-value="text(event.bobbin)" :disabled="!editable" class="w-20" :aria-label="t('settings.fieldOf', { field: t('settings.col.bobbin'), row: Number(index) + 1 })" @update:model-value="setNumber(event, 'bobbin', $event)" /></td>
-              <td class="px-2 py-1">{{ event.source }}</td>
+              <td class="px-2 py-1">{{ sourceName(event.source, t, te) }}</td>
               <td class="px-2 py-1">{{ event.note }}</td>
             </tr>
           </tbody>

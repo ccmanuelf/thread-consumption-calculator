@@ -195,6 +195,7 @@ drawstring exit 0.68 (all 50/50).
 | AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
 | AC19 | The math, the operations table and the thread-per-item table start folded on the run and saved screens; each opens and closes with its own button, by mouse or keyboard, which reports its state (`aria-expanded`) and names its section; warnings and what the run changed stay in view; a ratio waiting for approval opens the operations table; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC20 | 【M】 (Dec 22, the owner's picks) The answer leads with the thread per garment by weight, all thread items together (the BOM figure, pounds or grams), with one line per thread item and the order's weight under it; the answer card shows no cones to buy, which stay in the Thread to buy panel and the per-item table; the operations come before the order quantity; a stitch class reads by its name with its code beside it and the ratio paths in words; density, thickness and the ratio path sit under Fine-tune this seam, folded on every seam until opened, its line counting the values set; a one-run change picks its setting by its plain name (a thread item or event first, then which of its values), with any other setting still reachable by its path; no number changes | e2e `calculator.spec.ts` |
+| AC21 | 【M】 (Dec 22, the owner's picks) The app shows its own logo, a thread spool beside a needle on a berry tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon), one of a family of four, one per calculator: beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend at `/logo.svg`; no number changes | e2e `shell.spec.ts` |
 
 ## Known-answer checks
 
@@ -290,7 +291,9 @@ None.
 Approved on 2026-12-16 by the owner's go to build. Changes after approval: this copy leaves out the alternatives the
 owner did not pick and values that live only in the private check. On 2026-12-22 the owner picked the calculator's
 own face (AC17 and AC20, and `docs/SETTLED.md` › *Settled in the Dec 22 face*), and asked that page 1 name the
-product the numbers are for; no formula or known answer changed.
+product the numbers are for; no formula or known answer changed. The same day the owner asked for a logo for each calculator,
+shown "Everywhere", and approved this drawing and its color ("the other three are approved", with the harness
+calculator's pick) (AC21).
 
 ## Sources
 

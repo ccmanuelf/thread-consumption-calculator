@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeName, className, defaultName, pathName, settingTargets, targetOf } from '@/lib/names'
+import { changeName, className, defaultName, pathName, settingTargets, sourceName, targetOf } from '@/lib/names'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
 
@@ -15,6 +15,16 @@ describe('plain names for codes', () => {
   it('names a stitch class with its code beside it, and leaves an unknown code as it is', () => {
     expect(className('514', t, te)).toBe('Over-edge, 4 threads (514)')
     expect(className('999', t, te)).toBe('999')
+  })
+
+  it('names where a value came from in words, in both languages, and leaves an unknown one as it is', () => {
+    expect(sourceName('table', t, te)).toBe('Published data')
+    expect(sourceName('entered', t, te)).toBe('Entered')
+    expect(sourceName('mapped', t, te)).toBe('Mapped to the nearest class')
+    expect(sourceName('derived', t, te)).toBe('Derived')
+    expect(sourceName('somewhere', t, te)).toBe('somewhere')
+    const esLookup = (key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], es)
+    expect(sourceName('table', key => String(esLookup(key)), key => typeof esLookup(key) === 'string')).toBe('Datos publicados')
   })
 
   it('names a ratio path in words, and leaves an unknown one as it is', () => {

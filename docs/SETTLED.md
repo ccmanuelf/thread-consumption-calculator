@@ -3,7 +3,7 @@
 The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
 finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
 exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
-Dec 19, 2026.
+Dec 22, 2026.
 
 ## Method and values
 
@@ -99,7 +99,7 @@ Dec 19, 2026.
    a bar under 1 mm draws square and at least a hairline tall, so a small value never draws as spikes; a blank order
    name or product leaves no stray separator; a section's footer puts the product before the order's name and gets
    the room the page number leaves, so a long order name is what gets cut; the "default" tag names what took a
-   default ("default: ratio path"); number headings align with their numbers; the fold carries an arrow and starts
+   default ("default: ratio from"); number headings align with their numbers; the fold carries an arrow and starts
    folded on every seam; on a phone each field takes the row; a converted default shows three significant figures
    (0.0394 in); a run's changed settings read in the list's plain words, and a default's unit reads in Spanish.
    The Mac recheck found five more (the owner said fix all five): a one-run change keeps its setting's type, so a
@@ -120,7 +120,18 @@ Dec 19, 2026.
    is fluid down to 320 px; a typed path's inner steps read in Spanish too; a one-run change equal to its default
    still shows that default; the units switch shows once at every width; and a table's headings share one size, with
    the waste column widened so "Desperdicio %" sets at full size.
+9. Each calculator carries its own logo, one family of four in distinct colors (the owner's pick of Dec 22,
+   "Everywhere"): this one is a thread spool beside a needle on a berry tile, in `frontend/public/logo.svg`, shown
+   beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon (AC21). The app's
+   name always shows beside or near it, so screen readers skip the mark.
+10. The fourth recheck found four small points (the owner said fix them in the logo's pull request): the items
+   table's waste column is wide enough for "Desperdicio %" on one line; the report calls the ratio path "Ratio from"
+   as the screen does; where a value came from (typed in, a published table, measured...) reads in the page's
+   language on the screen and in the CSV, whose rows also name the ratio path in words; and in the PDF report a weight
+   too small for its usual places reads in three significant figures, so it no longer shows as zero there.
 
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.
+- A weight too small for four places still reads 0.0000 in the CSV, the XLSX and the screen's per-order column; only
+  the PDF reads it in three significant figures (Dec 22). Found in review; the owner's recheck named the PDF.
