@@ -432,12 +432,12 @@
     }
   },
   "sources": {
-    "entered": "Typed in",
+    "entered": "Entered",
     "default": "Default",
-    "table": "Published table",
-    "derived": "Calculated",
+    "table": "Published data",
+    "derived": "Derived",
     "measured": "Measured",
-    "mapped": "Matched by name",
+    "mapped": "Mapped to the nearest class",
     "estimated": "Estimated"
   }
 }

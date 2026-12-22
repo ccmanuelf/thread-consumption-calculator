@@ -432,12 +432,12 @@
     }
   },
   "sources": {
-    "entered": "Escrito",
+    "entered": "Ingresado",
     "default": "Por defecto",
-    "table": "Tabla publicada",
-    "derived": "Calculado",
+    "table": "Datos publicados",
+    "derived": "Derivado",
     "measured": "Medido",
-    "mapped": "Asignado por nombre",
+    "mapped": "Asignado a la clase más cercana",
     "estimated": "Estimado"
   }
 }

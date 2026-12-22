@@ -502,7 +502,7 @@ test('the operations table names where each ratio came from in the page language
   const sources = page.getByTestId('operations').locator('tr[data-row] td:last-child')
   await expect(sources.first()).toBeVisible()
   const words = await sources.allInnerTexts()
-  const spanish = ['Escrito', 'Por defecto', 'Tabla publicada', 'Calculado', 'Medido', 'Asignado por nombre', 'Estimado']
+  const spanish = ['Ingresado', 'Por defecto', 'Datos publicados', 'Derivado', 'Medido', 'Asignado a la clase más cercana', 'Estimado']
   expect(words.length).toBeGreaterThan(0)
   for (const word of words)
     expect(spanish).toContain(word.trim())

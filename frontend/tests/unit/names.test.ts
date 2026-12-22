@@ -18,11 +18,13 @@ describe('plain names for codes', () => {
   })
 
   it('names where a value came from in words, in both languages, and leaves an unknown one as it is', () => {
-    expect(sourceName('table', t, te)).toBe('Published table')
-    expect(sourceName('entered', t, te)).toBe('Typed in')
+    expect(sourceName('table', t, te)).toBe('Published data')
+    expect(sourceName('entered', t, te)).toBe('Entered')
+    expect(sourceName('mapped', t, te)).toBe('Mapped to the nearest class')
+    expect(sourceName('derived', t, te)).toBe('Derived')
     expect(sourceName('somewhere', t, te)).toBe('somewhere')
     const esLookup = (key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], es)
-    expect(sourceName('table', key => String(esLookup(key)), key => typeof esLookup(key) === 'string')).toBe('Tabla publicada')
+    expect(sourceName('table', key => String(esLookup(key)), key => typeof esLookup(key) === 'string')).toBe('Datos publicados')
   })
 
   it('names a ratio path in words, and leaves an unknown one as it is', () => {

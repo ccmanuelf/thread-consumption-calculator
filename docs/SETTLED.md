@@ -3,7 +3,7 @@
 The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
 finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
 exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
-Dec 19, 2026.
+Dec 22, 2026.
 
 ## Method and values
 
@@ -122,8 +122,8 @@ Dec 19, 2026.
    the waste column widened so "Desperdicio %" sets at full size.
 9. Each calculator carries its own logo, one family of four in distinct colors (the owner's pick of Dec 22,
    "Everywhere"): this one is a thread spool beside a needle on a berry tile, in `frontend/public/logo.svg`, shown
-   beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon. The name always
-   sits beside it, so screen readers skip the mark.
+   beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon (AC21). The app's
+   name always shows beside or near it, so screen readers skip the mark.
 10. The fourth recheck found four small points (the owner said fix them in the logo's pull request): the items
    table's waste column is wide enough for "Desperdicio %" on one line; the report calls the ratio path "Ratio from"
    as the screen does; where a value came from (typed in, a published table, measured...) reads in the page's
@@ -133,3 +133,5 @@ Dec 19, 2026.
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.
+- A weight too small for four places still reads 0.0000 in the CSV, the XLSX and the screen's per-order column; only
+  the PDF reads it in three significant figures (Dec 22). Found in review; the owner's recheck named the PDF.

@@ -509,6 +509,16 @@ def test_the_spanish_csv_names_paths_and_sources_in_spanish(saved) -> None:
     client, result = saved
     rows = export(client, result["id"], "csv", lang="es").decode("utf-8-sig").splitlines()
     items = rows[rows.index(next(r for r in rows if r.startswith("Hilo,"))) + 1]
-    assert items.endswith(",escrito")
+    assert items.endswith(",ingresado")
     assert any(r.startswith("1,Seam 514,514,calculada de la puntada,") for r in rows)
     assert not any("parametric" in r or r.endswith(",entered") for r in rows)
+
+
+def test_the_exports_name_each_source_as_the_page_does() -> None:
+    # The CSV's words for where a value came from are the page's own words (case aside), in both languages.
+    import json
+    from app.exports import WORDS
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+    for lang in ("en", "es"):
+        page = json.loads((locales / f"{lang}.json").read_text(encoding="utf-8"))["sources"]
+        assert {k: v.lower() for k, v in page.items()} == WORDS[lang]["source_names"], lang
