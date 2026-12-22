@@ -339,8 +339,15 @@ test('the app\'s logo shows in the app bar and is the tab\'s icon', async ({ pag
   await expect(logo).toBeVisible()
   expect(await logo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(logo).toHaveAttribute('alt', '')
-  const icon = page.locator('link[rel="icon"]')
-  await expect(icon).toHaveAttribute('href', '/logo.svg')
+  // The SVG is declared last, so a browser that reads SVG icons takes it; one that does not takes the PNG.
+  await expect(page.locator('link[rel="icon"]').last()).toHaveAttribute('href', '/logo.svg')
+  await expect(page.locator('link[rel="icon"][type="image/png"]')).toHaveAttribute('href', '/logo-32.png')
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/logo-180.png')
+  for (const png of ['/logo-32.png', '/logo-180.png']) {
+    const raster = await request.get(png)
+    expect(raster.status()).toBe(200)
+    expect(raster.headers()['content-type']).toContain('image/png')
+  }
   const served = await request.get('/logo.svg')
   expect(served.status()).toBe(200)
   expect(served.headers()['content-type']).toContain('image/svg+xml')
