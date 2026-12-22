@@ -93,7 +93,8 @@ for (const language of ['English', 'Spanish'] as const) {
       await oneRun.locator('button.obtn').click()
       await oneRun.locator('select[id^="one-pick-"]').nth(1).selectOption('__other')
       cuts.push(...await cutText(page, `${device} ${language} Run`))
-      // A saved result, open on Saved results
+      // A saved result, open on Saved results (the measured ratio, left without a value, goes back to its default)
+      await first.locator('select[id$="path"]').selectOption('')
       await oneRun.locator('input[id^="one-value-"]').first().fill('7')
       await oneRun.locator('input[id^="one-path-"]').fill('defaults.count.value')
       await oneRun.locator('input[id^="one-value-"]').nth(1).fill('2')
