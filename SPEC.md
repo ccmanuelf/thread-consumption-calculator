@@ -191,7 +191,7 @@ drawstring exit 0.68 (all 50/50).
 | AC14 | Every result's math is shown as named formulas, every group in parentheses, each with a line of the run's numbers; each formula, worked on the shown numbers, gives the number shown, in both unit systems | `backend/tests/test_mathview.py`, e2e |
 | AC15 | The answer updates while typing and is saved only on Save; a missing seam length is named and nothing is sent | e2e |
 | AC16 | A first visit opens on the sample order with its note; any change swaps the note for the configurable line | e2e |
-| AC17 | The PDF opens on a cover with one line per answer linking to its section; each section has its question, conditions, answer, chart and math; the cost section appears only for PowerUser and Admin | `backend/tests/test_report.py` |
+| AC17 | 【M】 (Dec 22, the owner's picks) The PDF opens on a cover that names the product the numbers are for (the optional product or style and description from the order, or a line saying the order names none; a matching line shows on the answer, in the CSV and on the XLSX summary; a named product also heads each PDF section's footer and each XLSX section sheet), then one line per answer linking to its section, the thread per garment by weight first, and the bill of materials (each thread item's color, size, and thread per garment by weight and by length); each section has its question, conditions, answer and chart; the math behind every number follows the sections, before the full tables; the cost section appears only for PowerUser and Admin | `backend/tests/test_report.py` |
 | AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
 | AC19 | The math, the operations table and the thread-per-item table start folded on the run and saved screens; each opens and closes with its own button, by mouse or keyboard, which reports its state (`aria-expanded`) and names its section; warnings and what the run changed stay in view; a ratio waiting for approval opens the operations table; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC20 | 【M】 (Dec 22, the owner's picks) The answer leads with the thread per garment by weight, all thread items together (the BOM figure, pounds or grams), with one line per thread item and the order's weight under it; the answer card shows no cones to buy, which stay in the Thread to buy panel and the per-item table; the operations come before the order quantity; a stitch class reads by its name with its code beside it and the ratio paths in words; density, thickness and the ratio path sit under Fine-tune this seam, folded until opened or given a value; a one-run change picks its setting by its plain name, with any other setting still reachable by its path; no number changes | e2e `calculator.spec.ts` |
@@ -289,7 +289,8 @@ None.
 
 Approved on 2026-12-16 by the owner's go to build. Changes after approval: this copy leaves out the alternatives the
 owner did not pick and values that live only in the private check. On 2026-12-22 the owner picked the calculator's
-own face (AC20, and `docs/SETTLED.md` › *Settled in the Dec 22 face*); no formula or known answer changed.
+own face (AC17 and AC20, and `docs/SETTLED.md` › *Settled in the Dec 22 face*), and asked that page 1 name the
+product the numbers are for; no formula or known answer changed.
 
 ## Sources
 

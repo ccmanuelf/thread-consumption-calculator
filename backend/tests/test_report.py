@@ -1,5 +1,6 @@
-"""The PDF and XLSX reports: a cover with one line per answer, sections that each stand alone with their own math,
-then the full tables; the XLSX math is live and lands on the same numbers as the page."""
+"""The PDF and XLSX reports: a cover with one line per answer and the bill of materials, sections that each stand
+alone, the math behind every number, then the full tables; the XLSX math is live and lands on the same numbers as the
+page."""
 import io
 import re
 import shutil
@@ -41,24 +42,41 @@ def test_the_pdf_opens_on_a_cover_of_one_line_per_answer_each_linking_to_its_sec
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
     cover = lines[:lines.index("Filled with defaults")]
-    # Seed catalog: placeholder price 10 per cone; 3 + 10 cones to buy.
-    for label, value, n in (("Thread per garment", "50.80", 1), ("Cones to buy", "13", 2), ("Thread cost", "130.00", 3)):
+    # The BOM figure leads: 9.2210 m × 27 tex + 41.5795 m × 18 tex, ÷ 1000 = 0.997 g. Seed catalog: placeholder price
+    # 10 per cone; 3 + 10 cones to buy.
+    for label, value, n in (("Thread per garment (BOM)", "0.997", 1), ("Cones to buy", "13", 2),
+                            ("Thread cost", "130.00", 3)):
         assert cover[cover.index(label) + 1] == value, label
         assert any(line.startswith(f"Section {n}, page ") for line in cover)
+    assert cover.index("Thread per garment (BOM)") < cover.index("Cones to buy") < cover.index("Thread cost")
+    assert "Example needle thread: 0.249 g; Example looper thread: 0.748 g" in cover
     assert any("Example needle thread: 3 (exact 2.21)" in line for line in cover)
+    # A default ratio path reads in words, as on the page
+    defaults = lines[lines.index("Filled with defaults"):lines.index("Filled with defaults") + 12]
+    assert "calculated from the stitch" in defaults and "parametric" not in defaults
+    # Page 1 carries the bill of materials: each item's color, size, and thread per garment by weight and by length.
+    bom = cover[cover.index("Bill of materials: thread per garment"):]
+    assert bom[bom.index("Example needle thread"):][:5] == ["Example needle thread", "White", "27", "0.249", "9.2210"]
+    assert bom[bom.index("Example looper thread"):][:5] == ["Example looper thread", "White", "18", "0.748", "41.5795"]
 
 
-def test_every_section_stands_alone_with_its_question_conditions_answer_chart_and_math(saved) -> None:
+def test_every_section_stands_alone_then_the_math_comes_before_the_full_tables(saved) -> None:
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
-    for question in ("How much sewing thread does one garment use, counting every seam and event and each thread "
-                     "item's waste?", "How many cones of each thread item does the order of 1,200 garments need?",
+    for question in ("How much sewing thread, by weight, does one garment use, counting every seam and event and "
+                     "each thread item's waste?", "How many cones of each thread item does the order of 1,200 garments need?",
                      "What does the thread cost, for one garment and for the cones the order buys?"):
         assert any(question.startswith(line) or line.startswith(question[:40]) for line in lines), question
-    assert lines.count("Conditions") >= 3 and lines.count("The math behind it") >= 3
+    assert lines.count("Conditions") >= 3
     assert "Net thread per garment, by row" in lines and "Cones per thread item" in lines
-    assert lines.index("Appendix: full tables") > lines.index("Cones per thread item")
+    # The math comes once, after the sections and before the full tables, every step in order.
+    assert "The math behind it" not in lines
+    math_at = lines.index("The math behind every number")
+    assert lines.index("Cones per thread item") < math_at < lines.index("Appendix: full tables")
+    assert "Thread per garment by weight, all items (g)" in lines[math_at:]
     assert "Row 1: Seam 514" in lines
+    rows_table = lines[lines.index("Appendix: full tables"):]
+    assert "calculated from the stitch" in rows_table and "parametric" not in rows_table
 
 
 def test_an_everyday_user_gets_no_cost_section(team_server: tuple[str, int]) -> None:
@@ -68,23 +86,31 @@ def test_an_everyday_user_gets_no_cost_section(team_server: tuple[str, int]) -> 
     text = pdf_text(export(creator, result["id"], "pdf"))
     assert "Thread cost" not in text and "cost" not in text.lower()
     book = load_workbook(io.BytesIO(export(creator, result["id"], "xlsx")))
-    assert book.sheetnames[:4] == ["Summary", "Thread per garment", "Cones to buy", "Inputs"]
+    assert book.sheetnames[:4] == ["Summary", "Thread per garment (BOM)", "Cones to buy", "Inputs"]
 
 
 def test_the_pdf_speaks_spanish(saved) -> None:
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
-    assert "Hilo por prenda" in lines and "Conos a comprar" in lines and "El cálculo detrás" in lines
+    assert "Hilo por prenda (BOM)" in lines and "Conos a comprar" in lines
+    assert "El cálculo detrás de cada número" in lines and "Lista de materiales: hilo por prenda" in lines
 
 
 def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(saved) -> None:
     client, result = saved
     book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
-    assert book.sheetnames[:5] == ["Summary", "Thread per garment", "Cones to buy", "Thread cost", "Inputs"]
+    assert book.sheetnames[:5] == ["Summary", "Thread per garment (BOM)", "Cones to buy", "Thread cost", "Inputs"]
     summary = book["Summary"]
-    assert [summary.cell(r, 2).value for r in range(7, 10)] == ["=total_garment", "=total_cones", "=total_cost_cones"]
-    assert summary.cell(7, 5).hyperlink.location == "'Thread per garment'!A1"
-    for code in ("quantity", "s_mm_r1", "garment_m_i1", "total_garment", "cones_up_i2", "total_cost_cones"):
+    assert [summary.cell(r, 2).value for r in range(7, 10)] == ["=total_garment_weight", "=total_cones",
+                                                               "=total_cost_cones"]
+    assert summary.cell(7, 5).hyperlink.location == "'Thread per garment (BOM)'!A1"
+    # The bill of materials under the answers, live on the same named cells as the sections
+    bom = [row for row in summary.iter_rows(values_only=True) if row[0] in ("Example needle thread",
+                                                                            "Example looper thread")]
+    assert [row[2:5] for row in bom] == [("=item_tex_i1", "=garment_g_i1", "=garment_m_i1"),
+                                         ("=item_tex_i2", "=garment_g_i2", "=garment_m_i2")]
+    for code in ("quantity", "s_mm_r1", "garment_m_i1", "garment_g_i1", "total_garment_weight", "total_garment",
+                 "cones_up_i2", "total_cost_cones"):
         assert code in book.defined_names, code
     formulas = {}
     for ws in book.worksheets:
@@ -93,13 +119,14 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
                 formulas[row[2].value] = row[3].value
     assert formulas["cones_up_i1"] == "=ROUNDUP(ROUND((cones_exact_i1),9),0)"
     assert formulas["order_m_i1"] == "=((garment_m_i1)*(quantity))"
-    assert book["Thread per garment"]._charts and book["Cones to buy"]._charts and book["Thread cost"]._charts
+    assert book["Thread per garment (BOM)"]._charts and book["Cones to buy"]._charts and book["Thread cost"]._charts
     # The full tables and the chart data are live too, and numbers are numbers.
     items = book["Thread items"]
     assert [items.cell(2, c).value for c in range(2, 8)] == ["=garment_m_i1", "=order_m_i1", "=order_g_i1",
                                                               "=cones_exact_i1", "=cones_up_i1", "=waste_i1"]
     assert book["Rows"].cell(2, 6).value == "=seam_m_r1" and book["Rows"].cell(2, 5).value == "=ratio_r1"
-    garment = book["Thread per garment"]
+    assert book["Rows"].cell(2, 4).value == "calculated from the stitch"
+    garment = book["Thread per garment (BOM)"]
     assert any(c.value == "=seam_m_r4" for row in garment.iter_rows() for c in row)
     cones = book["Cones to buy"]
     assert cones["A3"].value.startswith('="How many cones') and "FIXED(quantity,0)" in cones["A3"].value
@@ -177,12 +204,80 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
                     assert book[ws.title][cell.coordinate].value in typed, (ws.title, cell.coordinate)
                     sentences += 1
     assert sentences > 20
-    total = sum(item["per_garment_m"] for item in result["results"]["items"])
-    expected = total if units == "metric" else total / 0.9144
-    assert book["Summary"]["B7"].value == pytest.approx(expected, abs=0.006)
+    # The BOM figure: grams per garment, or pounds under the US switch, at the page's three or five decimals.
+    weight = sum(item["per_garment_g" if units == "metric" else "per_garment_lb"] for item in result["results"]["items"])
+    assert book["Summary"]["B7"].value == pytest.approx(weight, abs=0.0005 if units == "metric" else 0.000005)
     assert book["Summary"]["B8"].value == 13
     items = book["Thread items"]
     for k, item in enumerate(result["results"]["items"], start=2):
         meters = item["per_order_m"] if units == "metric" else item["per_order_m"] / 0.9144
         assert items.cell(k, 3).value == pytest.approx(meters, rel=1e-9)
         assert items.cell(k, 6).value == item["cones_to_buy"]
+
+
+def named_run() -> dict[str, Any]:
+    run = guide_run()
+    run["inputs"]["order"].update({"product": "Example jeans, style 1001", "description": "Example fabric, sizes 28 to 40"})
+    return run
+
+
+def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: tuple[str, int]) -> None:
+    client = Client(server)
+    status, result = client.json("POST", "/api/runs", named_run())
+    assert status == 200
+    assert result["results"]["order"]["product"] == "Example jeans, style 1001"
+    subject = "Product: Example jeans, style 1001 · Example fabric, sizes 28 to 40"
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    # The product line sits under the order's title, ahead of the first answer
+    assert subject in lines
+    assert lines.index(subject) < lines.index("Thread per garment (BOM)")
+    # Each section's running footer names the product too, so a loose page still says what it is about
+    assert any("Example order 1 · Example jeans, style 1001" in line for line in lines[lines.index(subject) + 1:])
+    spanish = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
+    assert "Producto: Example jeans, style 1001 · Example fabric, sizes 28 to 40" in spanish
+    csv = export(client, result["id"], "csv").decode("utf-8-sig")
+    assert "Product,\"Example jeans, style 1001\"" in csv and "Description,\"Example fabric, sizes 28 to 40\"" in csv
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    summary = book.worksheets[0]
+    assert summary.cell(4, 1).value == subject
+    section_heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert section_heads and all(head.endswith("Example order 1 · Example jeans, style 1001") for head in section_heads)
+
+
+def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
+    client, result = saved
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "Product: not named in the order" in lines
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    assert book.worksheets[0].cell(4, 1).value == "Product: not named in the order"
+    assert "Product,not named in the order" in export(client, result["id"], "csv").decode("utf-8-sig")
+    # The section sheets name only a product that was given
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("Example order 1") for head in heads)
+
+
+def test_a_long_section_label_is_cut_to_its_half_of_the_footer() -> None:
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Thread consumption calculator · Page {n}")
+    pdf.set_font("Sans", "", 8)
+    width = pdf.epw / 2 - 2
+    label = "Sección 1 de 3 · Hilo por prenda (BOM) · Costuras de prueba en mezclilla · " + "x" * 120
+    cut = pdf.fit(label, width)
+    assert cut.endswith("…") and pdf.get_string_width(cut) <= width
+    assert pdf.fit("Section 1 of 3", width) == "Section 1 of 3"
+
+
+def test_spaces_around_the_product_are_trimmed_before_its_limit(server: tuple[str, int]) -> None:
+    run = named_run()
+    run["inputs"]["order"]["product"] = "  " + "x" * 120 + "  "
+    status, result = Client(server).json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["order"]["product"] == "x" * 120
+
+
+def test_a_product_name_past_its_limit_stops_the_run_and_names_it(server: tuple[str, int]) -> None:
+    run = named_run()
+    run["inputs"]["order"]["product"] = "x" * 121
+    status, body = Client(server).json("POST", "/api/runs", run)
+    assert status == 422
+    assert any("Product or style" in problem for problem in body["detail"])

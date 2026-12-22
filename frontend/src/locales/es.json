@@ -42,6 +42,10 @@
   "run": {
     "orderName": "Nombre de la orden",
     "orderNameHint": "Orden de ejemplo 1",
+    "product": "Producto o estilo",
+    "productHint": "Qué prenda es, p. ej. Pantalón de mezclilla, estilo 1001",
+    "description": "Descripción",
+    "descriptionHint": "Opcional: tela, rango de tallas, versión",
     "quantity": "Cantidad de la orden",
     "seamRow": "Fila {row}: costura",
     "eventRow": "Fila {row}: evento",
@@ -126,7 +130,7 @@
     "undoPaste": "Deshacer lo pegado",
     "pasteTip": "Consejo: pegue filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila.",
     "orderTitle": "La orden",
-    "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar.",
+    "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar. El producto, si lo nombra, le dice a quien lea el reporte a qué prenda pertenecen los números.",
     "fineTune": "Ajustar esta costura: densidad de puntada, grosor del material, de dónde sale la razón"
   },
   "result": {
@@ -293,6 +297,8 @@
     "empty": "Escriba el largo de una costura para ver el hilo por prenda",
     "second": "{weight} {weightUnit} para {quantity}",
     "garments": "{n} prenda | {n} prendas",
+    "product": "Para: {product}",
+    "noProduct": "Para: producto sin nombre en la orden",
     "bomLines": "Hilo por prenda, por artículo de hilo"
   },
   "items": {
@@ -305,6 +311,8 @@
   },
   "sample": {
     "order": "Costuras de prueba en mezclilla",
+    "product": "Pantalón de mezclilla, estilo de muestra",
+    "description": "Producto inventado para la muestra: costuras de sobrehilado y puntada de seguridad en mezclilla",
     "rows": {
       "503": "Sobrehilado, 2 hilos",
       "504": "Sobrehilado, 3 hilos",

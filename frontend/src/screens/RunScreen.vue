@@ -92,6 +92,9 @@ function blank(kind: Row['kind']): Line {
 const withId = (row: Row): Line => ({ ...row, id: nextId++ })
 
 const orderName = ref('')
+const product = ref('')
+const description = ref('')
+const about = () => ({ product: product.value, description: description.value })
 const quantity = ref('')
 const rows = ref<Line[]>([blank('seam')])
 const changes = ref<{ path: string, value: string, other?: boolean }[]>([])
@@ -99,11 +102,13 @@ const sample = ref(false)
 const pasteProblems = ref<Record<string, PasteProblem>>({})
 
 function sampleWords() {
-  return { order: t('sample.order'), row: (c: string) => t(`sample.rows.${c}`) }
+  return { order: t('sample.order'), row: (c: string) => t(`sample.rows.${c}`), product: t('sample.product'), description: t('sample.description') }
 }
 function loadSampleInto() {
   const s = sampleOrder(kind => blank(kind), catalog.value.map(i => i.id), sampleWords())
   orderName.value = s.name
+  product.value = s.about.product
+  description.value = s.about.description
   quantity.value = s.quantity
   rows.value = s.rows.map(withId)
   changes.value = []
@@ -115,6 +120,8 @@ onMounted(async () => {
   if (inputs && inputs.operations?.length) {
     const restored = fromInputs(inputs, blank('seam'))
     orderName.value = restored.name
+    product.value = restored.about.product
+    description.value = restored.about.description
     quantity.value = restored.quantity
     rows.value = restored.rows.map(withId)
   }
@@ -156,10 +163,10 @@ function unreadableText() {
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
-watch([orderName, quantity, rows, changes], () => {
+watch([orderName, product, description, quantity, rows, changes], () => {
   savedId.value = null
 }, { deep: true, flush: 'sync' })
-watch([orderName, quantity, rows, changes, language, units], () => {
+watch([orderName, product, description, quantity, rows, changes, language, units], () => {
   clearTimeout(timer)
   if (!readyToRun(quantity.value, rows.value)) {
     asked++
@@ -176,7 +183,7 @@ async function refresh() {
   try {
     const answer = savedId.value !== null
       ? await api.result(savedId.value, language.value as Lang, units.value)
-      : await api.preview(toInputs(orderName.value, quantity.value, rows.value), oneRun(), language.value as Lang, units.value)
+      : await api.preview(toInputs(orderName.value, quantity.value, rows.value, about()), oneRun(), language.value as Lang, units.value)
     if (mine !== asked)
       return
     view.value = answer
@@ -199,7 +206,7 @@ async function save() {
   }
   saving.value = true
   try {
-    const saved = await api.run(toInputs(orderName.value, quantity.value, rows.value), oneRun(), language.value as Lang, units.value)
+    const saved = await api.run(toInputs(orderName.value, quantity.value, rows.value, about()), oneRun(), language.value as Lang, units.value)
     asked++
     view.value = saved
     savedId.value = saved.id
@@ -237,6 +244,7 @@ function edited() {
 }
 const snapshot = () => ({
   name: orderName.value,
+  about: about(),
   quantity: quantity.value,
   rows: rows.value.map(row => ({ ...row })),
   changes: changes.value.map(c => ({ ...c })),
@@ -244,13 +252,15 @@ const snapshot = () => ({
 })
 function restore(saved: ReturnType<typeof snapshot>) {
   orderName.value = saved.name
+  product.value = saved.about.product
+  description.value = saved.about.description
   quantity.value = saved.quantity
   rows.value = saved.rows
   changes.value = saved.changes
   sample.value = saved.sample
   pasteProblems.value = {}
 }
-const isEmpty = computed(() => isBlankOrder(orderName.value, quantity.value, rows.value))
+const isEmpty = computed(() => isBlankOrder(orderName.value, quantity.value, rows.value, about()))
 
 function loadSample() {
   const saved = snapshot()
@@ -264,6 +274,8 @@ function startOwn() {
   const saved = snapshot()
   const wasSample = sample.value
   orderName.value = ''
+  product.value = ''
+  description.value = ''
   quantity.value = ''
   rows.value = [blank('seam')]
   changes.value = []
@@ -641,6 +653,16 @@ function pasteMessage(row: Line, key: string) {
           </div>
           <h3 class="sub hic"><IconShoppingBag class="ic" aria-hidden="true" />{{ t('run.orderTitle') }}</h3>
           <p class="legend">{{ t('run.orderLegend') }}</p>
+          <div class="fields two">
+            <div class="f">
+              <label for="run-product">{{ t('run.product') }}</label>
+              <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
+            </div>
+            <div class="f">
+              <label for="run-description">{{ t('run.description') }}</label>
+              <input id="run-description" v-model="description" maxlength="240" :placeholder="t('run.descriptionHint')" @input="edited">
+            </div>
+          </div>
           <div class="fields two">
             <div class="f">
               <label for="run-name">{{ t('run.orderName') }}</label>

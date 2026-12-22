@@ -210,6 +210,17 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
+    # What the numbers are for: a line under the title on the cover ("Product: ..."), and the product's short name,
+    # which every section's footer repeats after the result's name, so a printed page still says what it is about.
+    subject: str = ""
+    product: str = ""
+    # A table on the cover, under the answers (a bill of materials, say), so the cover carries it.
+    cover_table: Table | None = None
+    # The math behind every number, after the sections and before the full tables (the caller leaves each section's
+    # math empty when it fills this).
+    math: list[MathStep] = field(default_factory=list)
+    math_title: str = ""
+    math_lead: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -231,8 +242,17 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.section_label)
+        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
         self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+
+    def fit(self, text: str, width: float) -> str:
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
+        name never runs into the page number beside it."""
+        if self.get_string_width(text) <= width:
+            return text
+        while text and self.get_string_width(text + "…") > width:
+            text = text[:-1]
+        return text.rstrip(" ·") + "…"
 
 
 class _Draw:
@@ -317,6 +337,10 @@ class _Draw:
         pdf.ln(3)
         self.font("Display", "", 15)
         pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
+        if r.subject:
+            self.font("Sans", "B", 11, INK)
+            pdf.multi_cell(0, 5.6, r.subject, new_x="LMARGIN", new_y="NEXT", align="L")
+            pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
         pdf.ln(6)
@@ -359,6 +383,8 @@ class _Draw:
                 pdf.link(pdf.l_margin, y, pdf.epw, h, link)
             pdf.set_y(y + h + 3)
 
+        if r.cover_table:
+            self.table(r.cover_table)
         pdf.ln(3)
         self.heading("defaults", w.defaults, 11.5)
         self.defaults_block()
@@ -399,7 +425,8 @@ class _Draw:
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
         # Which section, of which report, sits in the footer, so a printed section still says where it came from.
-        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {self.r.title}'
+        about = f'{self.r.title} · {self.r.product}' if self.r.product else self.r.title
+        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {about}'
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)
@@ -700,6 +727,26 @@ class _Draw:
             pdf.set_line_width(0.25)
             pdf.ln(1.2)
 
+    def math_pages(self):
+        """Every step of the math on pages of its own, after the sections: a reader who wants to redo a number finds
+        them all in one place, in the order the calculation works them out."""
+        pdf, r = self.pdf, self.r
+        if not r.math:
+            return
+        pdf.add_page()
+        self.pages["math"] = pdf.page_no()
+        pdf.section_label = r.math_title
+        y = pdf.get_y()
+        self.icon_tile("math", pdf.l_margin, y, 13)
+        pdf.set_xy(pdf.l_margin + 17, y + 1.5)
+        self.font("Display", "B", 20)
+        pdf.cell(0, 10, r.math_title, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_y(y + 15)
+        self.font("Sans", "", 9.5, MUTED)
+        pdf.multi_cell(0, 4.8, r.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
+        for step in r.math:
+            self.math_step(step)
+
     def appendix(self):
         pdf, w = self.pdf, self.r.words
         pdf.add_page()
@@ -780,10 +827,12 @@ def render(report: Report) -> bytes:
     first.cover()
     for n, s in enumerate(report.sections, start=1):
         first.section(n, s)
+    first.math_pages()
     first.appendix()
     final = _Draw(report, first.pages)
     final.cover()
     for n, s in enumerate(report.sections, start=1):
         final.section(n, s)
+    final.math_pages()
     final.appendix()
     return bytes(final.pdf.output())

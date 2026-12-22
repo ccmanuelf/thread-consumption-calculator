@@ -42,6 +42,10 @@
   "run": {
     "orderName": "Order name",
     "orderNameHint": "Example order 1",
+    "product": "Product or style",
+    "productHint": "What the garment is, e.g. Denim jeans, style 1001",
+    "description": "Description",
+    "descriptionHint": "Optional: fabric, size range, version",
     "quantity": "Order quantity",
     "seamRow": "Row {row}: seam",
     "eventRow": "Row {row}: event",
@@ -126,7 +130,7 @@
     "undoPaste": "Undo the paste",
     "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row.",
     "orderTitle": "The order",
-    "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy.",
+    "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy. The product, if you name it, tells a reader of the report which garment the numbers are for.",
     "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from"
   },
   "result": {
@@ -293,7 +297,9 @@
     "empty": "Enter a seam length to see the thread per garment",
     "second": "{weight} {weightUnit} for {quantity}",
     "garments": "{n} garment | {n} garments",
-    "bomLines": "Thread per garment, by thread item"
+    "bomLines": "Thread per garment, by thread item",
+    "product": "For: {product}",
+    "noProduct": "For: product not named in the order"
   },
   "items": {
     "title": "Thread to buy",
@@ -305,6 +311,8 @@
   },
   "sample": {
     "order": "Denim test seams",
+    "product": "Denim jeans, sample style",
+    "description": "Made-up product for the sample: over-edge and safety-stitch seams on denim",
     "rows": {
       "503": "Over-edge, 2 threads",
       "504": "Over-edge, 3 threads",

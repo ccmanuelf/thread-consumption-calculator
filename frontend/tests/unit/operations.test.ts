@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromInputs, newRow, numberOf, toInputs, toOperation, unreadableFields } from '@/lib/operations'
+import { fromInputs, isBlankOrder, newRow, numberOf, sampleOrder, toInputs, toOperation, unreadableFields } from '@/lib/operations'
 
 const units = { length: 'in', density: 'SPI', thickness: 'in' }
 const items = { needle: 'needle-example', looper: 'looper-example' }
@@ -82,5 +82,26 @@ describe('rows to operations and back', () => {
     expect(back.name).toBe('Example order 1')
     expect(back.quantity).toBe('200')
     expect(toInputs(back.name, back.quantity, back.rows)).toEqual(inputs)
+  })
+})
+
+describe('the product the numbers are for', () => {
+  const fallback = newRow('seam', units, items)
+  it('travels with the order, trimmed, and reads back', () => {
+    const about = { product: '  Example jeans, style 1001 ', description: 'Example fabric' }
+    const inputs = toInputs('Example order 1', '200', [{ ...fallback, length: '30' }], about)
+    expect(inputs.order).toEqual({ name: 'Example order 1', product: 'Example jeans, style 1001', description: 'Example fabric', quantity: 200 })
+    expect(fromInputs(inputs, fallback).about).toEqual({ product: 'Example jeans, style 1001', description: 'Example fabric' })
+  })
+
+  it('left blank, it is left out of the order and the order still counts as blank', () => {
+    expect(toInputs('', '', [fallback]).order).toEqual({ name: undefined, product: undefined, description: undefined, quantity: null })
+    expect(isBlankOrder('', '', [fallback])).toBe(true)
+    expect(isBlankOrder('', '', [fallback], { product: 'Example jeans', description: '' })).toBe(false)
+  })
+
+  it('the sample order carries its own made-up product', () => {
+    const sample = sampleOrder(kind => newRow(kind, units, items), [], { order: 'Sample', row: c => c, product: 'Sample jeans', description: 'Made up' })
+    expect(sample.about).toEqual({ product: 'Sample jeans', description: 'Made up' })
   })
 })

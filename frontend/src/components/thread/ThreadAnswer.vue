@@ -17,6 +17,12 @@ const props = defineProps<{ view: SavedResult | null, empty: string, mathId?: st
 const { t } = useI18n()
 
 const r = computed(() => props.view?.results ?? null)
+// Names the product the numbers are for, as the order gives it, so a reader who did not fill the form knows.
+const productLine = computed(() => {
+  const order = r.value?.order
+  const named = [order?.product, order?.description].filter(Boolean).join(' · ')
+  return named ? t('answer.product', { product: named }) : t('answer.noProduct')
+})
 const us = computed(() => units.value === 'us')
 // A garment takes a few thousandths of a pound, so pounds read in five decimals and grams in three.
 const places = computed(() => (us.value ? 5 : 3))
@@ -69,6 +75,7 @@ function seeTheMath() {
     <template #note>
       <slot name="note" />
     </template>
+    <p v-if="value" class="prod" data-testid="answer-product">{{ productLine }}</p>
     <ul v-if="value" class="bom" data-testid="bom-lines" :aria-label="t('answer.bomLines')">
       <li v-for="line in lines" :key="line.item" :data-item="line.item">
         <span class="bname">{{ line.name }}</span>
@@ -87,6 +94,7 @@ function seeTheMath() {
 
 <style scoped>
 .bom { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; max-width: 30rem; }
+.prod { margin: 2px 0 6px; font-size: 15px; color: var(--foreground); }
 .bom li { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 4px; }
 .bom .bname { min-width: 0; overflow-wrap: anywhere; }
 .bom b { color: var(--foreground); font-weight: 700; }

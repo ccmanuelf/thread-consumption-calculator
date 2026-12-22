@@ -118,10 +118,12 @@ scan's own tests use a made-up list in a throwaway repository (`backend/tests/te
 ## Exports and the hand-off file
 
 Every saved result can be exported as a PDF report, an XLSX workbook, CSV and a JSON hand-off file, each a copy of
-that saved result. The PDF opens on a cover with one line per answer, each linking to its section; each section
-stands alone with its question, the conditions it used, its answer, a chart and its own math; the full tables close
-it. The XLSX has the same order, and its math is live formulas on named cells, so a changed value on its Inputs sheet
-recalculates every section. Creators and Readers get no cost section or column in any format, and the hand-off file
+that saved result. The PDF opens on a cover with one line per answer, each linking to its section (the thread per
+garment by weight first, then the cones to buy, then the cost), and the bill of materials: each thread item's color,
+size and thread per garment by weight and by length. Each section stands alone with its question, the conditions it
+used, its answer and a chart; the math behind every number follows the sections, and the full tables close it. The
+XLSX has the same order and the bill of materials on its Summary sheet; each section sheet carries its math as live
+formulas on named cells, so a changed value on its Inputs sheet recalculates every section. Creators and Readers get no cost section or column in any format, and the hand-off file
 never carries a rate or cost, whoever exports it.
 
 The hand-off file follows section 6 of the calculator conventions note v1.3
