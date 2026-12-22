@@ -27,8 +27,12 @@ const ids = computed(() => ({ math: props.mathId, items: `${props.mathId}-items`
 const fold = useFolds(() => Object.values(ids.value))
 
 const results = computed(() => props.view.results)
-// Thread items by id, so a changed setting reads by the item's name.
-const itemNames = computed(() => Object.fromEntries(results.value.items.map(line => [line.item, line.name])))
+// Thread items and events by id, so a changed setting reads by its item's or event's name.
+const itemNames = computed(() => Object.fromEntries([
+  ...results.value.items.map(line => [line.item, line.name]),
+  ...results.value.operations.filter(op => op.kind === 'event' && op.basis?.event).map(op =>
+    [String(op.basis!.event), String(op.values.find(v => v.name === 'event')?.value ?? op.basis!.event)]),
+]))
 const hasCosts = computed(() => results.value.items.some(line => line.cost))
 const num = (value: number, decimals: number) => shown(value, decimals, language.value)
 function len(meters: number, decimals = 2) {

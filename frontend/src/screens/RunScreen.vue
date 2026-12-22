@@ -74,9 +74,10 @@ function defaultIn(entry: { value?: unknown, unit?: string } | undefined, unit: 
   if (!entry || Number.isNaN(value) || !(entry.unit! in PER) || !(unit in PER))
     return `${entry?.value ?? ''} ${entry?.unit ?? ''}`.trim()
   // Each unit's factor to millimetres: stitches per mm for a density, mm for a thickness.
-  const converted = value * PER[entry.unit!]! / PER[unit]!
-  // Three significant figures, so the default shown is the one the calculation uses (1 mm reads 0.0394 in, not 0.04).
-  return `${Number(converted.toPrecision(3)).toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6 })} ${unit}`
+  // A default already in the row's unit shows as stored; a converted one shows three significant figures, so it is the
+  // one the calculation uses (1 mm reads 0.0394 in, not 0.04).
+  const shown = entry.unit === unit ? value : Number((value * PER[entry.unit!]! / PER[unit]!).toPrecision(3))
+  return `${shown.toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6 })} ${unit}`
 }
 const densityDefault = (row: Row) => defaultIn(defaults.value.density, row.densityUnit)
 const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.thicknessUnit)

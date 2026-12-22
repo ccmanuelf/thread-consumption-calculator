@@ -587,7 +587,7 @@ class Calculator:
             return None
         op.items = items
         op.net_m = event["value_m"] * count
-        op.basis.update({"value_m": event["value_m"], "count": count})
+        op.basis.update({"event": event["id"], "value_m": event["value_m"], "count": count})
         op.positions = {p: op.net_m * shares[p] / 100 for p in POSITIONS}
         if not self._check_second_item(problems, where, op):
             return None

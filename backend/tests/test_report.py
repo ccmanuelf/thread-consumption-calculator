@@ -331,3 +331,28 @@ def test_the_default_tag_names_only_what_took_a_default(saved, server: tuple[str
     assert status == 200
     lines = pdf_text(export(client, blank["id"], "pdf", lang="es")).splitlines()
     assert "por defecto: densidad de puntada, razón desde" in lines
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_length_only_seam_exports_with_its_default_tag_cut_to_fit(server: tuple[str, int], lang: str) -> None:
+    # A seam typed with only its name, length and threads: every other value takes its default, so the tag names
+    # several of them.
+    client = Client(server)
+    run = {"inputs": {"order": {"name": "Example order 1", "quantity": 10},
+                      "operations": [{"kind": "seam", "name": "Side seam", "length": {"value": 30, "unit": "cm"},
+                                      "needle_item": "needle-example", "looper_item": "looper-example"}]}}
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf", lang=lang)).splitlines()
+    tag = "default: " if lang == "en" else "por defecto: "
+    assert any(line.startswith(tag) for line in lines)
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", lang=lang)))
+    assert book.worksheets
+
+
+def test_text_that_cannot_fit_at_all_comes_back_as_an_ellipsis() -> None:
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Page {n}")
+    pdf.set_font("Sans", "B", 7)
+    assert pdf.fit("default: stitch class, ratio path", 0) == "…"
+    assert pdf.fit("default: stitch class, ratio path", -5) == "…"

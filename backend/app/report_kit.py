@@ -313,6 +313,11 @@ class _Draw:
         pdf.cell(0, 6.5, text, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(1)
 
+    def tags_width(self, tags: list[str]) -> float:
+        """The width the chips take beside a value, in the chip's own font."""
+        self.pdf.set_font("Sans", "B", 7)
+        return sum(self.pdf.get_string_width(t) + 3.2 + 1.2 for t in tags)
+
     def chip(self, x: float, y: float, text: str, warn: bool = False) -> float:
         pdf = self.pdf
         pdf.set_font("Sans", "B", 7)
@@ -493,8 +498,9 @@ class _Draw:
             self.font("Sans", "", 8.8)
             if pdf.get_string_width(c.label) > half * 0.42 - 2:
                 cols = 1
+            tags_w = self.tags_width(c.tags)
             self.font("Sans", "B", 9.2)
-            if pdf.get_string_width(c.value) > half * 0.58 - 4 - sum(pdf.get_string_width(t) + 5 for t in c.tags):
+            if pdf.get_string_width(c.value) > half * 0.58 - 4 - tags_w:
                 cols = 1
         col_w = half if cols == 2 else pdf.epw - 2
         label_w = col_w * (0.42 if cols == 2 else 0.36)
@@ -514,20 +520,21 @@ class _Draw:
                 pdf.line(x, y, x + col_w - 4, y)
             pdf.set_xy(x, y + 1.2)
             self.font("Sans", "", 8.8, MUTED)
-            label = c.label
-            while label and pdf.get_string_width(label) > label_w - 2:
-                label = label[:-2] + "…"
-            pdf.cell(label_w, 4.4, label)
+            pdf.cell(label_w, 4.4, pdf.fit(c.label, label_w - 2))
+            # The value keeps its room first; the tags beside it take what is left and are cut to fit, so a long tag
+            # never pushes the typed values out of sight.
             self.font("Sans", "B", 9.2)
-            value = c.value
-            room_w = col_w - label_w - 4 - sum(pdf.get_string_width(t) + 5 for t in c.tags)
-            while value and pdf.get_string_width(value) > room_w:
-                value = value[:-2] + "…"
+            value = pdf.fit(c.value, col_w - label_w - 4)
             vw = pdf.get_string_width(value)
             pdf.cell(vw + 1.5, 4.4, value)
             cx = x + label_w + vw + 2.5
+            end = x + col_w - 4
             for tag in c.tags:
-                cx += self.chip(cx, y + 1.4, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
+                pdf.set_font("Sans", "B", 7)
+                text = pdf.fit(tag, end - cx - 3.2)
+                if text == "…" or end - cx < 6:
+                    break
+                cx += self.chip(cx, y + 1.4, text, warn=c.warn and tag == c.tags[-1]) + 1.2
         pdf.set_y(y0 + lines * row_h + 3.5)
 
     def answer_card(self, a: Answer):
@@ -590,10 +597,7 @@ class _Draw:
             self.icon_tile(t.icon, x + 3.5, y + 3.5, 8.5)
             pdf.set_xy(x + 14, y + 3.4)
             self.font("Sans", "B", 8.8, MUTED)
-            label = t.label
-            while label and pdf.get_string_width(label) > tw - 17:
-                label = label[:-2] + "…"
-            pdf.cell(tw - 16, 4.5, label)
+            pdf.cell(tw - 16, 4.5, pdf.fit(t.label, tw - 17))
             pdf.set_xy(x + 14, y + 8)
             self.font("Display", "B", 17)
             pdf.cell(tw - 16, 8, t.value)

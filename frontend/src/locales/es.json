@@ -132,7 +132,7 @@
     "orderTitle": "La orden",
     "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar. El producto, si lo nombra, le dice a quien lea el reporte a qué prenda pertenecen los números.",
     "fineTune": "Ajustar esta costura: densidad de puntada, grosor del material, de dónde sale la razón",
-    "fineSet": "1 valor escrito | {n} valores escritos"
+    "fineSet": "1 valor fijado | {n} valores fijados"
   },
   "result": {
     "meta": "Resultado {id}, {name} · versión de ajustes {version} · {by} · {at}",
