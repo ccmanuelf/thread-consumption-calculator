@@ -210,7 +210,7 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
-    # A table on the cover, under the answers (a bill of materials, say), so page 1 carries it whole.
+    # A table on the cover, under the answers (a bill of materials, say), so the cover carries it.
     cover_table: Table | None = None
     # The math behind every number, after the sections and before the full tables (the caller leaves each section's
     # math empty when it fills this).

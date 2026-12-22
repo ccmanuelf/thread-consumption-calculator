@@ -100,7 +100,8 @@ test('the guide\'s first worked example, typed into the page, gives the guide\'s
   await expect(page.getByTestId('answer-second')).toHaveText('1,197 g for 1,200 garments')
   await expect(page.getByTestId('answer-second')).not.toContainText('cone')
   // A default the run took reads in words: the ratio path is calculated from the stitch
-  await expect(page.getByTestId('result')).toContainText('Calculated from the stitch')
+  await expect(page.getByTestId('defaults-used')).toContainText('Calculated from the stitch')
+  await expect(page.getByTestId('defaults-used')).not.toContainText('parametric')
   // Nothing is saved until Save, so there are no exports yet.
   await expect(page.getByTestId('exports')).toHaveCount(0)
 })

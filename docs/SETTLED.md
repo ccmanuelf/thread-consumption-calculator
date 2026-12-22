@@ -83,7 +83,7 @@ Dec 19, 2026.
 5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
    none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
    garment (agent's call, Dec 22; changeable).
-6. The report follows the screen: page 1 leads with the thread per garment by weight and the bill of materials (item,
+6. The report follows the screen (the owner's pick): page 1 leads with the thread per garment by weight and the bill of materials (item,
    color, size, thread per garment by weight and by length), then the cones to buy and the cost; the PDF's math comes
    after the sections, before the full tables. The XLSX keeps each section's math on that section's sheet, as live
    formulas beside the answer they feed.

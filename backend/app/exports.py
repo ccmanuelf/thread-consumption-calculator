@@ -5,9 +5,10 @@ An export is a copy of a saved result, never a new calculation. Every export sho
 garment (what a BOM carries), the cones to buy for the order and, for PowerUser and Admin, the cost. Rates and costs
 appear only for PowerUser and Admin, and the hand-off file never carries them, whoever exports it.
 
-The PDF uses report_kit (a cover with one line per answer, sections that each stand alone, then the full tables). The
-workbook follows the same order, and its math is live: every formula is the page's math view as a spreadsheet formula
-on named cells, so a changed input on the Inputs sheet recalculates every section.
+The PDF uses report_kit: a cover with one line per answer and the bill of materials, sections that each stand alone,
+the math behind every number, then the full tables. The workbook has the same summary and sections, each section's
+sheet carrying its own math, live: every formula is the page's math view as a spreadsheet formula on named cells, so a
+changed input on the Inputs sheet recalculates every section.
 """
 
 from __future__ import annotations
@@ -291,9 +292,10 @@ def item_table(results: dict[str, Any], units: str) -> list[list[str]]:
              f'{line["cones_to_buy"]:,}', f'{line["waste_percent"]:g}'] for line in results["items"]]
 
 
-def operation_table(results: dict[str, Any], units: str) -> list[list[str]]:
+def operation_table(results: dict[str, Any], units: str, lang: str = "en") -> list[list[str]]:
     lu, _ = _units(units)
-    return [[str(op["row"]), op["name"], op.get("stitch_class") or "", op["path"],
+    names = WORDS[lang]["path_names"]
+    return [[str(op["row"]), op["name"], op.get("stitch_class") or "", names.get(op["path"], op["path"]),
              _num(op["ratio"], 4) if op.get("ratio") else "", f'{_num(_length(op["net_m"], units), 4)} {lu}']
             for op in results["operations"]]
 
@@ -569,7 +571,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
                                    x["cones_up"], x["waste"]], item_table(results, units),
                 [40, 24, 28, 26, 18, 20, 14], {1, 2, 3, 4, 5, 6}),
         K.Table(x["ops_table"], [x["row"], x["operation"], x["class"], x["path"], x["ratio"], x["net_garment"]],
-                operation_table(results, units), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
+                operation_table(results, units, lang), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
         K.Table(x["settings_table"], [x["setting"], x["default_value"], x["used"]],
                 settings_table(saved, results, lang, with_costs) or [[x["none"], "", ""]], [80, 45, 45]),
         K.Table(x["warnings_table"], [x["row"], x["message"]], warning_table(results) or [[x["none"], ""]], [40, 130]),
@@ -579,7 +581,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
 
 
 def to_pdf(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
-    """The report: a cover with one line per answer, a section for each that stands alone, then the full tables."""
+    """The report: a cover with one line per answer and the bill of materials, a section for each that stands alone,
+    the math behind every number, then the full tables."""
     return report_kit.render(pdf_report(saved, lang, units, with_costs, tz))
 
 
@@ -592,9 +595,10 @@ def _source(q: mathview.Q, lang: str) -> str:
 
 
 def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
-    """The report as a workbook, in the PDF's order: a summary with one line per answer and a link to its sheet, a
-    sheet per section (question, conditions, answer, chart, then its math as live formulas on named cells), the
-    inputs those formulas start from, then the full tables."""
+    """The report as a workbook: a summary with one line per answer, each linking to its sheet, and the bill of
+    materials; a sheet per section in the PDF's order (question, conditions, answer, chart, then its own math as live
+    formulas on named cells, where the PDF gathers the math after the sections); the inputs those formulas start from;
+    then the full tables."""
     from openpyxl.chart import BarChart, Reference
     from openpyxl.chart.series import SeriesLabel
     from openpyxl.styles import Alignment, Border, PatternFill, Side
@@ -882,8 +886,8 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         row += 1
         typed(ws, row, 1, item["name"]).font = body
         typed(ws, row, 2, item.get("color") or "").font = body
-        tex = ws.cell(row, 3, live(f"item_tex_i{k}", item["tex"]))
-        tex.font, tex.number_format = body, "0.##"
+        tex = ws.cell(row, 3, f"=item_tex_i{k}" if f"item_tex_i{k}" in names else item["tex"])
+        tex.font, tex.number_format = body, "General"
         w = ws.cell(row, 4, live(f'{"garment_lb" if units == "us" else "garment_g"}_i{k}',
                                  _weight(item["per_garment_g"], units)))
         w.font, w.number_format = strong, number_format("garment", units)
@@ -942,7 +946,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 sheet.cell(k, 1, op["row"])
                 typed(sheet, k, 2, op["name"])
                 sheet.cell(k, 3, op.get("stitch_class") or "")
-                sheet.cell(k, 4, op["path"])
+                sheet.cell(k, 4, x["path_names"].get(op["path"], op["path"]))
                 ratio = sheet.cell(k, 5, live(f'ratio_r{op["row"]}', op["ratio"]) if op.get("ratio") else None)
                 ratio.number_format = "0.0000"
                 sheet.cell(k, 6, row_net(op)).number_format = "#,##0.0000"

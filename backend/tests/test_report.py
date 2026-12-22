@@ -60,7 +60,7 @@ def test_the_pdf_opens_on_a_cover_of_one_line_per_answer_each_linking_to_its_sec
     assert bom[bom.index("Example looper thread"):][:5] == ["Example looper thread", "White", "18", "0.748", "41.5795"]
 
 
-def test_every_section_stands_alone_with_its_question_conditions_answer_chart_and_math(saved) -> None:
+def test_every_section_stands_alone_then_the_math_comes_before_the_full_tables(saved) -> None:
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
     for question in ("How much sewing thread, by weight, does one garment use, counting every seam and event and "
@@ -75,6 +75,8 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_chart_an
     assert lines.index("Cones per thread item") < math_at < lines.index("Appendix: full tables")
     assert "Thread per garment by weight, all items (g)" in lines[math_at:]
     assert "Row 1: Seam 514" in lines
+    rows_table = lines[lines.index("Appendix: full tables"):]
+    assert "calculated from the stitch" in rows_table and "parametric" not in rows_table
 
 
 def test_an_everyday_user_gets_no_cost_section(team_server: tuple[str, int]) -> None:
@@ -105,7 +107,8 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
     # The bill of materials under the answers, live on the same named cells as the sections
     bom = [row for row in summary.iter_rows(values_only=True) if row[0] in ("Example needle thread",
                                                                             "Example looper thread")]
-    assert [row[3:5] for row in bom] == [("=garment_g_i1", "=garment_m_i1"), ("=garment_g_i2", "=garment_m_i2")]
+    assert [row[2:5] for row in bom] == [("=item_tex_i1", "=garment_g_i1", "=garment_m_i1"),
+                                         ("=item_tex_i2", "=garment_g_i2", "=garment_m_i2")]
     for code in ("quantity", "s_mm_r1", "garment_m_i1", "garment_g_i1", "total_garment_weight", "total_garment",
                  "cones_up_i2", "total_cost_cones"):
         assert code in book.defined_names, code
@@ -122,6 +125,7 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
     assert [items.cell(2, c).value for c in range(2, 8)] == ["=garment_m_i1", "=order_m_i1", "=order_g_i1",
                                                               "=cones_exact_i1", "=cones_up_i1", "=waste_i1"]
     assert book["Rows"].cell(2, 6).value == "=seam_m_r1" and book["Rows"].cell(2, 5).value == "=ratio_r1"
+    assert book["Rows"].cell(2, 4).value == "calculated from the stitch"
     garment = book["Thread per garment (BOM)"]
     assert any(c.value == "=seam_m_r4" for row in garment.iter_rows() for c in row)
     cones = book["Cones to buy"]
