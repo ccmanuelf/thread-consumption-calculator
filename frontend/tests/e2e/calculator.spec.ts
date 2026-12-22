@@ -123,6 +123,9 @@ test('the math view writes out every number, and See the math goes there', async
   await expect(math).toContainText('Stitch length, row 1 (mm)')
   await expect(math).toContainText('2.116667')
   await expect(math).toContainText('Thread per garment, all items (m)')
+  // The answer's BOM figure is worked out in the math too
+  await expect(math).toContainText('Thread per garment by weight, all items (g)')
+  await expect(math).toContainText('0.997')
 })
 
 test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {

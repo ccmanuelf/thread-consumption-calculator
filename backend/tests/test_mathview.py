@@ -99,6 +99,24 @@ def test_the_answer_matches_the_results_at_its_decimals(case):
     assert round(by_code["total_cost_cones"], 2) == round(sum(i["cost"]["cones_to_buy"] for i in results["items"]), 2)
 
 
+@pytest.mark.parametrize("units, key, places", [("us", "per_garment_lb", 5), ("metric", "per_garment_g", 3)])
+def test_the_weight_per_garment_the_answer_leads_with_is_in_the_math(units, key, places):
+    """The guide's first example: 0.997 g (0.00220 lb) per garment, all items together, the page's BOM figure, worked
+    out in the math from each item's length and tex, and the step that totals the items leads with it."""
+    results, s = run([seam("514", (12, "cm"), 2, thickness=(1, "mm")), seam("514", (50, "cm"), 2, thickness=(1, "mm")),
+                      seam("602", (100, "cm"), 1, thickness=(1, "mm")), seam("301", (8, "cm"), 1, thickness=(1, "mm"))],
+                     1200)
+    steps = mathview.build(results, "en", units, True).steps
+    by_code = {f.code: f.value for st in steps for f in st["formulas"]}
+    weight = sum(i[key] for i in results["items"])
+    assert round(by_code["total_garment_weight"], places) == round(weight, places)
+    assert f"{weight:.{places}f}" == ("0.00220" if units == "us" else "0.997")
+    for k, item in enumerate(results["items"], start=1):
+        assert by_code[f"garment_g_i{k}"] == pytest.approx(item["per_garment_g"], rel=1e-12)
+    total = next(st for st in steps if st["key"] == "total")
+    assert total["result"].code == "total_garment_weight"
+
+
 def test_every_group_and_name_sits_in_parentheses():
     results, s = run(CASES["worked example"], 1)
     ratio = next(f for st in mathview.build(results, "en", "us", True).steps for f in st["formulas"]
