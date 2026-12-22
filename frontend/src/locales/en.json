@@ -430,5 +430,14 @@
       "value_m": "thread per event (m)",
       "waste_percent": "waste %"
     }
+  },
+  "sources": {
+    "entered": "Typed in",
+    "default": "Default",
+    "table": "Published table",
+    "derived": "Calculated",
+    "measured": "Measured",
+    "mapped": "Matched by name",
+    "estimated": "Estimated"
   }
 }

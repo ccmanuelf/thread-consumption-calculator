@@ -430,5 +430,14 @@
       "value_m": "hilo por evento (m)",
       "waste_percent": "% de desperdicio"
     }
+  },
+  "sources": {
+    "entered": "Escrito",
+    "default": "Por defecto",
+    "table": "Tabla publicada",
+    "derived": "Calculado",
+    "measured": "Medido",
+    "mapped": "Asignado por nombre",
+    "estimated": "Estimado"
   }
 }

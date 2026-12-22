@@ -13,6 +13,11 @@ export function pathName(path: string, t: T, te: Te) {
   return te(`run.path.${path}`) ? t(`run.path.${path}`) : path
 }
 
+// Where a value came from (typed in, a published table, measured...), in the page's language.
+export function sourceName(source: string, t: T, te: Te) {
+  return te(`sources.${source}`) ? t(`sources.${source}`) : source
+}
+
 interface Named { id?: unknown, name?: unknown }
 interface SettingsLike {
   defaults?: Record<string, { value?: unknown, unit?: string }>
