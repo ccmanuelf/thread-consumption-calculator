@@ -74,6 +74,11 @@ test('a new person meets the sample order with its note, and any change makes it
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // The sample names its own made-up product, so the answer says what the numbers are for
   await expect(page.locator('#run-product')).toHaveValue('Denim jeans, sample style')
+  // The sample's fine-tuning starts folded like any seam's, and says it holds values
+  for (const n of [1, 2, 3, 4]) {
+    await expect(row(page, n).getByTestId('fine-tune')).not.toHaveAttribute('open', '')
+    await expect(row(page, n).getByTestId('fine-set')).toBeVisible()
+  }
   await expect(page.getByTestId('answer-product')).toContainText('For: Denim jeans, sample style')
 
   await field(row(page, 1), 'length').fill('12')
@@ -365,6 +370,38 @@ test.describe('at phone width', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   })
 
+  test('a grey default and a long choice read whole, in Spanish too', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Spanish' }).click()
+    await startEmpty(page)
+    const first = row(page, 1)
+    await first.getByTestId('fine-tune').locator('summary').click()
+    // Each field takes the row: its placeholder or chosen text fits inside the box
+    for (const key of ['density', 'thickness']) {
+      const fits = await field(first, key).evaluate((el) => {
+        const input = el as HTMLInputElement
+        const probe = document.createElement('span')
+        probe.style.font = getComputedStyle(input).font
+        probe.style.whiteSpace = 'pre'
+        probe.textContent = input.placeholder
+        document.body.append(probe)
+        const wide = probe.getBoundingClientRect().width
+        probe.remove()
+        const style = getComputedStyle(input)
+        return wide <= input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      })
+      expect(fits, key).toBe(true)
+    }
+    // A field's own choice list (not a unit beside a number) takes the row
+    const choices = first.locator('.f > select')
+    expect(await choices.count()).toBeGreaterThan(2)
+    for (const select of await choices.all()) {
+      if (!(await select.isVisible()))
+        continue
+      expect((await select.boundingBox())!.width).toBeGreaterThan(250)
+    }
+  })
+
   test('the app bar keeps its controls on one row, the units switch included', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByTestId('units')).toBeVisible()
@@ -410,7 +447,11 @@ test('a seam reads in the order a style arrives, in plain words, with its fine-t
   const fine = first.getByTestId('fine-tune')
   await expect(fine).not.toHaveAttribute('open', '')
   await expect(field(first, 'density')).toBeHidden()
+  await expect(fine.locator('summary svg')).toBeVisible()
   await openFineTune(first)
+  // The default shown is the one the calculation uses: 1 mm reads 0.0394 in, not 0.04 in
+  await first.getByLabel('Material thickness unit').selectOption('in')
+  await expect(field(first, 'thickness')).toHaveAttribute('placeholder', 'Default: 0.0394 in')
   await expect(first.getByLabel('Ratio from').locator('option[value="parametric"]')).toHaveText('Calculated from the stitch')
   // The order comes after the operations: the operations editor stands above the order quantity
   const editorBox = (await editor(page).boundingBox())!
@@ -425,13 +466,30 @@ test('a one-run change names its setting from a list in plain words', async ({ p
   await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   const oneRun = page.getByTestId('one-run')
   await oneRun.getByRole('button', { name: 'Add a change' }).click()
-  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Example needle thread: waste %' })
+  // Two short steps: the thread item by its name, then which of its values
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Example needle thread' })
+  await oneRun.getByLabel('Which value', { exact: true }).selectOption({ label: 'waste %' })
   await expect(oneRun.getByLabel('Setting path')).toHaveCount(0)
   await oneRun.getByLabel('Value for this run').fill('20')
   // 9.2210 m ÷ 1.15 × 1.20 = 9.6219 m of needle thread; × 27 tex ÷ 1000 = 0.260 g.
   await expect(page.getByTestId('bom-lines').locator('li[data-item="needle-example"]')).toContainText('0.260 g')
-  await expect(page.getByTestId('result')).toContainText('catalog.needle-example.waste_percent = 20')
+  // The run's changes read in the same plain words as the list, never as a stored path
+  await expect(page.getByTestId('one-run-changes')).toContainText('Example needle thread: waste %: 20')
+  await expect(page.getByTestId('result')).not.toContainText('catalog.needle-example')
   // A setting the list does not hold is still reachable by its path
   await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Another setting, by its path' })
   await expect(oneRun.getByLabel('Setting path')).toBeVisible()
+})
+
+test('a one-run stitch class goes as text and is taken', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').fill('10')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  const oneRun = page.getByTestId('one-run')
+  await oneRun.getByRole('button', { name: 'Add a change' }).click()
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Stitch class (ISO 4915)' })
+  await oneRun.getByLabel('Value for this run').fill('401')
+  await expect(page.getByTestId('one-run-changes')).toContainText('Stitch class: 401')
+  await expect(page.getByTestId('problems')).toHaveCount(0)
 })

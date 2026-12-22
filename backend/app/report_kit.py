@@ -224,6 +224,29 @@ class Report:
 
 
 # ----------------------------------------------------------------------------------------------- drawing
+def word_size(pdf: FPDF, text: str, width: float, style: str, size: float, floor: float = 6.0) -> float:
+    """The font size at which the text's longest word fits the width, from the given size down to a floor, so a line
+    breaks between words and never inside one."""
+    words = str(text).split() or [""]
+    while size > floor:
+        pdf.set_font("Sans", style, size)
+        if max(pdf.get_string_width(w) for w in words) <= width:
+            break
+        size = round(size - 0.25, 2)
+    return size
+
+
+def bar_shape(height: float, width: float) -> tuple[float, float]:
+    """A bar's drawn height and corner radius (mm). A radius larger than half the height turns a short bar into spikes,
+    so the radius never passes half the height, and a bar under 1 mm draws square, at least 0.4 mm tall so a small
+    value still shows; a zero stays empty."""
+    if height <= 0:
+        return 0.0, 0.0
+    if height < 1:
+        return max(height, 0.4), 0.0
+    return height, min(1.0, width / 3, height / 2)
+
+
 class _Pdf(FPDF):
     def __init__(self, footer: str):
         super().__init__(orientation="P", unit="mm", format="Letter")
@@ -242,12 +265,14 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
-        self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+        right = self.footer_text.format(n=self.page_no())
+        room = self.epw - self.get_string_width(right) - 6
+        self.cell(room, 5, self.fit(self.section_label, room))
+        self.cell(self.epw - room, 5, right, align="R")
 
     def fit(self, text: str, width: float) -> str:
-        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
-        name never runs into the page number beside it."""
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long name never
+        runs into the page number beside it."""
         if self.get_string_width(text) <= width:
             return text
         while text and self.get_string_width(text + "…") > width:
@@ -299,6 +324,11 @@ class _Draw:
         self.font("Display", "", size)
         pdf.cell(0, 6.5, text, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(1)
+
+    def tags_width(self, tags: list[str]) -> float:
+        """The width the chips take beside a value, in the chip's own font."""
+        self.pdf.set_font("Sans", "B", 7)
+        return sum(self.pdf.get_string_width(t) + 3.2 + 1.2 for t in tags)
 
     def chip(self, x: float, y: float, text: str, warn: bool = False) -> float:
         pdf = self.pdf
@@ -425,8 +455,10 @@ class _Draw:
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
         # Which section, of which report, sits in the footer, so a printed section still says where it came from.
-        about = f'{self.r.title} · {self.r.product}' if self.r.product else self.r.title
-        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {about}'
+        # The product comes before the order's name, so where the line runs out it is the order's name that is cut; an
+        # empty name or product leaves no stray separator.
+        parts = [w.section_of.format(n=n, total=len(self.r.sections)), s.title, self.r.product, self.r.title]
+        pdf.section_label = " · ".join(part for part in parts if part)
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)
@@ -478,8 +510,9 @@ class _Draw:
             self.font("Sans", "", 8.8)
             if pdf.get_string_width(c.label) > half * 0.42 - 2:
                 cols = 1
+            tags_w = self.tags_width(c.tags)
             self.font("Sans", "B", 9.2)
-            if pdf.get_string_width(c.value) > half * 0.58 - 4 - sum(pdf.get_string_width(t) + 5 for t in c.tags):
+            if pdf.get_string_width(c.value) > half * 0.58 - 4 - tags_w:
                 cols = 1
         col_w = half if cols == 2 else pdf.epw - 2
         label_w = col_w * (0.42 if cols == 2 else 0.36)
@@ -499,20 +532,21 @@ class _Draw:
                 pdf.line(x, y, x + col_w - 4, y)
             pdf.set_xy(x, y + 1.2)
             self.font("Sans", "", 8.8, MUTED)
-            label = c.label
-            while label and pdf.get_string_width(label) > label_w - 2:
-                label = label[:-2] + "…"
-            pdf.cell(label_w, 4.4, label)
+            pdf.cell(label_w, 4.4, pdf.fit(c.label, label_w - 2))
+            # The value keeps its room first; the tags beside it take what is left and are cut to fit, so a long tag
+            # never pushes the typed values out of sight.
             self.font("Sans", "B", 9.2)
-            value = c.value
-            room_w = col_w - label_w - 4 - sum(pdf.get_string_width(t) + 5 for t in c.tags)
-            while value and pdf.get_string_width(value) > room_w:
-                value = value[:-2] + "…"
+            value = pdf.fit(c.value, col_w - label_w - 4)
             vw = pdf.get_string_width(value)
             pdf.cell(vw + 1.5, 4.4, value)
             cx = x + label_w + vw + 2.5
+            end = x + col_w - 4
             for tag in c.tags:
-                cx += self.chip(cx, y + 1.4, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
+                pdf.set_font("Sans", "B", 7)
+                text = pdf.fit(tag, end - cx - 3.2)
+                if text == "…" or end - cx < 6:
+                    break
+                cx += self.chip(cx, y + 1.4, text, warn=c.warn and tag == c.tags[-1]) + 1.2
         pdf.set_y(y0 + lines * row_h + 3.5)
 
     def answer_card(self, a: Answer):
@@ -575,10 +609,7 @@ class _Draw:
             self.icon_tile(t.icon, x + 3.5, y + 3.5, 8.5)
             pdf.set_xy(x + 14, y + 3.4)
             self.font("Sans", "B", 8.8, MUTED)
-            label = t.label
-            while label and pdf.get_string_width(label) > tw - 17:
-                label = label[:-2] + "…"
-            pdf.cell(tw - 16, 4.5, label)
+            pdf.cell(tw - 16, 4.5, pdf.fit(t.label, tw - 17))
             pdf.set_xy(x + 14, y + 8)
             self.font("Display", "B", 17)
             pdf.cell(tw - 16, 8, t.value)
@@ -626,7 +657,11 @@ class _Draw:
             h = height * v / ymax
             picked = i == c.picked
             pdf.set_fill_color(*rgb(PRIMARY if picked else CHART_1))
-            pdf.rect(x, base - h, bw, h, style="F", round_corners=True, corner_radius=min(1.0, bw / 3))
+            h, radius = bar_shape(h, bw)
+            if radius:
+                pdf.rect(x, base - h, bw, h, style="F", round_corners=True, corner_radius=radius)
+            elif h:
+                pdf.rect(x, base - h, bw, h, style="F")
             if picked or c.label_all or i == n - 1 and c.picked is None:
                 self.font("Sans", "B", 8, PRIMARY if picked else INK)
                 text = c.value_text[i]
@@ -770,13 +805,19 @@ class _Draw:
         widths = [x * pdf.epw / sum(t.widths) for x in t.widths]
         size, line_h, pad = 8.3, 3.9, 1.0
 
-        def lines_of(text: str, width: float, style: str) -> list[str]:
-            pdf.set_font("Sans", style, size)
+        def lines_of(text: str, width: float, style: str, cell_size: float) -> list[str]:
+            pdf.set_font("Sans", style, cell_size)
             return pdf.multi_cell(width - 2 * pad, line_h, str(text), dry_run=True, output="LINES") or [""]
 
         def draw(row: list[str], header: bool, shade: bool):
             style = "B" if header else ""
-            wrapped = [lines_of(text, wd, style) for text, wd in zip(row, widths, strict=True)]
+            # A cell whose longest word is wider than its column (less the cell's own margins) is set a little smaller,
+            # so it wraps between words, never inside one ("Desperdicio %", not "Desperd / icio %").
+            sizes = [word_size(pdf, str(text), wd - 2 * pad - 2 * pdf.c_margin, style, size)
+                     for text, wd in zip(row, widths, strict=True)]
+            if header:  # the headings share one size, so none stands out smaller than its neighbours
+                sizes = [min(sizes)] * len(sizes)
+            wrapped = [lines_of(text, wd, style, s) for text, wd, s in zip(row, widths, sizes, strict=True)]
             h = max(len(x) for x in wrapped) * line_h + 2 * pad
             if pdf.get_y() + h > pdf.h - pdf.b_margin:
                 pdf.add_page()
@@ -789,10 +830,10 @@ class _Draw:
             pdf.set_draw_color(*rgb(BORDER))
             pdf.rect(x, y, sum(widths), h, style="DF")
             for k, (lines, wd) in enumerate(zip(wrapped, widths, strict=True)):
-                self.font("Sans", style, size, INK if header or k == 0 else INK)
+                self.font("Sans", style, sizes[k], INK)
                 for j, text in enumerate(lines):
                     pdf.set_xy(x + pad, y + pad + j * line_h)
-                    pdf.cell(wd - 2 * pad, line_h, text, align="R" if (k in t.numeric and not header) else "L")
+                    pdf.cell(wd - 2 * pad, line_h, text, align="R" if k in t.numeric else "L")
                 x += wd
             pdf.set_y(y + h)
 

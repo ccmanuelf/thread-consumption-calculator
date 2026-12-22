@@ -5,6 +5,7 @@ import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
   IconClipboardList,
   IconClipboardText,
+  IconChevronRight,
   IconDeviceFloppy,
   IconEraser,
   IconPlus,
@@ -28,9 +29,9 @@ import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
-import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
+import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
-import { className, pathName, settingOptions } from '@/lib/names'
+import { className, pathName, settingTargets, targetOf } from '@/lib/names'
 import { entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -73,8 +74,10 @@ function defaultIn(entry: { value?: unknown, unit?: string } | undefined, unit: 
   if (!entry || Number.isNaN(value) || !(entry.unit! in PER) || !(unit in PER))
     return `${entry?.value ?? ''} ${entry?.unit ?? ''}`.trim()
   // Each unit's factor to millimetres: stitches per mm for a density, mm for a thickness.
-  const converted = value * PER[entry.unit!]! / PER[unit]!
-  return `${Number(converted.toFixed(2)).toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US')} ${unit}`
+  // A default already in the row's unit shows as stored; a converted one shows three significant figures, so it is the
+  // one the calculation uses (1 mm reads 0.0394 in, not 0.04).
+  const shown = entry.unit === unit ? value : Number((value * PER[entry.unit!]! / PER[unit]!).toPrecision(3))
+  return `${shown.toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6 })} ${unit}`
 }
 const densityDefault = (row: Row) => defaultIn(defaults.value.density, row.densityUnit)
 const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.thicknessUnit)
@@ -149,10 +152,10 @@ const savedId = ref<number | null>(null)
 function oneRun(): OneRunChange[] {
   if (!props.canChangeForOneRun)
     return []
-  return changes.value.filter(c => c.path.trim()).map((c) => {
-    const value = numberOf(c.value)
-    return { path: c.path.trim(), value: c.value.trim() === '' ? null : Number.isNaN(value) ? c.value.trim() : value }
-  })
+  return changes.value.filter(c => c.path.trim()).map(c => ({
+    path: c.path.trim(),
+    value: oneRunValue(c.path.trim(), c.value, props.settings),
+  }))
 }
 
 function unreadableText() {
@@ -342,27 +345,46 @@ function addChange() {
 // A one-run change names its setting from a list of plain names; a setting the list does not hold (a table value,
 // say) is still reachable by its path, under "Another setting".
 const OTHER = '__other'
-const oneRunOptions = computed(() => settingOptions(props.settings, t, te, props.canChangeForOneRun))
+// Picked in two steps: the default, thread item or event by name, then (for an item or event) which of its values.
+const oneRunTargets = computed(() => settingTargets(props.settings, t, te, props.canChangeForOneRun))
+const targetFor = (path: string) => oneRunTargets.value.find(o => o.value === targetOf(path))
+const listed = (path: string) => {
+  const target = targetFor(path)
+  return Boolean(target && (target.fields.length ? target.fields.some(f => f.value === path) : target.value === path))
+}
 function pickOf(change: { path: string, other?: boolean }) {
   if (change.other)
     return OTHER
-  if (!change.path || oneRunOptions.value.some(o => o.value === change.path))
-    return change.path
+  if (!change.path || listed(change.path))
+    return targetOf(change.path)
   return OTHER
+}
+function fieldsOf(change: { path: string, other?: boolean }) {
+  return change.other ? [] : (targetFor(change.path)?.fields ?? [])
 }
 function pick(change: { path: string, other?: boolean }, value: string) {
   change.other = value === OTHER
-  change.path = value === OTHER ? (oneRunOptions.value.some(o => o.value === change.path) ? '' : change.path) : value
+  if (value === OTHER) {
+    change.path = listed(change.path) ? '' : change.path
+  }
+  else {
+    const fields = oneRunTargets.value.find(o => o.value === value)?.fields ?? []
+    change.path = fields.length ? (fields.find(f => f.value === change.path)?.value ?? fields[0]!.value) : value
+  }
+  edited()
+}
+function pickField(change: { path: string }, value: string) {
+  change.path = value
   edited()
 }
 
-// "Fine-tune this seam" holds density, thickness and where the ratio comes from: folded, so a seam reads as its name,
-// stitch, length and count, and open by itself while any of them holds a value or a pasted value needs a look.
+// "Fine-tune this seam" holds density, thickness and where the ratio comes from: folded on every seam, the sample's
+// included, so a seam reads as its name, stitch, length and count. Its line says how many of them hold a value; it
+// opens by itself only when a pasted value needs a look, and stays as the user leaves it.
 const fineOpen = ref(new Set<number>())
-function fineHasValue(row: Line) {
-  return Boolean(row.density || row.thickness || row.path || pasteMessage(row, 'density') || pasteMessage(row, 'thickness'))
-}
-const isFineOpen = (row: Line) => fineOpen.value.has(row.id) || fineHasValue(row)
+const fineSet = (row: Line) => [row.density, row.thickness, row.path].filter(Boolean).length
+const fineNeedsLook = (row: Line) => Boolean(pasteMessage(row, 'density') || pasteMessage(row, 'thickness'))
+const isFineOpen = (row: Line) => fineOpen.value.has(row.id) || fineNeedsLook(row)
 function onFineToggle(row: Line, event: Event) {
   const open = (event.target as HTMLDetailsElement).open
   if (open)
@@ -487,14 +509,14 @@ function pasteMessage(row: Line, key: string) {
                   <input :id="fieldId(row, 'name')" v-model="row.name" data-key="name" @input="edited">
                 </div>
                 <template v-if="row.kind === 'seam'">
-                  <div v-if="machineOptions.length" class="f">
+                  <div v-if="machineOptions.length" class="f wide">
                     <label :for="fieldId(row, 'machine')">{{ t('run.machine') }}</label>
                     <select :id="fieldId(row, 'machine')" v-model="row.machine" @change="edited">
                       <option value="">{{ t('run.noMachine') }}</option>
                       <option v-for="o in machineOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
                   </div>
-                  <div class="f">
+                  <div class="f wide">
                     <label :for="fieldId(row, 'stitchClass')">{{ t('run.stitchClass') }}</label>
                     <select :id="fieldId(row, 'stitchClass')" v-model="row.stitchClass" data-key="stitchClass" :disabled="!!row.machine" @change="edited">
                       <option v-for="o in classOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -553,7 +575,10 @@ function pasteMessage(row: Line, key: string) {
                 </div>
               </div>
               <details v-if="row.kind === 'seam'" class="fine" :open="isFineOpen(row)" data-testid="fine-tune" @toggle="onFineToggle(row, $event)">
-                <summary>{{ t('run.fineTune') }}</summary>
+                <summary>
+                  <IconChevronRight class="ic chev" aria-hidden="true" />
+                  <span>{{ t('run.fineTune') }}<span v-if="fineSet(row)" class="set" data-testid="fine-set"> · {{ t('run.fineSet', { n: fineSet(row) }, fineSet(row)) }}</span></span>
+                </summary>
                 <div class="fields">
                     <div class="f">
                       <label :for="fieldId(row, 'density')">{{ t('run.field.density') }}</label>
@@ -575,7 +600,7 @@ function pasteMessage(row: Line, key: string) {
                       </div>
                       <span v-if="pasteMessage(row, 'thickness')" class="msg">{{ pasteMessage(row, 'thickness') }}</span>
                     </div>
-                    <div class="f">
+                    <div class="f wide">
                       <label :for="fieldId(row, 'path')">{{ t('run.ratioPath') }}</label>
                       <select :id="fieldId(row, 'path')" v-model="row.path" @change="edited">
                         <option v-for="o in pathOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -654,13 +679,13 @@ function pasteMessage(row: Line, key: string) {
           <h3 class="sub hic"><IconShoppingBag class="ic" aria-hidden="true" />{{ t('run.orderTitle') }}</h3>
           <p class="legend">{{ t('run.orderLegend') }}</p>
           <div class="fields two">
-            <div class="f">
+            <div class="f wide">
               <label for="run-product">{{ t('run.product') }}</label>
               <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
             </div>
-            <div class="f">
+            <div class="f wide">
               <label for="run-description">{{ t('run.description') }}</label>
-              <input id="run-description" v-model="description" maxlength="240" :placeholder="t('run.descriptionHint')" @input="edited">
+              <textarea id="run-description" v-model="description" maxlength="240" rows="2" :placeholder="t('run.descriptionHint')" @input="edited" />
             </div>
           </div>
           <div class="fields two">
@@ -679,17 +704,23 @@ function pasteMessage(row: Line, key: string) {
             <legend class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('run.oneRun.title') }}</legend>
             <p class="legend">{{ t('run.oneRun.hint') }}</p>
             <div v-for="(change, index) in changes" :key="index" class="orow">
-              <div class="f">
+              <div class="f pick">
                 <label :for="`one-pick-${index}`">{{ t('run.oneRun.setting') }}</label>
                 <select :id="`one-pick-${index}`" :value="pickOf(change)" @change="pick(change, ($event.target as HTMLSelectElement).value)">
                   <option value="" disabled>{{ t('run.oneRun.pick') }}</option>
-                  <option v-for="o in oneRunOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  <option v-for="o in oneRunTargets" :key="o.value" :value="o.value">{{ o.label }}</option>
                   <option :value="OTHER">{{ t('run.oneRun.other') }}</option>
+                </select>
+              </div>
+              <div v-if="fieldsOf(change).length" class="f">
+                <label :for="`one-field-${index}`">{{ t('run.oneRun.field') }}</label>
+                <select :id="`one-field-${index}`" :value="change.path" @change="pickField(change, ($event.target as HTMLSelectElement).value)">
+                  <option v-for="o in fieldsOf(change)" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
               </div>
               <div v-if="pickOf(change) === OTHER" class="f">
                 <label :for="`one-path-${index}`">{{ t('run.oneRun.path') }}</label>
-                <input :id="`one-path-${index}`" v-model="change.path" placeholder="catalog.needle-example.waste_percent" @input="edited">
+                <input :id="`one-path-${index}`" v-model="change.path" placeholder="defaults.count.value" @input="edited">
               </div>
               <div class="f">
                 <label :for="`one-value-${index}`">{{ t('run.oneRun.value') }}</label>
@@ -738,15 +769,22 @@ function pasteMessage(row: Line, key: string) {
 .legend.tip { margin-top: 10px; }
 .sub { font-size: 15px; margin: 18px 0 2px; }
 .fine { margin-top: 6px; }
-.fine summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; }
+.fine summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.fine summary::-webkit-details-marker { display: none; }
+.fine summary .chev { flex: none; transition: transform var(--duration-fast); }
+.fine[open] summary .chev { transform: rotate(90deg); }
+.fine summary .set { font-weight: 500; color: var(--foreground); }
 .fine summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .fine[open] summary { margin-bottom: 8px; }
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
 .fields.two { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 14px; }
 .f { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-.f.wide { grid-column: span 2; }
+.f.wide { grid-column: 1 / -1; }
 .f label { font-size: 14px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 4px; line-height: 1.3; }
 .f label i { color: var(--warning); font-style: normal; margin-left: 2px; }
+.f textarea { width: 100%; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 8px 10px; font: inherit; font-size: 16px; color: var(--foreground); min-width: 0; resize: vertical; }
+.f textarea::placeholder { color: var(--subtle-foreground); }
+.f textarea:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-color: var(--ring); }
 .f input, .f select { width: 100%; height: 42px; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 0 10px; font-size: 16px; color: var(--foreground); min-width: 0; }
 .f input[inputmode="decimal"] { text-align: right; }
 .f input::placeholder { color: var(--subtle-foreground); }
@@ -765,12 +803,18 @@ function pasteMessage(row: Line, key: string) {
 .group legend { padding: 0 6px; font-size: 15px; }
 .orow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
 .orow > .f { flex: 1 1 12rem; }
+.orow > .f.pick { flex-basis: 100%; }
 .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .problem p { margin: 0 0 4px; font-weight: 600; }
 .problem ul { margin: 0; padding-left: 20px; }
 @container (max-width: 700px) {
   .panel { padding: 14px; border-radius: var(--radius); }
-  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gbar { gap: 8px; padding-block: 8px 0; }
+}
+/* On a phone each field takes the row, so a default in grey and a long stitch class or ratio choice read whole. */
+@container (max-width: 480px) {
+  .fields, .fields.two { grid-template-columns: minmax(0, 1fr); }
+  .op { padding: 8px 6px 4px; }
+  .panel { padding: 10px; }
 }
 </style>

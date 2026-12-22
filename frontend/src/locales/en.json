@@ -43,9 +43,9 @@
     "orderName": "Order name",
     "orderNameHint": "Example order 1",
     "product": "Product or style",
-    "productHint": "What the garment is, e.g. Denim jeans, style 1001",
+    "productHint": "e.g. Jeans, style 1001",
     "description": "Description",
-    "descriptionHint": "Optional: fabric, size range, version",
+    "descriptionHint": "Fabric, sizes, version",
     "quantity": "Order quantity",
     "seamRow": "Row {row}: seam",
     "eventRow": "Row {row}: event",
@@ -105,7 +105,8 @@
       "remove": "Remove change {n}",
       "setting": "Setting",
       "pick": "Pick a setting",
-      "other": "Another setting, by its path"
+      "other": "Another setting, by its path",
+      "field": "Which value"
     },
     "title": "The style's operations",
     "legend": "Only the seam length is needed (marked *). A blank field takes the default shown in grey, and the result lists it.",
@@ -131,7 +132,8 @@
     "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row.",
     "orderTitle": "The order",
     "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy. The product, if you name it, tells a reader of the report which garment the numbers are for.",
-    "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from"
+    "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from",
+    "fineSet": "1 value set | {n} values set"
   },
   "result": {
     "meta": "Result {id}, {name} · settings version {version} · {by} · {at}",
@@ -227,7 +229,7 @@
       "count": "Count per garment",
       "order_quantity": "Order quantity",
       "waste_percent": "Waste on a new thread item",
-      "cone_length_m": "Cone length of a new thread item"
+      "cone_length_m": "Cone length, new thread item"
     }
   },
   "accounts": {
@@ -312,7 +314,7 @@
   "sample": {
     "order": "Denim test seams",
     "product": "Denim jeans, sample style",
-    "description": "Made-up product for the sample: over-edge and safety-stitch seams on denim",
+    "description": "Made-up sample: over-edge and safety stitches on denim",
     "rows": {
       "503": "Over-edge, 2 threads",
       "504": "Over-edge, 3 threads",
@@ -368,6 +370,65 @@
     },
     "event": {
       "value_m": "thread per event (m)"
+    },
+    "unit": {
+      "per garment": "per garment",
+      "garments": "garments"
+    },
+    "root": {
+      "format": "Format",
+      "note": "Note",
+      "defaults": "Defaults",
+      "calibration": "Calibration",
+      "coefficients": "Ratio coefficients",
+      "shares": "Thread shares",
+      "tables": "Thread maker's tables",
+      "safety": "Safety-stitch factors",
+      "machines": "Special machines",
+      "events": "Events",
+      "catalog": "Thread catalog",
+      "measured_library": "Measured ratios"
+    },
+    "step": {
+      "A": "A",
+      "B": "B",
+      "active": "active",
+      "amann": "Amann",
+      "at4": "at 4 st/cm",
+      "at6": "at 6 st/cm",
+      "basis_st_per_cm": "basis (st/cm)",
+      "bobbin": "bobbin",
+      "coats": "Coats",
+      "color": "color",
+      "cone_length_m": "cone length (m)",
+      "cone_price": "cone price",
+      "count": "count",
+      "cover": "cover",
+      "density": "density",
+      "density_max_st_per_cm": "highest density (st/cm)",
+      "density_min_st_per_cm": "lowest density (st/cm)",
+      "factor": "factor",
+      "kind": "kind",
+      "looper": "looper",
+      "name": "name",
+      "needle": "needle",
+      "note": "note",
+      "order_quantity": "order quantity",
+      "parts": "parts",
+      "ratio": "ratio",
+      "ratio_path": "ratio from",
+      "ratio_table": "ratio table",
+      "rows": "rows",
+      "source": "source",
+      "stitch_class": "stitch class",
+      "tables": "tables",
+      "tex": "tex",
+      "thickness": "thickness",
+      "thickness_mm": "thickness (mm)",
+      "unit": "unit",
+      "value": "value",
+      "value_m": "thread per event (m)",
+      "waste_percent": "waste %"
     }
   }
 }

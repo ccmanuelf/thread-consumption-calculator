@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 SEED_FILE = Path(__file__).resolve().parent / "seed_settings.json"
@@ -171,13 +173,30 @@ class Store:
             return None if row is None else json.loads(row.inputs)
 
     def keep_last_inputs(self, username: str, inputs: dict[str, Any]) -> None:
+        """One row per person, written in one statement: two saves that arrive together both land, the later one
+        wins, and neither fails on the other's new row."""
+        text = json.dumps(inputs)
+        insert = sqlite_insert if self.engine.dialect.name == "sqlite" else None
         with self.session() as db:
-            row = db.get(LastInputs, username)
-            if row is None:
-                db.add(LastInputs(username=username, inputs=json.dumps(inputs)))
-            else:
-                row.inputs = json.dumps(inputs)
-            db.commit()
+            if insert is not None:
+                db.execute(insert(LastInputs).values(username=username, inputs=text)
+                           .on_conflict_do_update(index_elements=["username"], set_={"inputs": text}))
+                db.commit()
+                return
+        # Another database: insert, and on a clash with a row made in between, update that row instead.
+        for _ in range(3):
+            with self.session() as db:
+                row = db.get(LastInputs, username)
+                if row is None:
+                    db.add(LastInputs(username=username, inputs=text))
+                else:
+                    row.inputs = text
+                try:
+                    db.commit()
+                    return
+                except IntegrityError:
+                    db.rollback()
+        raise RuntimeError("the last inputs could not be kept")
 
     def db(self) -> Session:
         return self.session()

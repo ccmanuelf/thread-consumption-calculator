@@ -58,7 +58,7 @@ onMounted(load)
   <AppShell :subtitle="t('app.subtitle')">
     <template #controls>
       <!-- At the narrowest phone widths the app bar has no room for one more switch, so it moves to the tab row. -->
-      <div class="seg @max-[360px]:hidden" role="group" :aria-label="t('shell.units')" data-testid="units">
+      <div class="seg @max-[361px]:hidden" role="group" :aria-label="t('shell.units')" data-testid="units">
         <button type="button" :aria-pressed="!metric" :aria-label="t('shell.us')" @click="units = 'us'">
           <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">yd · lb</span><span class="@min-[701px]:hidden">yd</span>
         </button>

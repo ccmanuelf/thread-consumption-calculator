@@ -30,7 +30,7 @@ async function signIn() {
 </script>
 
 <template>
-  <form class="mx-auto flex w-80 flex-col gap-3 rounded-md border border-border bg-card p-4" @submit.prevent="signIn">
+  <form class="mx-auto flex w-full max-w-80 flex-col gap-3 rounded-md border border-border bg-card p-4" @submit.prevent="signIn">
     <h2 class="text-heading-2">
       {{ t('signIn.title') }}
     </h2>

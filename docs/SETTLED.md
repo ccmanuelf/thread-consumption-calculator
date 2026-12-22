@@ -78,8 +78,9 @@ Dec 19, 2026.
    figure, counted by cone length. Cones on the machines (thread positions in a cell) are not part of this; that would be new logic.
 3. Inputs follow the order a style arrives: the operations, each with its thread items, then the order quantity last.
 4. A stitch class reads by its name with its code beside it; the ratio paths read in words; density, thickness and the
-   ratio path sit under Fine-tune this seam, folded until opened or given a value; a one-run change picks its setting
-   by name.
+   ratio path sit under Fine-tune this seam, folded on every seam until opened (its line counts the values set; a
+   pasted value that needs a look opens it); a one-run change picks its setting
+   by name, a thread item or event first and then which of its values, so no choice is wider than a phone.
 5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
    none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
    garment (agent's call, Dec 22; changeable).
@@ -91,9 +92,34 @@ Dec 19, 2026.
    know which garment they belong to). The order takes an optional product or style (up to 120 characters) and
    description (up to 240), set beside the order name. They show on the answer, under the PDF's title, in the CSV
    header and on the XLSX summary, and left blank, each of those says the order names no product. A named product
-   also heads each PDF section's footer (cut with an ellipsis to its half of the line) and each XLSX section sheet. The
+   also heads each PDF section's footer (cut with an ellipsis where the line runs out) and each XLSX section sheet. The
    sample order carries a made-up product. The JSON hand-off file is left as it is: its fields are versioned with the
    other calculators (`docs/CONVENTIONS.md`), so adding the product there is a shared change, not this one.
+8. The Mac check of Dec 22 found nine display flaws; the owner said fix all nine (agent's calls on how, changeable):
+   a bar under 1 mm draws square and at least a hairline tall, so a small value never draws as spikes; a blank order
+   name or product leaves no stray separator; a section's footer puts the product before the order's name and gets
+   the room the page number leaves, so a long order name is what gets cut; the "default" tag names what took a
+   default ("default: ratio path"); number headings align with their numbers; the fold carries an arrow and starts
+   folded on every seam; on a phone each field takes the row; a converted default shows three significant figures
+   (0.0394 in); a run's changed settings read in the list's plain words, and a default's unit reads in Spanish.
+   The Mac recheck found five more (the owner said fix all five): a one-run change keeps its setting's type, so a
+   stitch class such as 401 goes as text; the PDF, XLSX and CSV name a changed setting as the screen does, and a
+   change to a thread or event the run did not use reads by its name (the result carries those names); the one-run
+   pick is two short steps; the description is a two-line box; and a browser sweep checks that every hint, typed
+   text and choice fits its box, in English and Spanish, on a desktop and a phone, on every tab.
+   The second recheck found six more (the owner said fix all six): a one-run change is listed once in the PDF and
+   XLSX, beside the default it replaced; a setting typed by its path reads by section and steps in words; a table
+   cell whose longest word is wider than its column is set a little smaller, so no word breaks inside; the Accounts
+   role box keeps its width; seam fields need 17rem before sharing a row and the ratio choice takes its own; on a
+   phone of 400 px or less the paddings shrink and the app title wraps beside its status. The fit sweep runs at
+   1440, 1280, 1160, 1020, 900, 768, 600, 390, 375 and 360 px in both languages, on every tab including Accounts in
+   team mode; at 320 px it checks only that the page never scrolls sideways (a long choice may show shortened in
+   its closed box there).
+   The third recheck found a save race and five small points (fixed on the owner's standing go-ahead for the night):
+   a person's last inputs are kept in one upsert, so two first saves at the same instant both land; the sign-in box
+   is fluid down to 320 px; a typed path's inner steps read in Spanish too; a one-run change equal to its default
+   still shows that default; the units switch shows once at every width; and a table's headings share one size, with
+   the waste column widened so "Desperdicio %" sets at full size.
 
 ## Open, not faults yet
 

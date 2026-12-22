@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { className, defaultName, pathName, settingOptions } from '@/lib/names'
+import { changeName, className, defaultName, pathName, settingTargets, targetOf } from '@/lib/names'
 import en from '@/locales/en.json'
+import es from '@/locales/es.json'
 
 // A minimal t/te over the English file, enough for the plain names.
 function lookup(key: string): unknown {
@@ -21,22 +22,51 @@ describe('plain names for codes', () => {
     expect(pathName('event', t, te)).toBe('event')
   })
 
-  it('lists the settings a one-run change can name, by plain name, with prices only for those who see them', () => {
+  it('lists the settings a one-run change can name in two short steps, with prices only for those who see them', () => {
     const settings = {
       defaults: { waste_percent: { value: 15, unit: '%' }, count: { value: 1 } },
       catalog: [{ id: 'needle-example', name: 'Example needle thread' }],
       events: [{ id: 'button', name: 'Button' }],
     }
-    const options = settingOptions(settings, t, te, false)
-    expect(options).toContainEqual({ value: 'defaults.waste_percent.value', label: 'Waste on a new thread item (%)' })
-    expect(options).toContainEqual({ value: 'catalog.needle-example.waste_percent', label: 'Example needle thread: waste %' })
-    expect(options).toContainEqual({ value: 'events.button.value_m', label: 'Button: thread per event (m)' })
-    expect(options.some(o => o.value.endsWith('cone_price'))).toBe(false)
-    expect(settingOptions(settings, t, te, true).some(o => o.value === 'catalog.needle-example.cone_price')).toBe(true)
+    const targets = settingTargets(settings, t, te, false)
+    expect(targets).toContainEqual({ value: 'defaults.waste_percent.value', label: 'Waste on a new thread item (%)', fields: [] })
+    const needle = targets.find(o => o.value === 'catalog.needle-example')!
+    expect(needle.label).toBe('Example needle thread')
+    expect(needle.fields).toContainEqual({ value: 'catalog.needle-example.waste_percent', label: 'waste %' })
+    expect(needle.fields.some(f => f.value.endsWith('cone_price'))).toBe(false)
+    expect(targets.find(o => o.value === 'events.button')!.fields).toEqual([{ value: 'events.button.value_m', label: 'thread per event (m)' }])
+    const priced = settingTargets(settings, t, te, true).find(o => o.value === 'catalog.needle-example')!
+    expect(priced.fields.some(f => f.value === 'catalog.needle-example.cone_price')).toBe(true)
+    expect(targetOf('catalog.needle-example.tex')).toBe('catalog.needle-example')
+    expect(targetOf('defaults.count.value')).toBe('defaults.count.value')
   })
 
   it('names a default in words with its unit, and an unknown key readably', () => {
     expect(defaultName('count', undefined, t, te)).toBe('Count per garment')
     expect(defaultName('new_key', 'mm', t, te)).toBe('new key (mm)')
+  })
+})
+
+describe('changed settings in plain words', () => {
+  it('names a run\'s changed setting as the one-run list does, and leaves an unknown path as it is', () => {
+    const items = { 'needle-example': 'Example needle thread' }
+    expect(changeName('catalog.needle-example.waste_percent', items, t, te)).toBe('Example needle thread: waste %')
+    expect(changeName('catalog.other-thread.tex', items, t, te)).toBe('other-thread: tex (grams per 1,000 m)')
+    expect(changeName('defaults.order_quantity.value', items, t, te)).toBe(t('settings.default.order_quantity'))
+    expect(changeName('coefficients.rows.301.A', items, t, te)).toBe('Ratio coefficients › rows › 301 › A')
+    expect(changeName('catalog.needle-example.color', items, t, te)).toBe('Thread catalog › Example needle thread › color')
+    expect(changeName('unknown.path', items, t, te)).toBe('unknown.path')
+    expect(changeName('events.button.value_m', { button: 'Button' }, t, te)).toBe('Button: thread per event (m)')
+  })
+
+  it('a default\'s unit reads in Spanish in the Spanish list', () => {
+    const lookupEs = (key: string): unknown => key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], es)
+    const teEs = (key: string) => typeof lookupEs(key) === 'string'
+    const tEs = (key: string) => String(lookupEs(key))
+    expect(defaultName('order_quantity', 'garments', tEs, teEs)).toBe(`${tEs('settings.default.order_quantity')} (prendas)`)
+    expect(defaultName('count', 'per garment', tEs, teEs)).toContain('(por prenda)')
+    expect(defaultName('thickness', 'in', tEs, teEs)).toContain('(in)')
+    // A path typed under "Another setting" reads in Spanish all the way through
+    expect(changeName('coefficients.rows.301.A', {}, tEs, teEs)).toBe('Coeficientes de razón › filas › 301 › A')
   })
 })

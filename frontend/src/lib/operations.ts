@@ -259,3 +259,30 @@ export function isBlankOrder(name: string, quantity: string, rows: Row[], about:
     && rows.every(row => row.kind === 'seam' && !row.name.trim() && !row.length.trim() && !row.count.trim()
       && !row.density.trim() && !row.thickness.trim() && !row.stitchClass && !row.machine)
 }
+
+/** The setting a one-run change names, read from the settings by its path; a list is searched by each entry's id. */
+export function settingAt(settings: unknown, path: string): unknown {
+  let node: unknown = settings
+  for (const part of path.split('.')) {
+    if (Array.isArray(node))
+      node = node.find(entry => (entry as { id?: unknown })?.id === part)
+    else if (node && typeof node === 'object')
+      node = (node as Record<string, unknown>)[part]
+    else
+      return undefined
+  }
+  return node
+}
+
+/** A one-run change's value as the setting holds it: text stays text (a stitch class such as 401), a number is read
+ * as a number, and a blank sends nothing. */
+export function oneRunValue(path: string, typed: string, settings: unknown): string | number | null {
+  const text = typed.trim()
+  if (!text)
+    return null
+  if (typeof settingAt(settings, path) === 'string')
+    return text
+  const value = numberOf(text)
+  return value === null || Number.isNaN(value) ? text : value
+}
+

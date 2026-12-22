@@ -231,8 +231,9 @@ def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: 
     # The product line sits under the order's title, ahead of the first answer
     assert subject in lines
     assert lines.index(subject) < lines.index("Thread per garment (BOM)")
-    # Each section's running footer names the product too, so a loose page still says what it is about
-    assert any("Example order 1 · Example jeans, style 1001" in line for line in lines[lines.index(subject) + 1:])
+    # Each section's running footer names the product too, before the order's name, so a loose page still says what
+    # it is about
+    assert any("Example jeans, style 1001 · Example order 1" in line for line in lines[lines.index(subject) + 1:])
     spanish = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
     assert "Producto: Example jeans, style 1001 · Example fabric, sizes 28 to 40" in spanish
     csv = export(client, result["id"], "csv").decode("utf-8-sig")
@@ -241,7 +242,7 @@ def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: 
     summary = book.worksheets[0]
     assert summary.cell(4, 1).value == subject
     section_heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
-    assert section_heads and all(head.endswith("Example order 1 · Example jeans, style 1001") for head in section_heads)
+    assert section_heads and all(head.endswith("Example jeans, style 1001 · Example order 1") for head in section_heads)
 
 
 def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
@@ -281,3 +282,187 @@ def test_a_product_name_past_its_limit_stops_the_run_and_names_it(server: tuple[
     status, body = Client(server).json("POST", "/api/runs", run)
     assert status == 422
     assert any("Product or style" in problem for problem in body["detail"])
+
+
+def test_a_tiny_bar_draws_square_and_never_as_spikes() -> None:
+    from app.report_kit import bar_shape
+    # 0.24 yd beside 23.51 on a 27 mm chart is about 0.2 mm tall: square, raised to a visible hairline
+    assert bar_shape(0.2, 20) == (0.4, 0.0)
+    height, radius = bar_shape(3, 20)
+    assert height == 3 and radius <= height / 2
+    assert bar_shape(1.2, 20) == (1.2, 0.6)
+    assert bar_shape(0, 20) == (0.0, 0.0)
+
+
+def test_a_blank_order_name_leaves_no_stray_separator(server: tuple[str, int]) -> None:
+    client = Client(server)
+    run = named_run()
+    run["inputs"]["order"]["name"] = ""
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert any(line.startswith("Saved by ") for line in lines)
+    assert not any(line.startswith("·") or "· ·" in line for line in lines)
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    assert not book.worksheets[0].cell(3, 1).value.startswith("·")
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all("· ·" not in head and head.endswith("Example jeans, style 1001") for head in heads)
+
+
+def test_a_long_order_name_never_pushes_the_product_out_of_the_footer(server: tuple[str, int]) -> None:
+    client = Client(server)
+    run = named_run()
+    run["inputs"]["order"]["name"] = "Example order with a very long name " * 3
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    footers = [line for line in lines if line.startswith("Section 1 of 3 · ")]
+    assert footers and all("Example jeans, style 1001" in line and line.endswith("…") for line in footers)
+
+
+def test_the_default_tag_names_only_what_took_a_default(saved, server: tuple[str, int]) -> None:
+    client, result = saved
+    # The guide's seams type their density and thickness; only the ratio path is left to its default
+    lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "default: ratio path" in lines and "default" not in lines
+    run = guide_run()
+    del run["inputs"]["operations"][3]["density"]
+    status, blank = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, blank["id"], "pdf", lang="es")).splitlines()
+    assert "por defecto: densidad de puntada, razón desde" in lines
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_length_only_seam_exports_with_its_default_tag_cut_to_fit(server: tuple[str, int], lang: str) -> None:
+    # A seam typed with only its name, length and threads: every other value takes its default, so the tag names
+    # several of them.
+    client = Client(server)
+    run = {"inputs": {"order": {"name": "Example order 1", "quantity": 10},
+                      "operations": [{"kind": "seam", "name": "Side seam", "length": {"value": 30, "unit": "cm"},
+                                      "needle_item": "needle-example", "looper_item": "looper-example"}]}}
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    lines = pdf_text(export(client, result["id"], "pdf", lang=lang)).splitlines()
+    tag = "default: " if lang == "en" else "por defecto: "
+    assert any(line.startswith(tag) for line in lines)
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", lang=lang)))
+    assert book.worksheets
+
+
+def test_text_that_cannot_fit_at_all_comes_back_as_an_ellipsis() -> None:
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Page {n}")
+    pdf.set_font("Sans", "B", 7)
+    assert pdf.fit("default: stitch class, ratio path", 0) == "…"
+    assert pdf.fit("default: stitch class, ratio path", -5) == "…"
+
+
+@pytest.mark.parametrize("lang, label", [("en", "Spun polyester thread, 63.5 tex: waste %"),
+                                         ("es", "Spun polyester thread, 63.5 tex: % de desperdicio")])
+def test_a_changed_setting_reads_by_name_even_for_a_thread_the_run_did_not_use(server: tuple[str, int], lang: str,
+                                                                               label: str) -> None:
+    client = Client(server)
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.spun-polyester-63.waste_percent", "value": 7}]
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["setting_names"] == {"spun-polyester-63": "Spun polyester thread, 63.5 tex"}
+    text = pdf_text(export(client, result["id"], "pdf", lang=lang))
+    assert label in text and "catalog." not in text
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", lang=lang)))
+    cells = [str(c.value) for ws in book.worksheets for r in ws.iter_rows() for c in r if c.value is not None]
+    assert any(label in cell for cell in cells) and not any("catalog.spun" in cell for cell in cells)
+    csv = export(client, result["id"], "csv", lang=lang).decode("utf-8-sig")
+    assert label in csv and "catalog.spun" not in csv
+
+
+def test_a_one_run_stitch_class_is_taken_as_text(server: tuple[str, int]) -> None:
+    run = guide_run()
+    run["inputs"]["operations"][3].pop("stitch_class")
+    run["one_run_changes"] = [{"path": "defaults.stitch_class.value", "value": "401"}]
+    status, result = Client(server).json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["operations"][3]["stitch_class"] == "401"
+
+
+def one_run_saved(client: Client) -> dict[str, Any]:
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.needle-example.waste_percent", "value": 20},
+                              {"path": "coefficients.rows.301.A", "value": 1.1}]
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200, result
+    return result
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_each_one_run_change_is_listed_once_by_a_readable_name(server: tuple[str, int], lang: str) -> None:
+    from app import exports
+    client = Client(server)
+    saved = one_run_saved(client)
+    rows = exports.settings_table(saved, saved["results"], lang, True)
+    labels = [row[0] for row in rows]
+    assert len(labels) == len(set(labels)) == 2
+    coefficient = "Ratio coefficients › rows › 301 › A" if lang == "en" else "Coeficientes de razón › filas › 301 › A"
+    assert coefficient in labels and not any(label.startswith(("catalog.", "coefficients.")) for label in labels)
+    # Each line keeps the default it replaced beside the value for this run
+    needle = next(row for row in rows if row[0] != coefficient)
+    assert needle[1] == "15" and needle[2].startswith("20")
+    book = load_workbook(io.BytesIO(export(client, saved["id"], "xlsx", lang=lang)))
+    cells = [str(c.value) for ws in book.worksheets for r in ws.iter_rows() for c in r if c.value is not None]
+    assert sum(cell == coefficient for cell in cells) == 1
+    text = pdf_text(export(client, saved["id"], "pdf", lang=lang))
+    assert text.count(coefficient) == 1 and "coefficients.rows" not in text
+
+
+@pytest.mark.parametrize("lang, units", [("en", "us"), ("es", "metric"), ("es", "us")])
+def test_no_table_word_is_split_across_lines(server: tuple[str, int], lang: str, units: str) -> None:
+    from app import exports, report_kit
+    client = Client(server)
+    saved = one_run_saved(client)
+    report = exports.pdf_report(saved, lang, units, True)
+    tokens = set(pdf_text(export(client, saved["id"], "pdf", lang=lang, units=units)).split())
+    tables = [t for t in [report.cover_table, *report.appendix] if isinstance(t, report_kit.Table)]
+    words = {w for t in tables for row in [t.columns, *t.rows] for cell in row for w in str(cell).split()}
+    assert words and sorted(w for w in words if w not in tokens) == []
+
+
+def test_a_long_word_is_set_smaller_rather_than_split() -> None:
+    from app.report_kit import _Pdf, word_size
+    pdf = _Pdf("Page {n}")
+    size = word_size(pdf, "Desperdicio %", 12, "B", 8.3)
+    pdf.set_font("Sans", "B", size)
+    assert size < 8.3 and pdf.get_string_width("Desperdicio") <= 12
+    assert word_size(pdf, "Waste %", 40, "B", 8.3) == 8.3
+
+
+def test_a_one_run_change_equal_to_its_default_still_shows_the_default(server: tuple[str, int]) -> None:
+    from app import exports
+    client = Client(server)
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.needle-example.waste_percent", "value": 15}]
+    status, saved = client.json("POST", "/api/runs", run)
+    assert status == 200
+    [row] = exports.settings_table(saved, saved["results"], "en", True)
+    assert row[1] == "15" and row[2].startswith("15")
+
+
+def test_an_everyday_user_never_sees_a_price_default() -> None:
+    from app.consumption import strip_costs
+    clean = strip_costs({"items": [], "one_run_defaults": {"catalog.needle-example.cone_price": 10,
+                                                           "catalog.needle-example.tex": 27}})
+    assert clean["one_run_defaults"] == {"catalog.needle-example.tex": 27}
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_every_table_sets_its_headings_at_one_size_and_full_size_where_they_fit(lang: str) -> None:
+    from app import exports
+    from app.report_kit import _Pdf, word_size
+    pdf = _Pdf("Page {n}")
+    x = exports.WORDS[lang]
+    # The full tables' headings, at their column widths (in mm of the 180 mm text width).
+    columns = [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"], x["cones_up"],
+               x["waste"]]
+    widths = [w * pdf.epw / 170 for w in [36, 24, 26, 26, 18, 20, 20]]
+    sizes = [word_size(pdf, c, w - 2 - 2 * pdf.c_margin, "B", 8.3) for c, w in zip(columns, widths, strict=True)]
+    assert sizes == [8.3] * len(sizes)

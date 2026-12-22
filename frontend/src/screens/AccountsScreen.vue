@@ -77,7 +77,7 @@ onMounted(refresh)
             <td class="px-3 py-1">
               <NativeSelect
                 :model-value="account.role"
-                class="w-36"
+                class="w-40 shrink-0"
                 :aria-label="t('accounts.roleOf', { name: account.username })"
                 :options="roleOptions"
                 @update:model-value="setRole(account, $event)"
@@ -111,7 +111,7 @@ onMounted(refresh)
         <Input :id="id" v-model="newUser.password" type="password" autocomplete="new-password" class="w-48" />
       </Field>
       <Field v-slot="{ id }" :label="t('accounts.role')">
-        <NativeSelect :id="id" v-model="newUser.role" class="w-36" :options="roleOptions" />
+        <NativeSelect :id="id" v-model="newUser.role" class="w-40" :options="roleOptions" />
       </Field>
       <Button variant="primary" type="submit">
         {{ t('accounts.add') }}

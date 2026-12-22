@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromInputs, isBlankOrder, newRow, numberOf, sampleOrder, toInputs, toOperation, unreadableFields } from '@/lib/operations'
+import { fromInputs, isBlankOrder, newRow, numberOf, oneRunValue, sampleOrder, toInputs, toOperation, unreadableFields } from '@/lib/operations'
 
 const units = { length: 'in', density: 'SPI', thickness: 'in' }
 const items = { needle: 'needle-example', looper: 'looper-example' }
@@ -103,5 +103,17 @@ describe('the product the numbers are for', () => {
   it('the sample order carries its own made-up product', () => {
     const sample = sampleOrder(kind => newRow(kind, units, items), [], { order: 'Sample', row: c => c, product: 'Sample jeans', description: 'Made up' })
     expect(sample.about).toEqual({ product: 'Sample jeans', description: 'Made up' })
+  })
+})
+
+describe('a one-run change\'s value', () => {
+  const settings = { defaults: { stitch_class: { value: '301' }, count: { value: 1 } }, catalog: [{ id: 'needle-example', waste_percent: 15 }] }
+  it('stays text where the setting holds text, so a stitch class such as 401 is accepted', () => {
+    expect(oneRunValue('defaults.stitch_class.value', ' 401 ', settings)).toBe('401')
+  })
+  it('is read as a number where the setting holds a number, a list entry found by its id', () => {
+    expect(oneRunValue('catalog.needle-example.waste_percent', '20', settings)).toBe(20)
+    expect(oneRunValue('defaults.count.value', '2,5', settings)).toBe(2.5)
+    expect(oneRunValue('defaults.count.value', '  ', settings)).toBeNull()
   })
 })

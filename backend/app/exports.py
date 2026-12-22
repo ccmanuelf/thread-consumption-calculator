@@ -103,6 +103,16 @@ WORDS = {
         "value_names": {"stitch class": "stitch class", "count per garment": "count per garment",
                         "stitch density": "stitch density", "material thickness": "material thickness",
                         "ratio path": "ratio path", "ratio": "ratio"},
+        "setting_names": {"stitch_class": "Stitch class", "density": "Stitch density",
+                          "thickness": "Material thickness", "ratio_path": "Ratio from", "ratio_table": "Ratio table",
+                          "count": "Count per garment", "order_quantity": "Order quantity",
+                          "waste_percent": "Waste on a new thread item",
+                          "cone_length_m": "Cone length, new thread item"},
+        "setting_steps": {"A": "A", "B": "B", "active": "active", "amann": "Amann", "at4": "at 4 st/cm", "at6": "at 6 st/cm", "basis_st_per_cm": "basis (st/cm)", "bobbin": "bobbin", "coats": "Coats", "color": "color", "cone_length_m": "cone length (m)", "cone_price": "cone price", "count": "count", "cover": "cover", "density": "density", "density_max_st_per_cm": "highest density (st/cm)", "density_min_st_per_cm": "lowest density (st/cm)", "factor": "factor", "kind": "kind", "looper": "looper", "name": "name", "needle": "needle", "note": "note", "order_quantity": "order quantity", "parts": "parts", "ratio": "ratio", "ratio_path": "ratio from", "ratio_table": "ratio table", "rows": "rows", "source": "source", "stitch_class": "stitch class", "tables": "tables", "tex": "tex", "thickness": "thickness", "thickness_mm": "thickness (mm)", "unit": "unit", "value": "value", "value_m": "thread per event (m)", "waste_percent": "waste %"},
+        "setting_roots": {"format": "Format", "note": "Note", "defaults": "Defaults", "calibration": "Calibration", "coefficients": "Ratio coefficients", "shares": "Thread shares", "tables": "Thread maker's tables", "safety": "Safety-stitch factors", "machines": "Special machines", "events": "Events", "catalog": "Thread catalog", "measured_library": "Measured ratios"},
+        "item_fields": {"waste_percent": "waste %", "cone_length_m": "cone length (m)",
+                        "tex": "tex (grams per 1,000 m)", "cone_price": "cone price",
+                        "value_m": "thread per event (m)"},
         "path_names": {"parametric": "calculated from the stitch", "table": "thread maker's table",
                        "measured": "measured"},
         "result": "Saved result", "order": "Order", "quantity": "Quantity", "settings": "Settings version",
@@ -183,6 +193,16 @@ WORDS = {
         "value_names": {"stitch class": "clase de puntada", "count per garment": "veces por prenda",
                         "stitch density": "densidad de puntada", "material thickness": "grosor del material",
                         "ratio path": "razón desde", "ratio": "razón"},
+        "setting_names": {"stitch_class": "Clase de puntada", "density": "Densidad de puntada",
+                          "thickness": "Grosor del material", "ratio_path": "Razón desde",
+                          "ratio_table": "Tabla de razones", "count": "Veces por prenda",
+                          "order_quantity": "Cantidad de la orden", "waste_percent": "Desperdicio de un hilo nuevo",
+                          "cone_length_m": "Largo del cono de un hilo nuevo"},
+        "setting_steps": {"A": "A", "B": "B", "active": "activo", "amann": "Amann", "at4": "a 4 st/cm", "at6": "a 6 st/cm", "basis_st_per_cm": "base (st/cm)", "bobbin": "bobina", "coats": "Coats", "color": "color", "cone_length_m": "largo del cono (m)", "cone_price": "precio del cono", "count": "veces", "cover": "recubrimiento", "density": "densidad", "density_max_st_per_cm": "densidad más alta (st/cm)", "density_min_st_per_cm": "densidad más baja (st/cm)", "factor": "factor", "kind": "tipo", "looper": "looper", "name": "nombre", "needle": "aguja", "note": "nota", "order_quantity": "cantidad de la orden", "parts": "partes", "ratio": "razón", "ratio_path": "razón desde", "ratio_table": "tabla de razones", "rows": "filas", "source": "fuente", "stitch_class": "clase de puntada", "tables": "tablas", "tex": "tex", "thickness": "grosor", "thickness_mm": "grosor (mm)", "unit": "unidad", "value": "valor", "value_m": "hilo por evento (m)", "waste_percent": "% de desperdicio"},
+        "setting_roots": {"format": "Formato", "note": "Nota", "defaults": "Valores por defecto", "calibration": "Calibración", "coefficients": "Coeficientes de razón", "shares": "Reparto del hilo", "tables": "Tablas del fabricante de hilo", "safety": "Factores de puntada de seguridad", "machines": "Máquinas especiales", "events": "Eventos", "catalog": "Catálogo de hilos", "measured_library": "Razones medidas"},
+        "item_fields": {"waste_percent": "% de desperdicio", "cone_length_m": "largo del cono (m)",
+                        "tex": "tex (gramos por 1,000 m)", "cone_price": "precio del cono",
+                        "value_m": "hilo por evento (m)"},
         "path_names": {"parametric": "calculada de la puntada", "table": "tabla del fabricante de hilo",
                        "measured": "medida"},
         "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad", "settings": "Versión de ajustes",
@@ -304,11 +324,33 @@ def operation_table(results: dict[str, Any], units: str, lang: str = "en") -> li
             for op in results["operations"]]
 
 
+def setting_label(path: str, results: dict[str, Any], lang: str) -> str:
+    """A changed setting in the words the screen's one-run list uses: a default by its name, a thread item's or
+    event's field by that item's or event's name. A path with no known name shows as it is."""
+    x = WORDS[lang]
+    names = results.get("setting_names") or {}
+    parts = path.split(".")
+    if len(parts) == 3 and parts[0] == "defaults" and parts[2] == "value" and parts[1] in x["setting_names"]:
+        return x["setting_names"][parts[1]]
+    if len(parts) == 3 and parts[0] in ("catalog", "events") and parts[2] in x["item_fields"]:
+        return f'{names.get(parts[1], parts[1])}: {x["item_fields"][parts[2]]}'
+    # Any other path, such as one typed under "Another setting": its section by name, then each step in words.
+    if parts[0] in x["setting_roots"]:
+        steps = [names.get(part) or x["setting_steps"].get(part) or part.replace("_", " ") for part in parts[1:]]
+        return " › ".join([x["setting_roots"][parts[0]], *steps])
+    return path
+
+
 def settings_table(saved: dict[str, Any], results: dict[str, Any], lang: str, with_costs: bool) -> list[list[str]]:
     x = WORDS[lang]
-    rows = [[d["path"], _g(d["default"]), _g(d["used"])] for d in results.get("settings_differences", [])
-            if _shown(d["path"], with_costs)]
-    rows += [[str(c.get("path", "")), "", x["one_run"].format(value=_g(c.get("value")))]
+    # A one-run change is listed once, on its own line with the default it replaced, not again among the differences.
+    one_run = {str(c.get("path", "")) for c in saved.get("one_run_changes", [])}
+    defaults = {**{d["path"]: d["default"] for d in results.get("settings_differences", [])},
+                **{p: v for p, v in (results.get("one_run_defaults") or {}).items() if v is not None}}
+    rows = [[setting_label(d["path"], results, lang), _g(d["default"]), _g(d["used"])]
+            for d in results.get("settings_differences", []) if _shown(d["path"], with_costs) and d["path"] not in one_run]
+    rows += [[setting_label(str(c.get("path", "")), results, lang), _g(defaults.get(str(c.get("path", "")), "")),
+              x["one_run"].format(value=_g(c.get("value")))]
              for c in saved.get("one_run_changes", []) if _shown(str(c.get("path", "")), with_costs)]
     return rows
 
@@ -332,14 +374,15 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
     """The lines above the tables. A changed cost setting is listed only for PowerUser and Admin."""
     x = WORDS[lang]
     order = saved["results"]["order"]
-    changes = "; ".join(f"{c['path']} = {c['value']}" for c in saved["one_run_changes"]
+    product, description = (order.get("product") or "").strip(), (order.get("description") or "").strip()
+    changes = "; ".join(f"{setting_label(str(c['path']), saved['results'], lang)}: {c['value']}"
+                        for c in saved["one_run_changes"]
                         if _shown(str(c.get("path", "")), with_costs)) or x["none"]
-    differ = "; ".join(f"{d['path']}: {d['default']} -> {d['used']}"
+    differ = "; ".join(f"{setting_label(d['path'], saved['results'], lang)}: {d['default']} -> {d['used']}"
                        for d in saved["results"].get("settings_differences", [])
                        if _shown(d["path"], with_costs)) or x["none"]
     return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
-            (x["product"], (order.get("product") or "").strip() or (x["not_named"] if not (order.get("description") or "").strip() else "")),
-            (x["description"], (order.get("description") or "").strip()),
+            (x["product"], product or ("" if description else x["not_named"])), (x["description"], description),
             (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
             (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
             (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]
@@ -411,7 +454,9 @@ def _row_conditions(results: dict[str, Any], lang: str) -> list[report_kit.Condi
             value = x["event_value"].format(count=_g(b.get("count", "")))
             live = K.live(x["event_value"], count=("events" + cs, None))
         estimated = bool(op.get("flags"))
-        tags = ([x["default"]] if defaulted else []) + ([x["estimate"]] if estimated else [])
+        # The tag names what took a default, so typed values beside it never read as defaults.
+        names = [x["value_names"].get(v["name"], v["name"]) for v in defaulted]
+        tags = ([f'{x["default"]}: {", ".join(names)}'] if names else []) + ([x["estimate"]] if estimated else [])
         rows.append(K.Condition(x["c_row"].format(row=op["row"], name=op["name"]), value, tags, warn=estimated,
                                 live=live))
     for k, line in enumerate(results["items"], start=1):
@@ -576,6 +621,8 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     at = local_time(saved["created_at"], tz)
     meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
                             units=x["units_metric"] if units == "metric" else x["units_us"])
+    if not order["name"]:
+        meta = meta.removeprefix(" · ")  # a blank order name leaves no stray separator
     words = K.Words(
         report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],
         conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_lead"],
@@ -585,7 +632,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     appendix = [
         K.Table(x["items_table"], [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"],
                                    x["cones_up"], x["waste"]], item_table(results, units),
-                [40, 24, 28, 26, 18, 20, 14], {1, 2, 3, 4, 5, 6}),
+                [36, 24, 26, 26, 18, 20, 20], {1, 2, 3, 4, 5, 6}),
         K.Table(x["ops_table"], [x["row"], x["operation"], x["class"], x["path"], x["ratio"], x["net_garment"]],
                 operation_table(results, units, lang), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
         K.Table(x["settings_table"], [x["setting"], x["default_value"], x["used"]],
@@ -715,8 +762,8 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         ws = sheets[section.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        about = f'{layout.title} · {layout.product}' if layout.product else layout.title
-        typed(ws, 1, 1, (f'{x["section_of"].format(n=n, total=total)} · {x["app"]} · {about}')).font = muted
+        top_line = [x["section_of"].format(n=n, total=total), x["app"], layout.product, layout.title]
+        typed(ws, 1, 1, " · ".join(part for part in top_line if part)).font = muted
         ws.cell(2, 1, section.title).font = title_font
         # The cones question names the order's quantity, so it follows the Inputs sheet too.
         asks = None

@@ -128,8 +128,8 @@ async function save() {
           </thead>
           <tbody>
             <tr v-for="(item, index) in draft.catalog" :key="index" class="border-b border-border last:border-0">
-              <td class="px-2 py-1"><Input v-model="item.id" :disabled="!editable" class="w-36" :aria-label="t('settings.fieldOf', { field: 'id', row: Number(index) + 1 })" /></td>
-              <td class="px-2 py-1"><Input v-model="item.name" :disabled="!editable" class="w-40" :aria-label="t('settings.fieldOf', { field: t('settings.col.name'), row: Number(index) + 1 })" /></td>
+              <td class="px-2 py-1"><Input v-model="item.id" :disabled="!editable" class="w-44" :aria-label="t('settings.fieldOf', { field: 'id', row: Number(index) + 1 })" /></td>
+              <td class="px-2 py-1"><Input v-model="item.name" :disabled="!editable" class="w-64" :aria-label="t('settings.fieldOf', { field: t('settings.col.name'), row: Number(index) + 1 })" /></td>
               <td class="px-2 py-1"><Input :model-value="text(item.tex)" :disabled="!editable" class="w-20" :aria-label="t('settings.fieldOf', { field: 'tex', row: Number(index) + 1 })" @update:model-value="setNumber(item, 'tex', $event)" /></td>
               <td class="px-2 py-1"><Input :model-value="text(item.color)" :disabled="!editable" class="w-28" :aria-label="t('settings.fieldOf', { field: t('settings.col.color'), row: Number(index) + 1 })" @update:model-value="item.color = String($event)" /></td>
               <td class="px-2 py-1"><Input :model-value="text(item.waste_percent)" :disabled="!editable" class="w-20" :aria-label="t('settings.fieldOf', { field: t('settings.col.waste'), row: Number(index) + 1 })" @update:model-value="setNumber(item, 'waste_percent', $event)" /></td>
