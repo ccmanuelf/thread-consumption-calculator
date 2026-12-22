@@ -129,3 +129,14 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     looks across a decimal point or thousands comma; the scan reads the staged copy and every line the commits since
     the base add; empty files, dotfiles and Finder icons are skipped and subfolders read; a scan that cannot run exits
     3. Each is pinned in `backend/tests/test_prepush_scan.py`, shown failing on the altered script.
+
+- **2026-12-22 — The pre-push scan reads a comma as a field boundary** (the pre-push scan pull request)
+  - Produced: a scan that skipped a listed figure right after a digit and a comma, as in a CSV row ("3,8712"), or
+    right before a comma and a digit ("8712,5"), since it read every such comma as a thousands comma.
+  - Wrong: a private figure in a CSV row would have left the machine with a clean scan.
+  - Caught by: the separate review of the same scan in the embroidery calculator.
+  - Decision: settled by the owner's word to fix the scan as in the embroidery calculator. A comma always ends a
+    field; a figure is skipped only when a digit, or a digit and a decimal point, comes right before it, or a digit
+    right after it. The cost is false alarms, never a figure the old pattern caught: a three-digit entry after a
+    thousands comma ("500" in "1,500"), any entry after a decimal comma, and a whole number before a decimal point
+    ("500" in "500.25"). The tests fail on the old pattern and pass on the new one.

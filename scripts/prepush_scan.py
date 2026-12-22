@@ -11,10 +11,14 @@ anywhere in the repository:
         [--base origin/main] [--pr-text <file>]
 
 The list holds one entry per line; blank lines and lines starting with # are skipped. An entry is matched without
-regard to case. An entry that starts with a digit or a symbol must not touch another digit on either side, even across
-a decimal point or a thousands comma, so "12.5" does not match inside "112.55" or "12.55", and "500" does not match
-inside "1,500"; it still matches after a comma or a period that follows no digit, as in "item,12.5". A line starting
-with "re:" is a Python regular expression. When --base does not exist (no remote yet), every commit on HEAD is read.
+regard to case. An entry that starts with a digit or a symbol must not touch another digit on either side, nor follow
+a digit and a decimal point, so "12.5" does not match inside "112.55" or "12.55", and "8712" not inside "7.8712". A
+comma always ends a field, so on either side of one it matches, also right after a digit, as in a CSV row ("3,8712",
+"3,8712,5") or "item,12.5". The cost is false alarms: an entry whose first group is three digits ("500", "500.5")
+also matches after a thousands comma ("1,500", "1,500.5"), any entry matches after a decimal comma ("8712" in
+"3,8712" written for 3.8712), and a whole-number entry matches before a decimal point ("500" in "500.25"). Each stops a push that may be clean; the scan finds everything it found before this
+rule. A line starting with "re:" is a Python regular expression. When --base does not exist (no remote yet), every
+commit on HEAD is read.
 
 Each hit is printed as its place (file and line, commit, branch name) and the list's line number; any list word in a
 place's name is masked, so the output never shows a listed word. Exit code 0 when clean, 1 on a hit, 2 when the list
@@ -48,7 +52,7 @@ def patterns(path: Path) -> list[tuple[int, re.Pattern]]:
         elif entry[0].isalnum() and not entry[0].isdigit():
             found.append((number, re.compile(re.escape(entry), re.IGNORECASE)))
         else:
-            found.append((number, re.compile(r"(?<!\d)(?<!\d[.,])" + re.escape(entry) + r"(?![.,]?\d)", re.IGNORECASE)))
+            found.append((number, re.compile(r"(?<!\d)(?<!\d\.)" + re.escape(entry) + r"(?!\d)", re.IGNORECASE)))
     return found
 
 

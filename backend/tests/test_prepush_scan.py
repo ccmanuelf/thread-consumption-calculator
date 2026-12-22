@@ -4,6 +4,7 @@ made-up word list."""
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -81,11 +82,65 @@ def test_a_figure_does_not_match_inside_a_longer_number(repo: Path, words: Path,
     assert "notes.md:2: matches list line 4" in result.stdout
     (tmp_path / "figures").mkdir()
     figures = tmp_path / "figures" / "figures.txt"
-    figures.write_text("5\n500\n")
+    figures.write_text("5\n50\n")
     (repo / "notes.md").write_text("Totals 12.5 and 1,500 pieces.\n")
     git(repo, "add", "notes.md")
     git(repo, "commit", "-q", "-m", "Figures")
     assert scan(repo, figures).returncode == 0
+
+
+def load_scan() -> types.ModuleType:
+    # Run from its source, so no bytecode folder is left beside the script.
+    module = types.ModuleType("prepush_scan")
+    exec(compile(SCAN.read_text(encoding="utf-8"), str(SCAN), "exec"), module.__dict__)
+    return module
+
+
+def hits(tmp_path: Path, entry: str, line: str) -> bool:
+    path = tmp_path / "entry.txt"
+    path.write_text(f"{entry}\n")
+    return any(pattern.search(line) for _, pattern in load_scan().patterns(path))
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["8712", "total 8712.", "x,8712", "x, 8712", "8712,x", "a.8712", "(8712)", "x;8712", "x:8712", "width=8712",
+     "3,8712", "3,8712,5", "1,8712", "row,3,8712,pieces"],
+)
+def test_a_listed_figure_is_found_after_a_comma_or_punctuation_and_at_line_start_and_end(tmp_path: Path,
+                                                                                         line: str) -> None:
+    assert hits(tmp_path, "8712", line)
+
+
+@pytest.mark.parametrize("line", ["18712", "87129", "7.8712"])
+def test_a_listed_figure_is_not_found_inside_a_longer_number(tmp_path: Path, line: str) -> None:
+    assert not hits(tmp_path, "8712", line)
+
+
+def test_a_comma_ends_a_field_so_a_three_digit_figure_matches_after_a_thousands_comma(tmp_path: Path) -> None:
+    # The cost of reading a comma as a field boundary: a possible false alarm, never a figure the old pattern caught.
+    assert hits(tmp_path, "712", "21,712")
+    assert not hits(tmp_path, "712", "21712")
+
+
+def test_a_decimal_entry_is_not_found_inside_a_longer_decimal(tmp_path: Path) -> None:
+    assert not hits(tmp_path, "12.5", "112.55")
+    assert not hits(tmp_path, "12.5", "12.55")
+    assert hits(tmp_path, "12.5", "12.5,3")
+
+
+def test_the_whole_scan_stops_a_staged_csv_row_with_a_figure_after_a_digit_and_a_comma(repo: Path,
+                                                                                      tmp_path: Path) -> None:
+    (tmp_path / "csv-list").mkdir()
+    figures = tmp_path / "csv-list" / "figures.txt"
+    figures.write_text("8712\n")
+    assert scan(repo, figures).returncode == 0
+    (repo / "rows.csv").write_text("item,count,length\nstep,3,8712\n")
+    git(repo, "add", "rows.csv")
+    result = scan(repo, figures)
+    assert result.returncode == 1, result.stdout
+    assert "rows.csv:2: matches list line 1" in result.stdout
+    assert "8712" not in result.stdout
 
 
 def test_commit_messages_branch_name_and_pull_request_text_are_read(repo: Path, words: Path, tmp_path: Path) -> None:
