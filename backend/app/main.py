@@ -181,6 +181,13 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         # and the one-run changes on their own, so a reader sees what this run used.
         results["settings_differences"] = differences(store.seed(), used)
         results["one_run_changes"] = body.one_run_changes
+        # The name of each thread item and event a changed setting names, so the result reads by name, not by id,
+        # whether or not the run used it.
+        named = {p.split(".")[1] for p in [d["path"] for d in results["settings_differences"]] +
+                 [str(c.get("path", "")) for c in body.one_run_changes]
+                 if p.split(".")[0] in ("catalog", "events") and "." in p}
+        results["setting_names"] = {entry["id"]: entry["name"] for key in ("catalog", "events")
+                                    for entry in used.get(key, []) if entry.get("id") in named}
         return version, results
 
     @app.get("/api/health")

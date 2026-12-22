@@ -90,6 +90,8 @@ export interface Results {
   items: ItemLine[]
   warnings: { row: number, name: string, flag: string }[]
   settings_differences: { path: string, default: unknown, used: unknown }[]
+  // The name of each thread item and event a changed setting names, by id (results saved before Dec 22 have none).
+  setting_names?: Record<string, string>
   one_run_changes: OneRunChange[]
 }
 

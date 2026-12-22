@@ -356,3 +356,31 @@ def test_text_that_cannot_fit_at_all_comes_back_as_an_ellipsis() -> None:
     pdf.set_font("Sans", "B", 7)
     assert pdf.fit("default: stitch class, ratio path", 0) == "…"
     assert pdf.fit("default: stitch class, ratio path", -5) == "…"
+
+
+@pytest.mark.parametrize("lang, label", [("en", "Spun polyester thread, 63.5 tex: waste %"),
+                                         ("es", "Spun polyester thread, 63.5 tex: % de desperdicio")])
+def test_a_changed_setting_reads_by_name_even_for_a_thread_the_run_did_not_use(server: tuple[str, int], lang: str,
+                                                                               label: str) -> None:
+    client = Client(server)
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.spun-polyester-63.waste_percent", "value": 7}]
+    status, result = client.json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["setting_names"] == {"spun-polyester-63": "Spun polyester thread, 63.5 tex"}
+    text = pdf_text(export(client, result["id"], "pdf", lang=lang))
+    assert label in text and "catalog." not in text
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", lang=lang)))
+    cells = [str(c.value) for ws in book.worksheets for r in ws.iter_rows() for c in r if c.value is not None]
+    assert any(label in cell for cell in cells) and not any("catalog.spun" in cell for cell in cells)
+    csv = export(client, result["id"], "csv", lang=lang).decode("utf-8-sig")
+    assert label in csv and "catalog.spun" not in csv
+
+
+def test_a_one_run_stitch_class_is_taken_as_text(server: tuple[str, int]) -> None:
+    run = guide_run()
+    run["inputs"]["operations"][3].pop("stitch_class")
+    run["one_run_changes"] = [{"path": "defaults.stitch_class.value", "value": "401"}]
+    status, result = Client(server).json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["operations"][3]["stitch_class"] == "401"

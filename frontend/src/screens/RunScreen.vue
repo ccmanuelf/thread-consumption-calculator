@@ -29,7 +29,7 @@ import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
-import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
+import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { className, pathName, settingOptions } from '@/lib/names'
 import { entryUnits } from '@/lib/units'
@@ -152,10 +152,10 @@ const savedId = ref<number | null>(null)
 function oneRun(): OneRunChange[] {
   if (!props.canChangeForOneRun)
     return []
-  return changes.value.filter(c => c.path.trim()).map((c) => {
-    const value = numberOf(c.value)
-    return { path: c.path.trim(), value: c.value.trim() === '' ? null : Number.isNaN(value) ? c.value.trim() : value }
-  })
+  return changes.value.filter(c => c.path.trim()).map(c => ({
+    path: c.path.trim(),
+    value: oneRunValue(c.path.trim(), c.value, props.settings),
+  }))
 }
 
 function unreadableText() {
@@ -490,14 +490,14 @@ function pasteMessage(row: Line, key: string) {
                   <input :id="fieldId(row, 'name')" v-model="row.name" data-key="name" @input="edited">
                 </div>
                 <template v-if="row.kind === 'seam'">
-                  <div v-if="machineOptions.length" class="f">
+                  <div v-if="machineOptions.length" class="f wide">
                     <label :for="fieldId(row, 'machine')">{{ t('run.machine') }}</label>
                     <select :id="fieldId(row, 'machine')" v-model="row.machine" @change="edited">
                       <option value="">{{ t('run.noMachine') }}</option>
                       <option v-for="o in machineOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
                     </select>
                   </div>
-                  <div class="f">
+                  <div class="f wide">
                     <label :for="fieldId(row, 'stitchClass')">{{ t('run.stitchClass') }}</label>
                     <select :id="fieldId(row, 'stitchClass')" v-model="row.stitchClass" data-key="stitchClass" :disabled="!!row.machine" @change="edited">
                       <option v-for="o in classOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
@@ -685,7 +685,7 @@ function pasteMessage(row: Line, key: string) {
             <legend class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('run.oneRun.title') }}</legend>
             <p class="legend">{{ t('run.oneRun.hint') }}</p>
             <div v-for="(change, index) in changes" :key="index" class="orow">
-              <div class="f">
+              <div class="f pick">
                 <label :for="`one-pick-${index}`">{{ t('run.oneRun.setting') }}</label>
                 <select :id="`one-pick-${index}`" :value="pickOf(change)" @change="pick(change, ($event.target as HTMLSelectElement).value)">
                   <option value="" disabled>{{ t('run.oneRun.pick') }}</option>
@@ -751,10 +751,10 @@ function pasteMessage(row: Line, key: string) {
 .fine summary .set { font-weight: 500; color: var(--foreground); }
 .fine summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .fine[open] summary { margin-bottom: 8px; }
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px 12px; margin-bottom: 8px; }
 .fields.two { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-bottom: 14px; }
 .f { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
-.f.wide { grid-column: span 2; }
+.f.wide { grid-column: 1 / -1; }
 .f label { font-size: 14px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 4px; line-height: 1.3; }
 .f label i { color: var(--warning); font-style: normal; margin-left: 2px; }
 .f input, .f select { width: 100%; height: 42px; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 0 10px; font-size: 16px; color: var(--foreground); min-width: 0; }
@@ -775,17 +775,17 @@ function pasteMessage(row: Line, key: string) {
 .group legend { padding: 0 6px; font-size: 15px; }
 .orow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
 .orow > .f { flex: 1 1 12rem; }
+.orow > .f.pick { flex-basis: 100%; }
 .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .problem p { margin: 0 0 4px; font-weight: 600; }
 .problem ul { margin: 0; padding-left: 20px; }
 @container (max-width: 700px) {
   .panel { padding: 14px; border-radius: var(--radius); }
-  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gbar { gap: 8px; padding-block: 8px 0; }
 }
 /* On a phone each field takes the row, so a default in grey and a long stitch class or ratio choice read whole. */
 @container (max-width: 480px) {
   .fields, .fields.two { grid-template-columns: minmax(0, 1fr); }
-  .f.wide { grid-column: auto; }
+  .op { padding: 8px 10px 4px; }
 }
 </style>

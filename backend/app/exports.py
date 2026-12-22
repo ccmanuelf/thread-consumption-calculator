@@ -103,6 +103,14 @@ WORDS = {
         "value_names": {"stitch class": "stitch class", "count per garment": "count per garment",
                         "stitch density": "stitch density", "material thickness": "material thickness",
                         "ratio path": "ratio path", "ratio": "ratio"},
+        "setting_names": {"stitch_class": "Stitch class", "density": "Stitch density",
+                          "thickness": "Material thickness", "ratio_path": "Ratio from", "ratio_table": "Ratio table",
+                          "count": "Count per garment", "order_quantity": "Order quantity",
+                          "waste_percent": "Waste on a new thread item",
+                          "cone_length_m": "Cone length of a new thread item"},
+        "item_fields": {"waste_percent": "waste %", "cone_length_m": "cone length (m)",
+                        "tex": "tex (grams per 1,000 m)", "cone_price": "cone price",
+                        "value_m": "thread per event (m)"},
         "path_names": {"parametric": "calculated from the stitch", "table": "thread maker's table",
                        "measured": "measured"},
         "result": "Saved result", "order": "Order", "quantity": "Quantity", "settings": "Settings version",
@@ -183,6 +191,14 @@ WORDS = {
         "value_names": {"stitch class": "clase de puntada", "count per garment": "veces por prenda",
                         "stitch density": "densidad de puntada", "material thickness": "grosor del material",
                         "ratio path": "razón desde", "ratio": "razón"},
+        "setting_names": {"stitch_class": "Clase de puntada", "density": "Densidad de puntada",
+                          "thickness": "Grosor del material", "ratio_path": "Razón desde",
+                          "ratio_table": "Tabla de razones", "count": "Veces por prenda",
+                          "order_quantity": "Cantidad de la orden", "waste_percent": "Desperdicio de un hilo nuevo",
+                          "cone_length_m": "Largo del cono de un hilo nuevo"},
+        "item_fields": {"waste_percent": "% de desperdicio", "cone_length_m": "largo del cono (m)",
+                        "tex": "tex (gramos por 1,000 m)", "cone_price": "precio del cono",
+                        "value_m": "hilo por evento (m)"},
         "path_names": {"parametric": "calculada de la puntada", "table": "tabla del fabricante de hilo",
                        "measured": "medida"},
         "result": "Resultado guardado", "order": "Orden", "quantity": "Cantidad", "settings": "Versión de ajustes",
@@ -304,11 +320,24 @@ def operation_table(results: dict[str, Any], units: str, lang: str = "en") -> li
             for op in results["operations"]]
 
 
+def setting_label(path: str, results: dict[str, Any], lang: str) -> str:
+    """A changed setting in the words the screen's one-run list uses: a default by its name, a thread item's or
+    event's field by that item's or event's name. A path with no known name shows as it is."""
+    x = WORDS[lang]
+    names = results.get("setting_names") or {}
+    parts = path.split(".")
+    if len(parts) == 3 and parts[0] == "defaults" and parts[2] == "value" and parts[1] in x["setting_names"]:
+        return x["setting_names"][parts[1]]
+    if len(parts) == 3 and parts[0] in ("catalog", "events") and parts[2] in x["item_fields"]:
+        return f'{names.get(parts[1], parts[1])}: {x["item_fields"][parts[2]]}'
+    return path
+
+
 def settings_table(saved: dict[str, Any], results: dict[str, Any], lang: str, with_costs: bool) -> list[list[str]]:
     x = WORDS[lang]
-    rows = [[d["path"], _g(d["default"]), _g(d["used"])] for d in results.get("settings_differences", [])
-            if _shown(d["path"], with_costs)]
-    rows += [[str(c.get("path", "")), "", x["one_run"].format(value=_g(c.get("value")))]
+    rows = [[setting_label(d["path"], results, lang), _g(d["default"]), _g(d["used"])]
+            for d in results.get("settings_differences", []) if _shown(d["path"], with_costs)]
+    rows += [[setting_label(str(c.get("path", "")), results, lang), "", x["one_run"].format(value=_g(c.get("value")))]
              for c in saved.get("one_run_changes", []) if _shown(str(c.get("path", "")), with_costs)]
     return rows
 
@@ -332,14 +361,15 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
     """The lines above the tables. A changed cost setting is listed only for PowerUser and Admin."""
     x = WORDS[lang]
     order = saved["results"]["order"]
-    changes = "; ".join(f"{c['path']} = {c['value']}" for c in saved["one_run_changes"]
+    product, description = (order.get("product") or "").strip(), (order.get("description") or "").strip()
+    changes = "; ".join(f"{setting_label(str(c['path']), saved['results'], lang)}: {c['value']}"
+                        for c in saved["one_run_changes"]
                         if _shown(str(c.get("path", "")), with_costs)) or x["none"]
-    differ = "; ".join(f"{d['path']}: {d['default']} -> {d['used']}"
+    differ = "; ".join(f"{setting_label(d['path'], saved['results'], lang)}: {d['default']} -> {d['used']}"
                        for d in saved["results"].get("settings_differences", [])
                        if _shown(d["path"], with_costs)) or x["none"]
     return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
-            (x["product"], (order.get("product") or "").strip() or (x["not_named"] if not (order.get("description") or "").strip() else "")),
-            (x["description"], (order.get("description") or "").strip()),
+            (x["product"], product or ("" if description else x["not_named"])), (x["description"], description),
             (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
             (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
             (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]

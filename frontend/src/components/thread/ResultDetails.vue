@@ -29,6 +29,7 @@ const fold = useFolds(() => Object.values(ids.value))
 const results = computed(() => props.view.results)
 // Thread items and events by id, so a changed setting reads by its item's or event's name.
 const itemNames = computed(() => Object.fromEntries([
+  ...Object.entries(results.value.setting_names ?? {}),
   ...results.value.items.map(line => [line.item, line.name]),
   ...results.value.operations.filter(op => op.kind === 'event' && op.basis?.event).map(op =>
     [String(op.basis!.event), String(op.values.find(v => v.name === 'event')?.value ?? op.basis!.event)]),
