@@ -53,7 +53,7 @@ WORDS = {
                          "brackets every group, then repeats with this run's numbers.",
         "bom_table": "Bill of materials: thread per garment", "color": "Color", "size": "Thread size (tex)",
         "product_line": "Product: {product}", "no_product": "Product: not named in the order",
-        "product": "Product", "description": "Description",
+        "product": "Product", "description": "Description", "not_named": "not named in the order",
         "footer": "Thread consumption calculator · By Manuel Campos · Page {n}",
         "meta": "{result} · Saved by {by}, {at} · Settings version {version} · {units}",
         "units_us": "Yards and pounds", "units_metric": "Meters and grams",
@@ -129,7 +129,7 @@ WORDS = {
                          "encierra cada grupo, y luego se repite con los números de esta corrida.",
         "bom_table": "Lista de materiales: hilo por prenda", "color": "Color", "size": "Calibre del hilo (tex)",
         "product_line": "Producto: {product}", "no_product": "Producto: no se nombró en la orden",
-        "product": "Producto", "description": "Descripción",
+        "product": "Producto", "description": "Descripción", "not_named": "no se nombró en la orden",
         "footer": "Calculadora de consumo de hilo · Por Manuel Campos · Página {n}",
         "meta": "{result} · Guardado por {by}, {at} · Versión de ajustes {version} · {units}",
         "units_us": "Yardas y libras", "units_metric": "Metros y gramos",
@@ -338,7 +338,8 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
                        for d in saved["results"].get("settings_differences", [])
                        if _shown(d["path"], with_costs)) or x["none"]
     return [(x["result"], str(saved["id"])), (x["order"], order["name"]),
-            (x["product"], order.get("product") or ""), (x["description"], order.get("description") or ""),
+            (x["product"], (order.get("product") or "").strip() or (x["not_named"] if not (order.get("description") or "").strip() else "")),
+            (x["description"], (order.get("description") or "").strip()),
             (x["quantity"], f"{order['quantity']:g} {x['garments']}"),
             (x["settings"], str(saved["settings_version"])), (x["changes"], changes), (x["differences"], differ),
             (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]

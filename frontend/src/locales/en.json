@@ -130,7 +130,7 @@
     "undoPaste": "Undo the paste",
     "pasteTip": "Tip: paste rows from a spreadsheet into a row (name, class, length, count, density, thickness); Enter in the last length adds a row.",
     "orderTitle": "The order",
-    "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy.",
+    "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy. The product, if you name it, tells a reader of the report which garment the numbers are for.",
     "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from"
   },
   "result": {

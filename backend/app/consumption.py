@@ -624,10 +624,12 @@ class Calculator:
             text = order.get(key)
             if text is None:
                 text = ""
+            if isinstance(text, str):
+                text = text.strip()
             if not isinstance(text, str) or len(text) > limit:
                 problems.append(f"{label} must be text of at most {limit} characters")
                 text = ""
-            about[key] = text.strip()
+            about[key] = text
         quantity_raw = order.get("quantity")
         quantity = _number(problems, "Order quantity",
                            self.d["order_quantity"]["value"] if quantity_raw is None else quantity_raw)

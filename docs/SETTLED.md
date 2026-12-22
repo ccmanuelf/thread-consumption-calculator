@@ -89,8 +89,9 @@ Dec 19, 2026.
    formulas beside the answer they feed.
 7. Page 1 names the product the numbers are for (the owner's note of Dec 22: a reader who did not fill the data must
    know which garment they belong to). The order takes an optional product or style (up to 120 characters) and
-   description (up to 240), shown on the answer, under the PDF's title, in each PDF section's footer, in the CSV
-   header, on the XLSX summary and atop each section sheet; left blank, each says the order names no product. The
+   description (up to 240), set beside the order name. They show on the answer, under the PDF's title, in the CSV
+   header and on the XLSX summary, and left blank, each of those says the order names no product. A named product
+   also heads each PDF section's footer (cut with an ellipsis to its half of the line) and each XLSX section sheet. The
    sample order carries a made-up product. The JSON hand-off file is left as it is: its fields are versioned with the
    other calculators (`docs/CONVENTIONS.md`), so adding the product there is a shared change, not this one.
 

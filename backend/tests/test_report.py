@@ -248,8 +248,31 @@ def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()
     assert "Product: not named in the order" in lines
-    summary = load_workbook(io.BytesIO(export(client, result["id"], "xlsx"))).worksheets[0]
-    assert summary.cell(4, 1).value == "Product: not named in the order"
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
+    assert book.worksheets[0].cell(4, 1).value == "Product: not named in the order"
+    assert "Product,not named in the order" in export(client, result["id"], "csv").decode("utf-8-sig")
+    # The section sheets name only a product that was given
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("Example order 1") for head in heads)
+
+
+def test_a_long_section_label_is_cut_to_its_half_of_the_footer() -> None:
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Thread consumption calculator · Page {n}")
+    pdf.set_font("Sans", "", 8)
+    width = pdf.epw / 2 - 2
+    label = "Sección 1 de 3 · Hilo por prenda (BOM) · Costuras de prueba en mezclilla · " + "x" * 120
+    cut = pdf.fit(label, width)
+    assert cut.endswith("…") and pdf.get_string_width(cut) <= width
+    assert pdf.fit("Section 1 of 3", width) == "Section 1 of 3"
+
+
+def test_spaces_around_the_product_are_trimmed_before_its_limit(server: tuple[str, int]) -> None:
+    run = named_run()
+    run["inputs"]["order"]["product"] = "  " + "x" * 120 + "  "
+    status, result = Client(server).json("POST", "/api/runs", run)
+    assert status == 200
+    assert result["results"]["order"]["product"] == "x" * 120
 
 
 def test_a_product_name_past_its_limit_stops_the_run_and_names_it(server: tuple[str, int]) -> None:

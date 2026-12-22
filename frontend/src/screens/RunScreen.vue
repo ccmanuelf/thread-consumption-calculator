@@ -473,16 +473,6 @@ function pasteMessage(row: Line, key: string) {
           <GuideHint v-if="guide.isOn.value" id="run-guide" :text="hint" />
           <p class="legend">{{ t('run.legend') }}</p>
 
-          <div class="fields two">
-            <div class="f">
-              <label for="run-product">{{ t('run.product') }}</label>
-              <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
-            </div>
-            <div class="f">
-              <label for="run-description">{{ t('run.description') }}</label>
-              <input id="run-description" v-model="description" maxlength="240" :placeholder="t('run.descriptionHint')" @input="edited">
-            </div>
-          </div>
           <ol class="ops" data-testid="operations-editor" @paste="onPaste">
             <li v-for="(row, index) in rows" :key="row.id" class="op" :data-row="index + 1">
               <div class="oph">
@@ -663,6 +653,16 @@ function pasteMessage(row: Line, key: string) {
           </div>
           <h3 class="sub hic"><IconShoppingBag class="ic" aria-hidden="true" />{{ t('run.orderTitle') }}</h3>
           <p class="legend">{{ t('run.orderLegend') }}</p>
+          <div class="fields two">
+            <div class="f">
+              <label for="run-product">{{ t('run.product') }}</label>
+              <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
+            </div>
+            <div class="f">
+              <label for="run-description">{{ t('run.description') }}</label>
+              <input id="run-description" v-model="description" maxlength="240" :placeholder="t('run.descriptionHint')" @input="edited">
+            </div>
+          </div>
           <div class="fields two">
             <div class="f">
               <label for="run-name">{{ t('run.orderName') }}</label>

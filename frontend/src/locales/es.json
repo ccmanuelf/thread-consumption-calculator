@@ -130,7 +130,7 @@
     "undoPaste": "Deshacer lo pegado",
     "pasteTip": "Consejo: pegue filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila.",
     "orderTitle": "La orden",
-    "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar.",
+    "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar. El producto, si lo nombra, le dice a quien lea el reporte a qué prenda pertenecen los números.",
     "fineTune": "Ajustar esta costura: densidad de puntada, grosor del material, de dónde sale la razón"
   },
   "result": {

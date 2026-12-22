@@ -242,8 +242,17 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.section_label)
+        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
         self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+
+    def fit(self, text: str, width: float) -> str:
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
+        name never runs into the page number beside it."""
+        if self.get_string_width(text) <= width:
+            return text
+        while text and self.get_string_width(text + "…") > width:
+            text = text[:-1]
+        return text.rstrip(" ·") + "…"
 
 
 class _Draw:
