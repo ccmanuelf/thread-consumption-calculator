@@ -32,13 +32,20 @@ const lines = computed(() => (r.value?.items ?? []).map(line => ({
   name: line.color ? `${line.name} (${line.color})` : line.name,
   weight: shown(us.value ? line.per_garment_lb : line.per_garment_g, places.value, language.value),
 })))
+// The order's weight reads in three significant figures, never fewer places than pounds' 2 or grams' 0 and never more
+// than the per-garment figure: 2.64 lb or 1,197 g for an order, 0.00220 lb or 3.46 g for one garment.
+function orderPlaces(weight: number) {
+  const least = us.value ? 2 : 0
+  if (!(weight > 0))
+    return least
+  return Math.min(places.value, Math.max(least, 2 - Math.floor(Math.log10(weight))))
+}
 const second = computed(() => {
   if (!r.value)
     return ''
   const weight = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_order_lb : line.per_order_g), 0)
   return t('answer.second', {
-    // An order under one pound or gram reads with the same places as the per-garment figure.
-    weight: shown(weight, weight < 1 ? places.value : (us.value ? 2 : 0), language.value),
+    weight: shown(weight, orderPlaces(weight), language.value),
     weightUnit: weightUnit.value,
     quantity: t('answer.garments', { n: shown(r.value.order.quantity, 0, language.value) }, r.value.order.quantity === 1 ? 1 : 2),
   })

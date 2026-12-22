@@ -30,11 +30,15 @@ EXPECT = {
     "en": {"ratio": "ratio", "net per garment": "net", "per garment with waste": "with_waste",
            "needle thread per garment": "needle_garment", "looper thread per garment": "looper_garment",
            "needle thread per order": "needle_order", "looper thread per order": "looper_order",
-           "needle cones to buy": "needle_cones", "looper cones to buy": "looper_cones"},
+           "needle cones to buy": "needle_cones", "looper cones to buy": "looper_cones",
+           "weight per garment": "weight_garment", "needle weight per garment": "needle_weight",
+           "looper weight per garment": "looper_weight"},
     "es": {"razón": "ratio", "neto por prenda": "net", "por prenda con desperdicio": "with_waste",
            "hilo de aguja por prenda": "needle_garment", "hilo de looper por prenda": "looper_garment",
            "hilo de aguja por orden": "needle_order", "hilo de looper por orden": "looper_order",
-           "conos de aguja a comprar": "needle_cones", "conos de looper a comprar": "looper_cones"},
+           "conos de aguja a comprar": "needle_cones", "conos de looper a comprar": "looper_cones",
+           "peso por prenda": "weight_garment", "peso de aguja por prenda": "needle_weight",
+           "peso de looper por prenda": "looper_weight"},
 }
 WORDS = {"en": {"table": "table", "unravel": "unravel", "needle": "needle", "looper": "looper"},
          "es": {"table": "tabla", "unravel": "desenhebrado", "needle": "aguja", "looper": "looper"}}
@@ -117,6 +121,9 @@ def actual(result: dict[str, Any], what: str) -> float:
         "looper_order": lambda: looper["per_order_m"],
         "needle_cones": lambda: needle["cones_to_buy"],
         "looper_cones": lambda: looper["cones_to_buy"],
+        "weight_garment": lambda: needle["per_garment_g"] + looper["per_garment_g"],
+        "needle_weight": lambda: needle["per_garment_g"],
+        "looper_weight": lambda: looper["per_garment_g"],
     }[what]()
 
 

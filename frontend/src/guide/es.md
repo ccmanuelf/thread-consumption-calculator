@@ -12,7 +12,7 @@ Bajo la respuesta, el resultado lista las entradas que tomaron un valor por defe
 
 El cálculo y las dos tablas completas (operaciones, e hilo por artículo) empiezan plegados, para que la respuesta vaya primero: el cálculo se abre con **Ver cómo se calculó** o **Ver el cálculo**, cada tabla con **Mostrar**, y cada uno se cierra con **Ocultar**. Las entradas que tomaron un valor por defecto, cada aviso y lo que esta corrida cambió siempre se muestran. Para un PowerUser o Admin, una vez guardada la corrida, la tabla de operaciones se abre sola cuando una razón medida espera aprobación, con el botón que la aprueba.
 
-El ejemplo resuelto de abajo es una playera genérica con cuatro operaciones, con los ajustes por defecto (15% de desperdicio en cada hilo, conos de 5,000 m, hilo de aguja tex 27, hilo de looper tex 18). Se muestra en metros, la unidad en la que corre el cálculo.
+El ejemplo resuelto de abajo es una playera genérica con cuatro operaciones, con los ajustes por defecto (15% de desperdicio en cada hilo, conos de 5,000 m, hilo de aguja tex 27, hilo de looper tex 18). Se muestra en metros y gramos, las unidades en las que corre el cálculo. La respuesta pesa el largo por prenda de cada hilo con su tex, los gramos de 1,000 m de hilo: gramos = metros × tex ÷ 1,000, y libras = gramos ÷ 453.59237.
 
 ```example
 Cantidad de la orden: 1200
@@ -22,6 +22,9 @@ Operación: Dobladillo inferior; 602; 100 cm × 1; 12 SPI; 1 mm
 Operación: Pegar etiqueta; 301; 8 cm × 1; 12 SPI; 1 mm
 Esperado neto por prenda: 44.1743 m
 Esperado por prenda con desperdicio: 50.8005 m
+Esperado peso por prenda: 0.997 g
+Esperado peso de aguja por prenda: 0.249 g
+Esperado peso de looper por prenda: 0.748 g
 Esperado hilo de aguja por prenda: 9.2210 m
 Esperado hilo de looper por prenda: 41.5795 m
 Esperado hilo de aguja por orden: 11065.22 m

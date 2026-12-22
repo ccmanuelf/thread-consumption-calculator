@@ -30,7 +30,7 @@ import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
-import { className, settingOptions } from '@/lib/names'
+import { className, pathName, settingOptions } from '@/lib/names'
 import { entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -48,22 +48,21 @@ const itemOptions = computed(() => catalog.value.map(item => ({ value: item.id, 
 const defaults = computed(() => props.settings.defaults ?? {})
 const classOptions = computed(() => {
   const classes = [...Object.keys(props.settings.coefficients?.rows ?? {}), ...Object.keys(props.settings.safety ?? {})]
-  return [{ value: '', label: t('run.useDefaultIs', { value: defaults.value.stitch_class?.value ?? '' }) }, ...[...new Set(classes)].sort().map(c => ({ value: c, label: className(c, t, te) }))]
+  const fallback = String(defaults.value.stitch_class?.value ?? '')
+  return [{ value: '', label: t('run.useDefaultIs', { value: fallback ? className(fallback, t, te) : '' }) }, ...[...new Set(classes)].sort().map(c => ({ value: c, label: className(c, t, te) }))]
 })
 const classList = computed(() => classOptions.value.slice(1).map(o => o.value))
 const eventOptions = computed(() => ((props.settings.events ?? []) as { id: string, name: string }[]).map(e => ({ value: e.id, label: e.name })))
 const machineOptions = computed(() => ((props.settings.machines ?? []) as { id: string, name: string, maps_to: string }[])
-  .map(m => ({ value: m.id, label: `${m.name} (${m.maps_to})` })))
+  .map(m => ({ value: m.id, label: `${m.name}: ${className(m.maps_to, t, te)}` })))
 const libraryOptions = computed(() => ((props.settings.measured_library ?? []) as { id: string, name: string, stitch_class: string }[])
-  .map(m => ({ value: m.id, label: `${m.name} (${m.stitch_class})` })))
+  .map(m => ({ value: m.id, label: `${m.name}: ${className(m.stitch_class, t, te)}` })))
 const lengthUnits = ['in', 'cm', 'mm', 'm', 'yd']
 const densityUnits = ['SPI', 'st/cm']
 const thicknessUnits = ['in', 'mm']
 const pathOptions = computed(() => [
-  { value: '', label: t('run.useDefaultIs', { value: t(`run.path.${defaults.value.ratio_path?.value ?? 'parametric'}`) }) },
-  { value: 'parametric', label: t('run.path.parametric') },
-  { value: 'table', label: t('run.path.table') },
-  { value: 'measured', label: t('run.path.measured') },
+  { value: '', label: t('run.useDefaultIs', { value: pathName(String(defaults.value.ratio_path?.value ?? 'parametric'), t, te) }) },
+  ...(['parametric', 'table', 'measured'] as const).map(p => ({ value: p, label: pathName(p, t, te) })),
 ])
 const methodOptions = computed(() => (['ratio', 'unravel', 'weighing', 'library'] as const).map(m => ({ value: m, label: t(`run.method.${m}`) })))
 // A blank density or thickness takes the default; its hint reads in the unit the row has picked, so a metric row

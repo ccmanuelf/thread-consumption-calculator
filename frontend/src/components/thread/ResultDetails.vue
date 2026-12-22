@@ -56,7 +56,7 @@ const defaults = computed(() => {
   for (const op of results.value.operations) {
     for (const v of op.values) {
       if (v.source === 'default' && v.name !== 'event' && v.name !== 'shares')
-        out.push({ key: `${op.row}-${v.name}`, label: t('defaults.rowValue', { row: op.row, name: t(`defaults.names.${v.name.replace(/ /g, '_')}`) }), value: `${valueText(v)} ${v.unit === 'ISO 4915' || v.unit === 'per garment' ? '' : v.unit}`.trim() })
+        out.push({ key: `${op.row}-${v.name}`, label: t('defaults.rowValue', { row: op.row, name: t(`defaults.names.${v.name.replace(/ /g, '_')}`) }), value: v.name === 'ratio path' ? pathName(String(v.value), t, te) : v.name === 'stitch class' ? className(String(v.value), t, te) : `${valueText(v)} ${v.unit === 'ISO 4915' || v.unit === 'per garment' ? '' : v.unit}`.trim() })
     }
   }
   return out

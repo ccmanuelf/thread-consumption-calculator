@@ -78,6 +78,9 @@ Dec 19, 2026.
 4. A stitch class reads by its name with its code beside it; the ratio paths read in words; density, thickness and the
    ratio path sit under Fine-tune this seam, folded until opened or given a value; a one-run change picks its setting
    by name.
+5. The order's weight under the answer reads in three significant figures, with at least two places in pounds and
+   none in grams, and never more than the per-garment figure: 2.64 lb or 1,197 g for an order, 3.46 g for one
+   garment (agent's call, Dec 22; changeable).
 
 ## Open, not faults yet
 

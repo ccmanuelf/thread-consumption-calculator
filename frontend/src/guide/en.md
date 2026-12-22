@@ -12,7 +12,7 @@ Under the answer, the result lists the inputs that took a default, the math behi
 
 The math and the two full tables (operations, and thread per item) start folded, so the answer comes first: the math opens with **Show how this was calculated** or **See the math**, each table with **Show**, and each closes with **Hide**. The inputs that took a default, every warning and what this run changed always show. For a PowerUser or Admin, once the run is saved, the operations table opens by itself when a measured ratio waits for approval, with the button that approves it.
 
-The worked example below is a generic T-shirt with four operations, run on the default settings (15% waste on each thread item, 5,000 m cones, needle thread tex 27, looper thread tex 18). Shown in meters, the unit the math runs in.
+The worked example below is a generic T-shirt with four operations, run on the default settings (15% waste on each thread item, 5,000 m cones, needle thread tex 27, looper thread tex 18). Shown in meters and grams, the units the math runs in. The answer weighs each thread item's length per garment by its tex, the grams in 1,000 m of thread: grams = meters × tex ÷ 1,000, and pounds = grams ÷ 453.59237.
 
 ```example
 Order quantity: 1200
@@ -22,6 +22,9 @@ Operation: Bottom hem; 602; 100 cm × 1; 12 SPI; 1 mm
 Operation: Label attach; 301; 8 cm × 1; 12 SPI; 1 mm
 Expect net per garment: 44.1743 m
 Expect per garment with waste: 50.8005 m
+Expect weight per garment: 0.997 g
+Expect needle weight per garment: 0.249 g
+Expect looper weight per garment: 0.748 g
 Expect needle thread per garment: 9.2210 m
 Expect looper thread per garment: 41.5795 m
 Expect needle thread per order: 11065.22 m

@@ -43,11 +43,8 @@ export function settingOptions(settings: SettingsLike, t: T, te: Te, showsPrices
   return options
 }
 
-export function settingName(path: string, settings: SettingsLike, t: T, te: Te) {
-  return settingOptions(settings, t, te, true).find(o => o.value === path)?.label ?? path
-}
-
-function defaultName(key: string, unit: string | undefined, t: T, te: Te) {
+// A default's label in plain words, with its unit when it has one; an unknown key still shows, readably.
+export function defaultName(key: string, unit: string | undefined, t: T, te: Te) {
   const name = te(`settings.default.${key}`) ? t(`settings.default.${key}`) : key.replace(/_/g, ' ')
   return unit ? `${name} (${unit})` : name
 }

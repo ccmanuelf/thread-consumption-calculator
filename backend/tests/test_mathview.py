@@ -101,8 +101,9 @@ def test_the_answer_matches_the_results_at_its_decimals(case):
 
 @pytest.mark.parametrize("units, key, places", [("us", "per_garment_lb", 5), ("metric", "per_garment_g", 3)])
 def test_the_weight_per_garment_the_answer_leads_with_is_in_the_math(units, key, places):
-    """The guide's first example: 0.997 g (0.00220 lb) per garment, all items together, the page's BOM figure, worked
-    out in the math from each item's length and tex, and the step that totals the items leads with it."""
+    """The guide's first example (its "weight per garment" line): 0.997 g, 0.00220 lb, per garment, all items together,
+    the page's BOM figure, worked out in the math from each item's length and tex, and the step that totals the items
+    leads with it."""
     results, s = run([seam("514", (12, "cm"), 2, thickness=(1, "mm")), seam("514", (50, "cm"), 2, thickness=(1, "mm")),
                       seam("602", (100, "cm"), 1, thickness=(1, "mm")), seam("301", (8, "cm"), 1, thickness=(1, "mm"))],
                      1200)
