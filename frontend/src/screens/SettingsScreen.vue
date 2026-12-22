@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, ApiError } from '@/api'
 import { language } from '@/i18n'
+import { defaultName } from '@/lib/names'
 import { numberOf } from '@/lib/operations'
 
 const props = defineProps<{ answer: SettingsAnswer }>()
@@ -43,11 +44,7 @@ function setValue(target: Record<string, any>, key: string, value: string | numb
   target[key] = n === null || Number.isNaN(n) ? typed : n
 }
 
-// A default's label in plain words, with its unit when it has one; an unknown key still shows, readably.
-function defaultLabel(key: string, unit: unknown) {
-  const name = te(`settings.default.${key}`) ? t(`settings.default.${key}`) : key.replace(/_/g, ' ')
-  return unit ? `${name} (${unit})` : name
-}
+const defaultLabel = (key: string, unit: unknown) => defaultName(key, unit ? String(unit) : undefined, t, te)
 
 function addItem() {
   const d = draft.value.defaults ?? {}

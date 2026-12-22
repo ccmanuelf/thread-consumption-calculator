@@ -32,11 +32,20 @@ async function startEmpty(page: Page) {
   await expect(editor(page).locator('li')).toHaveCount(1)
 }
 
+// Density, thickness and where the ratio comes from sit under "Fine-tune this seam", folded until opened.
+async function openFineTune(target: Locator) {
+  const fine = target.getByTestId('fine-tune')
+  if (!(await fine.evaluate(el => (el as HTMLDetailsElement).open)))
+    await fine.locator('summary').click()
+  await expect(field(target, 'density')).toBeVisible()
+}
+
 async function seam(target: Locator, cls: string, length: string, count: string) {
   await target.getByLabel('Stitch class', { exact: true }).selectOption(cls)
   await field(target, 'length').fill(length)
   await target.getByLabel('Seam length unit').selectOption('cm')
   await field(target, 'count').fill(count)
+  await openFineTune(target)
   await field(target, 'density').fill('12')
   await target.getByLabel('Stitch density unit').selectOption('SPI')
   await field(target, 'thickness').fill('1')
@@ -75,13 +84,21 @@ test('the guide\'s first worked example, typed into the page, gives the guide\'s
   await typeTheGuideExample(page)
 
   await expect(page.getByTestId('result')).toContainText('Net thread per garment 44.1743 m; with waste 50.8005 m.')
-  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   await expect(itemRow(page, 'needle-example').locator('[data-col="per-garment"]')).toContainText('9.2210 m')
   await expect(itemRow(page, 'looper-example').locator('[data-col="per-garment"]')).toContainText('41.5795 m')
   await expect(itemRow(page, 'needle-example').locator('[data-col="per-order"]')).toContainText('11,065.22 m')
   await expect(itemRow(page, 'looper-example').locator('[data-col="per-order"]')).toContainText('49,895.38 m')
   await expect(itemRow(page, 'needle-example').locator('[data-col="cones"]')).toHaveText('3')
   await expect(itemRow(page, 'looper-example').locator('[data-col="cones"]')).toHaveText('10')
+  // The answer leads with the BOM figure: grams per garment, all thread items together, then one line per item
+  // (9.2210 m × 27 tex ÷ 1000 = 0.249 g; 41.5795 m × 18 tex ÷ 1000 = 0.748 g), then the order's weight.
+  await expect(page.getByTestId('answer-card')).toContainText('Thread per garment, by weight (BOM)')
+  const bom = page.getByTestId('bom-lines')
+  await expect(bom.locator('li[data-item="needle-example"]')).toContainText('0.249 g')
+  await expect(bom.locator('li[data-item="looper-example"]')).toContainText('0.748 g')
+  await expect(page.getByTestId('answer-second')).toHaveText('1,197 g for 1,200 garments')
+  await expect(page.getByTestId('answer-second')).not.toContainText('cone')
   // Nothing is saved until Save, so there are no exports yet.
   await expect(page.getByTestId('exports')).toHaveCount(0)
 })
@@ -90,7 +107,7 @@ test('the math view writes out every number, and See the math goes there', async
   await open(page)
   await startEmpty(page)
   await typeTheGuideExample(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   const math = page.getByTestId('math')
   // Folded until asked for; See the math opens it and takes the reader there
   await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
@@ -106,13 +123,16 @@ test('the math view writes out every number, and See the math goes there', async
   await expect(math).toContainText('Stitch length, row 1 (mm)')
   await expect(math).toContainText('2.116667')
   await expect(math).toContainText('Thread per garment, all items (m)')
+  // The answer's BOM figure is worked out in the math too
+  await expect(math).toContainText('Thread per garment by weight, all items (g)')
+  await expect(math).toContainText('0.997')
 })
 
 test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
   await open(page)
   await startEmpty(page)
   await typeTheGuideExample(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   // The answer and the thread to buy stay in view
   await expect(page.getByTestId('items-panel')).toBeVisible()
   for (const section of ['math', 'items-section', 'ops-section']) {
@@ -143,9 +163,10 @@ test('the units switch shows the same answer in yards and pounds', async ({ page
   const perOrder = itemRow(page, 'needle-example').locator('[data-col="per-order"]')
   await expect(perOrder).toContainText('11,065.22 m')
   await page.getByRole('button', { name: 'Yards and pounds' }).click()
-  // 11,065.22 m ÷ 0.9144 = 12,101.07 yd; 50.8005 m ÷ 0.9144 = 55.56 yd.
+  // 11,065.22 m ÷ 0.9144 = 12,101.07 yd; 0.997398 g ÷ 453.59237 = 0.00220 lb.
   await expect(perOrder).toContainText('12,101.07 yd')
-  await expect(page.getByTestId('answer-value')).toHaveText('55.56')
+  await expect(page.getByTestId('answer-value')).toHaveText('0.00220')
+  await expect(page.getByTestId('answer-second')).toHaveText('2.64 lb for 1,200 garments')
   await page.getByRole('button', { name: 'Meters and grams' }).click()
   await expect(perOrder).toContainText('11,065.22 m')
 })
@@ -184,7 +205,7 @@ test('a run is saved, listed, opens again from Saved results and exports copies 
   await open(page)
   await startEmpty(page)
   await typeTheGuideExample(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('50.80')
+  await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   await page.getByTestId('save').click()
   const exports = page.getByTestId('exports')
   await expect(exports).toBeVisible()
@@ -367,4 +388,39 @@ test.describe('at the narrowest phone width', () => {
       expect(overflow, wide.join(' | ')).toBe(0)
     })
   }
+})
+
+test('a seam reads in the order a style arrives, in plain words, with its fine-tuning folded', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  const first = row(page, 1)
+  // The stitch class reads by its name with the code beside it, and the ratio path in words
+  await expect(first.getByLabel('Stitch class', { exact: true }).locator('option[value="514"]')).toHaveText('Over-edge, 4 threads (514)')
+  const fine = first.getByTestId('fine-tune')
+  await expect(fine).not.toHaveAttribute('open', '')
+  await expect(field(first, 'density')).toBeHidden()
+  await openFineTune(first)
+  await expect(first.getByLabel('Ratio from').locator('option[value="parametric"]')).toHaveText('Calculated from the stitch')
+  // The order comes after the operations: the operations editor stands above the order quantity
+  const editorBox = (await editor(page).boundingBox())!
+  const quantityBox = (await page.getByLabel('Order quantity', { exact: true }).boundingBox())!
+  expect(quantityBox.y).toBeGreaterThan(editorBox.y + editorBox.height)
+})
+
+test('a one-run change names its setting from a list in plain words', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await typeTheGuideExample(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('0.997')
+  const oneRun = page.getByTestId('one-run')
+  await oneRun.getByRole('button', { name: 'Add a change' }).click()
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Example needle thread: waste %' })
+  await expect(oneRun.getByLabel('Setting path')).toHaveCount(0)
+  await oneRun.getByLabel('Value for this run').fill('20')
+  // 9.2210 m ÷ 1.15 × 1.20 = 9.6219 m of needle thread; × 27 tex ÷ 1000 = 0.260 g.
+  await expect(page.getByTestId('bom-lines').locator('li[data-item="needle-example"]')).toContainText('0.260 g')
+  await expect(page.getByTestId('result')).toContainText('catalog.needle-example.waste_percent = 20')
+  // A setting the list does not hold is still reachable by its path
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Another setting, by its path' })
+  await expect(oneRun.getByLabel('Setting path')).toBeVisible()
 })

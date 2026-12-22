@@ -81,9 +81,9 @@
       "looperGrams": "Gramos usados del cono de looper"
     },
     "path": {
-      "parametric": "Paramétrico (A + B × t / s)",
-      "table": "Tabla",
-      "measured": "Medido"
+      "parametric": "Calculada de la puntada",
+      "table": "Tabla del fabricante de hilo",
+      "measured": "Medida"
     },
     "method": {
       "label": "Medido por",
@@ -94,13 +94,16 @@
     },
     "oneRun": {
       "title": "Cambios solo para este cálculo",
-      "hint": "Nombre un ajuste por su ruta, con los elementos de una lista por su id. El resultado marca cada cambio y los ajustes guardados quedan como estaban.",
+      "hint": "Elija un ajuste y dé su valor para este cálculo. El resultado marca cada cambio y los ajustes guardados quedan como estaban.",
       "path": "Ruta del ajuste",
       "value": "Valor para este cálculo",
       "add": "Agregar un cambio",
-      "remove": "Quitar el cambio {n}"
+      "remove": "Quitar el cambio {n}",
+      "setting": "Ajuste",
+      "pick": "Elija un ajuste",
+      "other": "Otro ajuste, por su ruta"
     },
-    "title": "La orden",
+    "title": "Las operaciones del estilo",
     "legend": "Solo hace falta el largo de la costura (marcado con *). Un campo vacío toma el valor por defecto que se ve en gris, y el resultado lo lista.",
     "defaultIs": "Por defecto: {value}",
     "useDefaultIs": "Por defecto ({value})",
@@ -121,7 +124,10 @@
     "pasted": "Se pegó {rows} fila. | Se pegaron {rows} filas.",
     "pastedFlagged": "{count} valor por revisar. | {count} valores por revisar.",
     "undoPaste": "Deshacer lo pegado",
-    "pasteTip": "Consejo: pegue filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila."
+    "pasteTip": "Consejo: pegue filas de una hoja de cálculo en una fila (nombre, clase, largo, veces, densidad, grosor); Enter en el último largo agrega una fila.",
+    "orderTitle": "La orden",
+    "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar.",
+    "fineTune": "Ajustar esta costura: densidad de puntada, grosor del material, de dónde sale la razón"
   },
   "result": {
     "meta": "Resultado {id}, {name} · versión de ajustes {version} · {by} · {at}",
@@ -283,10 +289,11 @@
     }
   },
   "answer": {
-    "label": "Hilo por prenda",
+    "label": "Hilo por prenda, en peso (BOM)",
     "empty": "Escriba el largo de una costura para ver el hilo por prenda",
-    "second": "{weight} {weightUnit} para {quantity} · {cones} cono a comprar | {weight} {weightUnit} para {quantity} · {cones} conos a comprar",
-    "garments": "{n} prenda | {n} prendas"
+    "second": "{weight} {weightUnit} para {quantity}",
+    "garments": "{n} prenda | {n} prendas",
+    "bomLines": "Hilo por prenda, por artículo de hilo"
   },
   "items": {
     "title": "Hilo a comprar",
@@ -324,6 +331,35 @@
       "stitch_density": "densidad de puntada",
       "material_thickness": "grosor del material",
       "ratio_path": "razón desde"
+    }
+  },
+  "stitch": {
+    "101": "Cadeneta de un hilo",
+    "103": "Puntada invisible de un hilo",
+    "301": "Pespunte",
+    "401": "Cadeneta de dos hilos",
+    "406": "Recubrimiento inferior, 2 agujas",
+    "407": "Recubrimiento inferior, 3 agujas",
+    "503": "Sobrehilado, 2 hilos",
+    "504": "Sobrehilado, 3 hilos",
+    "512": "Seguridad simulada, 4 hilos",
+    "514": "Sobrehilado, 4 hilos",
+    "515": "Puntada de seguridad, 4 hilos",
+    "516": "Puntada de seguridad, 5 hilos",
+    "602": "Collareta, 4 hilos",
+    "605": "Collareta, 5 hilos",
+    "607": "Collareta, 6 hilos"
+  },
+  "names": {
+    "itemField": "{item}: {field}",
+    "item": {
+      "waste_percent": "% de desperdicio",
+      "cone_length_m": "largo del cono (m)",
+      "tex": "tex (gramos por 1,000 m)",
+      "cone_price": "precio del cono"
+    },
+    "event": {
+      "value_m": "hilo por evento (m)"
     }
   }
 }

@@ -255,6 +255,8 @@ N = {
     "waste": ("Waste (%)", "Desperdicio (%)"),
     "garment_m": ("Thread per garment (m)", "Hilo por prenda (m)"),
     "garment_yd": ("Thread per garment (yd)", "Hilo por prenda (yd)"),
+    "garment_g": ("Thread per garment by weight (g)", "Hilo por prenda en peso (g)"),
+    "garment_lb": ("Thread per garment by weight (lb)", "Hilo por prenda en peso (lb)"),
     "quantity": ("Order quantity (garments)", "Cantidad de la orden (prendas)"),
     "order_m": ("Thread per order (m)", "Hilo por orden (m)"),
     "order_yd": ("Thread per order (yd)", "Hilo por orden (yd)"),
@@ -266,6 +268,8 @@ N = {
     "cones_up": ("Cones to buy", "Conos a comprar"),
     # the whole garment
     "total_garment": ("Thread per garment, all items ({u})", "Hilo por prenda, todos los hilos ({u})"),
+    "total_garment_weight": ("Thread per garment by weight, all items ({u})",
+                             "Hilo por prenda en peso, todos los hilos ({u})"),
     "total_cones": ("Cones to buy, all items", "Conos a comprar, todos los hilos"),
     # cost
     "cone_price": ("Cone price", "Precio del cono"),
@@ -476,7 +480,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
 
     # Each thread item: net, waste once, per garment and per order, weight and cones
     qty = b.q("quantity", results["order"]["quantity"], None, src="input:quantity")
-    garment_terms, cone_results, cost_g_terms, cost_c_terms = [], [], [], []
+    garment_terms, weight_terms, cone_results, cost_g_terms, cost_c_terms = [], [], [], [], []
     for k, line in enumerate(results["items"], start=1):
         cs = f"_i{k}"
         sfx = line["name"]
@@ -502,14 +506,25 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
             garment_terms.append(gy.result)
         else:
             garment_terms.append(garment.result)
+        # The BOM figure: the garment's thread by weight, from the item's tex (grams per 1,000 m).
+        tex = b.q("item_tex", line["tex"], None, sfx, cs, src=f"list:catalog:{item_id}")
+        garment_g = b.f("garment_g", div(mul(garment.result, tex), C("m_per_tex_g", 1000)), 4, "g",
+                        line["per_garment_g"], sfx, cs)
+        fs.append(garment_g)
+        if us:
+            garment_lb = b.f("garment_lb", div(garment_g.result, C("g_per_lb", sm.GRAMS_PER_POUND)), 6, "lb",
+                             line["per_garment_lb"], sfx, cs)
+            fs.append(garment_lb)
+            weight_terms.append(garment_lb.result)
+        else:
+            weight_terms.append(garment_g.result)
         order = b.f("order_m", mul(garment.result, qty), 4, "m", line["per_order_m"], sfx, cs)
         fs.append(order)
         if us:
             fs.append(b.f("order_yd", div(order.result, C("m_per_yd", sm.METERS_PER_YARD)), 2, "yd",
                           line["per_order_yd"], sfx, cs))
-        grams = b.f("order_g", div(mul(order.result, b.q("item_tex", line["tex"], None, sfx, cs,
-                                                         src=f"list:catalog:{item_id}")),
-                                   C("m_per_tex_g", 1000)), 4, "g", line["per_order_g"], sfx, cs)
+        grams = b.f("order_g", div(mul(order.result, tex), C("m_per_tex_g", 1000)), 4, "g", line["per_order_g"], sfx,
+                    cs)
         fs.append(grams)
         if us:
             fs.append(b.f("order_lb", div(grams.result, C("g_per_lb", sm.GRAMS_PER_POUND)), 4, "lb",
@@ -533,9 +548,12 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
     # All items together: the answer the page leads with
     total_unit = "yd" if us else "m"
     total_exact = sum(line["per_garment_yd" if us else "per_garment_m"] for line in results["items"])
+    weight_unit = "lb" if us else "g"
+    weight_exact = sum(line["per_garment_lb" if us else "per_garment_g"] for line in results["items"])
+    weight = b.f("total_garment_weight", _sum(weight_terms), 5 if us else 3, weight_unit, weight_exact, u=weight_unit)
     total = b.f("total_garment", _sum(garment_terms), 2, total_unit, total_exact, u=total_unit)
     cones = b.f("total_cones", _sum(cone_results), 0, "cones", sum(line["cones_to_buy"] for line in results["items"]))
-    b.step("total", STEPS["total"][i], [total, cones], total)
+    b.step("total", STEPS["total"][i], [weight, total, cones], weight)
 
     # The cost, from each item's lines, kept as its own step
     if shows_costs and cost_g_terms:

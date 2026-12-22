@@ -6,13 +6,13 @@ The calculator is built on published methods (the stitch geometry and the thread
 
 ## Run a style
 
-Open **Run**. The first time, it shows a sample order taken from a published study of over-edge and safety stitches on denim, with the step-by-step guide on; press **Start my own order** to clear it, or **Load the sample** to see it again. Each operation is a row: a seam or an event. A seam needs only its length, marked with a star; every other field shows its default in grey, and a blank field takes it: the stitch class, the count per garment, the density (stitches per inch, or per cm), the material thickness, where the ratio comes from, and the needle and looper threads from the catalog. The answer, thread per garment for all the threads together, updates while you type, with the order's weight and the cones to buy under it. Nothing is saved until you press **Save**. You can paste rows from a spreadsheet into the rows (name, class, length, count, density, thickness), and Enter in the last length adds a row.
+Open **Run**. The first time, it shows a sample order taken from a published study of over-edge and safety stitches on denim, with the step-by-step guide on; press **Start my own order** to clear it, or **Load the sample** to see it again. Enter the style's operations first, then the order. Each operation is a row: a seam or an event. A seam needs only its length, marked with a star; every other field shows its default in grey, and a blank field takes it: the stitch class (named in words, with its code beside it), the count per garment, and the needle and looper threads from the catalog. The density (stitches per inch, or per cm), the material thickness and where the ratio comes from sit under **Fine-tune this seam**, folded until you open it or give one of them a value. The order quantity comes last: the thread per garment does not need it. The answer leads with the thread per garment by weight, all the threads together, the figure for a bill of materials, with one line per thread item under it and the order's weight after them; it updates while you type. The cones to buy sit beside it, under **Thread to buy**. Nothing is saved until you press **Save**. You can paste rows from a spreadsheet into the rows (name, class, length, count, density, thickness), and Enter in the last length adds a row.
 
 Under the answer, the result lists the inputs that took a default, the math behind every number, each operation's ratio (meters of thread per meter of seam) and its net thread split by needle, looper and cover, then each thread item per garment and per order, with that item's waste % added once, its weight and its cones.
 
 The math and the two full tables (operations, and thread per item) start folded, so the answer comes first: the math opens with **Show how this was calculated** or **See the math**, each table with **Show**, and each closes with **Hide**. The inputs that took a default, every warning and what this run changed always show. For a PowerUser or Admin, once the run is saved, the operations table opens by itself when a measured ratio waits for approval, with the button that approves it.
 
-The worked example below is a generic T-shirt with four operations, run on the default settings (15% waste on each thread item, 5,000 m cones, needle thread tex 27, looper thread tex 18). Shown in meters, the unit the math runs in.
+The worked example below is a generic T-shirt with four operations, run on the default settings (15% waste on each thread item, 5,000 m cones, needle thread tex 27, looper thread tex 18). Shown in meters and grams, the units the math runs in. The answer weighs each thread item's length per garment by its tex, the grams in 1,000 m of thread: grams = meters × tex ÷ 1,000, and pounds = grams ÷ 453.59237.
 
 ```example
 Order quantity: 1200
@@ -22,6 +22,9 @@ Operation: Bottom hem; 602; 100 cm × 1; 12 SPI; 1 mm
 Operation: Label attach; 301; 8 cm × 1; 12 SPI; 1 mm
 Expect net per garment: 44.1743 m
 Expect per garment with waste: 50.8005 m
+Expect weight per garment: 0.997 g
+Expect needle weight per garment: 0.249 g
+Expect looper weight per garment: 0.748 g
 Expect needle thread per garment: 9.2210 m
 Expect looper thread per garment: 41.5795 m
 Expect needle thread per order: 11065.22 m
@@ -32,7 +35,7 @@ Expect looper cones to buy: 10
 
 ## Where each ratio comes from
 
-Each seam takes its ratio from one of three paths. **Parametric**, the default, uses R = A + B × t / s, where s is the stitch length from the density and t the thickness, with A and B per stitch class from the AMANN maker table. **Table** uses the Coats ratio for the class, published at 7 stitches per cm; at any other density the result is flagged as a basis mismatch. **Measured** uses a ratio you measured, described in the next section. A class with no value in the chosen table stops the run and names the class and the table: no value is ever borrowed from a neighbouring class.
+Each seam takes its ratio from one of three paths. **Calculated from the stitch**, the default, uses R = A + B × t / s, where s is the stitch length from the density and t the thickness, with A and B per stitch class from the AMANN maker table. **Thread maker's table** uses the Coats ratio for the class, published at 7 stitches per cm; at any other density the result is flagged as a basis mismatch. **Measured** uses a ratio you measured, described in the next section. A class with no value in the chosen table stops the run and names the class and the table: no value is ever borrowed from a neighbouring class.
 
 ```example
 Waste: 10 %
@@ -98,6 +101,6 @@ The app runs in one of two modes. Solo, the default, has no sign-in: the one per
 
 This part of the guide shows only to PowerUser and Admin. Everyday users enter the minimal inputs, a seam length per row, and run with the defaults you set; you decide what those defaults are. Under **Settings** you can change every value the calculator uses: the default stitch class, density, thickness and ratio path, the calibration range, the coefficient, share and ratio tables, the safety-stitch factors, the special machines, the event library, the approved measurements, and the thread catalog with its waste %, cone length and cone price. A value you change is no longer a default, and every result that uses it lists it under the settings that differ from the defaults.
 
-Each saved change makes a new settings version with your name, the time and a short note of what changed. The notes are kept with each version and anyone can read them under **Settings versions**; they are not shown on the main screens. To try a value without changing the settings, add it under **Changes for this run only** on the Run screen: the result marks it and the stored settings stay as they were. A measured ratio from a run can be approved into the library from that run's result, and from then on anyone can pick it by name.
+Each saved change makes a new settings version with your name, the time and a short note of what changed. The notes are kept with each version and anyone can read them under **Settings versions**; they are not shown on the main screens. To try a value without changing the settings, add it under **Changes for this run only** on the Run screen, picking the setting by its name (a value the list does not hold, such as a table entry, by its path under **Another setting, by its path**): the result marks it and the stored settings stay as they were. A measured ratio from a run can be approved into the library from that run's result, and from then on anyone can pick it by name.
 
 Cone prices and the thread cost show only to PowerUser and Admin, on the screen and in the exports; the JSON hand-off file never carries them, whoever exports it. The seed prices are flat placeholders: replace them with your own.
