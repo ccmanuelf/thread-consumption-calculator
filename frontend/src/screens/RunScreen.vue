@@ -679,7 +679,7 @@ function pasteMessage(row: Line, key: string) {
           <h3 class="sub hic"><IconShoppingBag class="ic" aria-hidden="true" />{{ t('run.orderTitle') }}</h3>
           <p class="legend">{{ t('run.orderLegend') }}</p>
           <div class="fields two">
-            <div class="f">
+            <div class="f wide">
               <label for="run-product">{{ t('run.product') }}</label>
               <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
             </div>
@@ -814,6 +814,7 @@ function pasteMessage(row: Line, key: string) {
 /* On a phone each field takes the row, so a default in grey and a long stitch class or ratio choice read whole. */
 @container (max-width: 480px) {
   .fields, .fields.two { grid-template-columns: minmax(0, 1fr); }
-  .op { padding: 8px 10px 4px; }
+  .op { padding: 8px 6px 4px; }
+  .panel { padding: 10px; }
 }
 </style>

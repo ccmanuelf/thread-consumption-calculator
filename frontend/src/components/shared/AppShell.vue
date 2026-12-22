@@ -35,7 +35,7 @@ watchEffect(() => {
   <div class="@container flex min-h-dvh flex-col">
     <header class="border-b border-border bg-background">
       <div class="shell-wrap flex flex-wrap items-center gap-x-3.5 gap-y-2 py-2 @min-[701px]:min-h-15">
-        <div class="mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div class="mr-auto flex min-w-0 items-center gap-3">
           <div class="min-w-0">
             <!-- The title wraps on a narrow phone rather than being cut. -->
             <h1 class="text-heading-compact text-balance">{{ t('app.title') }}</h1>

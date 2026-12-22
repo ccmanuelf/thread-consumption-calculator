@@ -2,6 +2,8 @@
 @layer components {
   .shell-wrap { max-width: 1360px; margin-inline: auto; padding-inline: 28px; width: 100%; }
   @container (max-width: 700px) { .shell-wrap { padding-inline: 16px; } }
+  /* On a narrow phone every pixel goes to the fields, so a long choice still reads whole. */
+  @container (max-width: 400px) { .shell-wrap { padding-inline: 10px; } }
   @container (min-width: 1800px) { .shell-wrap { max-width: 1640px; } }
 
   .ic { width: 18px; height: 18px; flex: none; stroke-width: 2; }

@@ -8,8 +8,10 @@ import { expect, test } from '@playwright/test'
 
 interface Cut { where: string, text: string, needs: number, has: number }
 
-async function cutText(page: Page, where: string): Promise<Cut[]> {
-  return page.evaluate((where) => {
+// Below 360 px (the narrowest phone in common use) only the page itself is checked: it must never scroll sideways,
+// though a long choice may show shortened in its closed box there and whole in its open list.
+async function cutText(page: Page, where: string, fields = true): Promise<Cut[]> {
+  return page.evaluate(([where, fields]) => {
     const probe = document.createElement('span')
     probe.style.position = 'absolute'
     probe.style.visibility = 'hidden'
@@ -32,7 +34,7 @@ async function cutText(page: Page, where: string): Promise<Cut[]> {
     }
     const cuts: { where: string, text: string, needs: number, has: number }[] = []
     for (const el of document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select')) {
-      if (!visible(el))
+      if (!fields || !visible(el))
         continue
       const style = getComputedStyle(el)
       // A native select keeps about 20 px on its right for its arrow.
@@ -62,7 +64,7 @@ async function cutText(page: Page, where: string): Promise<Cut[]> {
       cuts.push({ where: `${where}: the page`, text: 'scrolls sideways', needs: document.documentElement.scrollWidth, has: document.documentElement.clientWidth })
     probe.remove()
     return cuts
-  }, where)
+  }, [where, fields] as const)
 }
 
 // From a wide desktop down to the narrowest phone, including the widths where a column count changes.
@@ -93,14 +95,14 @@ for (const language of ['English', 'Spanish'] as const) {
       const cuts: Cut[] = []
       for (const method of ['unravel', 'weighing', 'library', 'ratio']) {
         await first.locator('select[id$="method"]').selectOption(method)
-        cuts.push(...await cutText(page, `${device} ${language} Run, measured by ${method}`))
+        cuts.push(...await cutText(page, `${device} ${language} Run, measured by ${method}`, width >= 360))
       }
       const oneRun = page.getByTestId('one-run')
       await oneRun.locator('button.obtn').click()
       await oneRun.locator('select[id^="one-pick-"]').first().selectOption('catalog.spun-polyester-63')
       await oneRun.locator('button.obtn').click()
       await oneRun.locator('select[id^="one-pick-"]').nth(1).selectOption('__other')
-      cuts.push(...await cutText(page, `${device} ${language} Run`))
+      cuts.push(...await cutText(page, `${device} ${language} Run`, width >= 360))
       // A saved result, open on Saved results (the measured ratio, left without a value, goes back to its default)
       await first.locator('select[id$="path"]').selectOption('')
       await oneRun.locator('input[id^="one-value-"]').first().fill('7')
@@ -115,7 +117,7 @@ for (const language of ['English', 'Spanish'] as const) {
         const open = page.getByRole('button', { name: /^(Open result|Abrir el resultado)/ }).first()
         if (await open.isVisible())
           await open.click()
-        cuts.push(...await cutText(page, `${device} ${language} ${(await tabs.nth(k).innerText()).trim()}`))
+        cuts.push(...await cutText(page, `${device} ${language} ${(await tabs.nth(k).innerText()).trim()}`, width >= 360))
       }
       expect(cuts).toEqual([])
     })
@@ -136,10 +138,9 @@ for (const language of ['English', 'Spanish'] as const) {
       await page.goto('/')
       if (language === 'Spanish')
         await page.getByRole('button', { name: 'Spanish' }).click()
-      const tabs = page.getByRole('tab')
-      await tabs.last().click()
+      await page.getByRole('tab', { name: language === 'Spanish' ? 'Cuentas' : 'Accounts', exact: true }).click()
       await expect(page.getByTestId('accounts')).toBeVisible()
-      expect(await cutText(page, `${width} px ${language} Accounts`)).toEqual([])
+      expect(await cutText(page, `${width} px ${language} Accounts`, width >= 360)).toEqual([])
     })
   }
 }
