@@ -66,5 +66,7 @@ describe('changed settings in plain words', () => {
     expect(defaultName('order_quantity', 'garments', tEs, teEs)).toBe(`${tEs('settings.default.order_quantity')} (prendas)`)
     expect(defaultName('count', 'per garment', tEs, teEs)).toContain('(por prenda)')
     expect(defaultName('thickness', 'in', tEs, teEs)).toContain('(in)')
+    // A path typed under "Another setting" reads in Spanish all the way through
+    expect(changeName('coefficients.rows.301.A', {}, tEs, teEs)).toBe('Coeficientes de razón › filas › 301 › A')
   })
 })

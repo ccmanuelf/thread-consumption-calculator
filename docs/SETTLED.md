@@ -115,6 +115,11 @@ Dec 19, 2026.
    1440, 1280, 1160, 1020, 900, 768, 600, 390, 375 and 360 px in both languages, on every tab including Accounts in
    team mode; at 320 px it checks only that the page never scrolls sideways (a long choice may show shortened in
    its closed box there).
+   The third recheck found a save race and five small points (fixed on the owner's standing go-ahead for the night):
+   a person's last inputs are kept in one upsert, so two first saves at the same instant both land; the sign-in box
+   is fluid down to 320 px; a typed path's inner steps read in Spanish too; a one-run change equal to its default
+   still shows that default; the units switch shows once at every width; and a table's headings share one size, with
+   the waste column widened so "Desperdicio %" sets at full size.
 
 ## Open, not faults yet
 

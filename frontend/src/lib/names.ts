@@ -72,6 +72,7 @@ export function changeName(path: string, itemNames: Record<string, string>, t: T
     return t('names.itemField', { item: itemNames[id] ?? id, field: t('names.event.value_m') })
   // Any other path, such as one typed under "Another setting": its section by name, then each step in words.
   if (root && te(`names.root.${root}`))
-    return [t(`names.root.${root}`), ...path.split('.').slice(1).map(part => itemNames[part] ?? part.replace(/_/g, ' '))].join(' › ')
+    return [t(`names.root.${root}`), ...path.split('.').slice(1).map(part =>
+      itemNames[part] ?? (te(`names.step.${part}`) ? t(`names.step.${part}`) : part.replace(/_/g, ' ')))].join(' › ')
   return path
 }

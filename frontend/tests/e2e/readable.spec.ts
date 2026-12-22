@@ -144,3 +144,32 @@ for (const language of ['English', 'Spanish'] as const) {
     })
   }
 }
+
+// The team sign-in page, before anyone has signed in: it never scrolls sideways and its fields read whole, down to
+// 320 px.
+for (const language of ['English', 'Spanish'] as const) {
+  for (const width of WIDTHS) {
+    test(`the sign-in page reads whole, in ${language}, at ${width} px`, async ({ page }) => {
+      await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', user: null, role: null, needs_admin: false } }))
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/')
+      if (language === 'Spanish')
+        await page.getByRole('button', { name: 'Spanish' }).click()
+      await expect(page.locator('form input').first()).toBeVisible()
+      expect(await cutText(page, `${width} px ${language} sign-in`)).toEqual([])
+    })
+  }
+}
+
+// The units switch shows once at every width: in the app bar, or under the tabs on the narrowest phones.
+for (const width of [362, 361, 360, 359, 320]) {
+  test(`the units switch shows once at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Spanish' }).click()
+    await expect(page.getByTestId('operations-editor').locator('li').first()).toBeVisible()
+    const shown = await page.locator('[data-testid="units"], [data-testid="units-narrow"]').evaluateAll(els =>
+      els.filter(el => el.getBoundingClientRect().width > 0 && getComputedStyle(el).display !== 'none').length)
+    expect(shown).toBe(1)
+  })
+}

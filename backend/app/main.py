@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import auth, exports, mathview
-from app.consumption import (RunError, apply_one_run_changes, calculate, differences, strip_cost_changes,
+from app.consumption import (RunError, apply_one_run_changes, calculate, differences, setting_at, strip_cost_changes,
                              strip_costs)
 from app.settings_check import check_settings, strip_setting_costs
 from app.store import StaleSettings, Store, User
@@ -188,6 +188,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                  if p.split(".")[0] in ("catalog", "events") and "." in p}
         results["setting_names"] = {entry["id"]: entry["name"] for key in ("catalog", "events")
                                     for entry in used.get(key, []) if entry.get("id") in named}
+        # The default each one-run change replaced, so the report shows it even where the change equals it.
+        seed = store.seed()
+        results["one_run_defaults"] = {str(c.get("path", "")): setting_at(seed, str(c.get("path", "")))
+                                       for c in body.one_run_changes}
         return version, results
 
     @app.get("/api/health")

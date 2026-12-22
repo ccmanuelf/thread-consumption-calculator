@@ -108,6 +108,7 @@ WORDS = {
                           "count": "Count per garment", "order_quantity": "Order quantity",
                           "waste_percent": "Waste on a new thread item",
                           "cone_length_m": "Cone length, new thread item"},
+        "setting_steps": {"A": "A", "B": "B", "active": "active", "amann": "Amann", "at4": "at 4 st/cm", "at6": "at 6 st/cm", "basis_st_per_cm": "basis (st/cm)", "bobbin": "bobbin", "coats": "Coats", "color": "color", "cone_length_m": "cone length (m)", "cone_price": "cone price", "count": "count", "cover": "cover", "density": "density", "density_max_st_per_cm": "highest density (st/cm)", "density_min_st_per_cm": "lowest density (st/cm)", "factor": "factor", "kind": "kind", "looper": "looper", "name": "name", "needle": "needle", "note": "note", "order_quantity": "order quantity", "parts": "parts", "ratio": "ratio", "ratio_path": "ratio from", "ratio_table": "ratio table", "rows": "rows", "source": "source", "stitch_class": "stitch class", "tables": "tables", "tex": "tex", "thickness": "thickness", "thickness_mm": "thickness (mm)", "unit": "unit", "value": "value", "value_m": "thread per event (m)", "waste_percent": "waste %"},
         "setting_roots": {"format": "Format", "note": "Note", "defaults": "Defaults", "calibration": "Calibration", "coefficients": "Ratio coefficients", "shares": "Thread shares", "tables": "Thread maker's tables", "safety": "Safety-stitch factors", "machines": "Special machines", "events": "Events", "catalog": "Thread catalog", "measured_library": "Measured ratios"},
         "item_fields": {"waste_percent": "waste %", "cone_length_m": "cone length (m)",
                         "tex": "tex (grams per 1,000 m)", "cone_price": "cone price",
@@ -197,6 +198,7 @@ WORDS = {
                           "ratio_table": "Tabla de razones", "count": "Veces por prenda",
                           "order_quantity": "Cantidad de la orden", "waste_percent": "Desperdicio de un hilo nuevo",
                           "cone_length_m": "Largo del cono de un hilo nuevo"},
+        "setting_steps": {"A": "A", "B": "B", "active": "activo", "amann": "Amann", "at4": "a 4 st/cm", "at6": "a 6 st/cm", "basis_st_per_cm": "base (st/cm)", "bobbin": "bobina", "coats": "Coats", "color": "color", "cone_length_m": "largo del cono (m)", "cone_price": "precio del cono", "count": "veces", "cover": "recubrimiento", "density": "densidad", "density_max_st_per_cm": "densidad más alta (st/cm)", "density_min_st_per_cm": "densidad más baja (st/cm)", "factor": "factor", "kind": "tipo", "looper": "looper", "name": "nombre", "needle": "aguja", "note": "nota", "order_quantity": "cantidad de la orden", "parts": "partes", "ratio": "razón", "ratio_path": "razón desde", "ratio_table": "tabla de razones", "rows": "filas", "source": "fuente", "stitch_class": "clase de puntada", "tables": "tablas", "tex": "tex", "thickness": "grosor", "thickness_mm": "grosor (mm)", "unit": "unidad", "value": "valor", "value_m": "hilo por evento (m)", "waste_percent": "% de desperdicio"},
         "setting_roots": {"format": "Formato", "note": "Nota", "defaults": "Valores por defecto", "calibration": "Calibración", "coefficients": "Coeficientes de razón", "shares": "Reparto del hilo", "tables": "Tablas del fabricante de hilo", "safety": "Factores de puntada de seguridad", "machines": "Máquinas especiales", "events": "Eventos", "catalog": "Catálogo de hilos", "measured_library": "Razones medidas"},
         "item_fields": {"waste_percent": "% de desperdicio", "cone_length_m": "largo del cono (m)",
                         "tex": "tex (gramos por 1,000 m)", "cone_price": "precio del cono",
@@ -334,7 +336,7 @@ def setting_label(path: str, results: dict[str, Any], lang: str) -> str:
         return f'{names.get(parts[1], parts[1])}: {x["item_fields"][parts[2]]}'
     # Any other path, such as one typed under "Another setting": its section by name, then each step in words.
     if parts[0] in x["setting_roots"]:
-        steps = [names.get(part, part.replace("_", " ")) for part in parts[1:]]
+        steps = [names.get(part) or x["setting_steps"].get(part) or part.replace("_", " ") for part in parts[1:]]
         return " › ".join([x["setting_roots"][parts[0]], *steps])
     return path
 
@@ -343,7 +345,8 @@ def settings_table(saved: dict[str, Any], results: dict[str, Any], lang: str, wi
     x = WORDS[lang]
     # A one-run change is listed once, on its own line with the default it replaced, not again among the differences.
     one_run = {str(c.get("path", "")) for c in saved.get("one_run_changes", [])}
-    defaults = {d["path"]: d["default"] for d in results.get("settings_differences", [])}
+    defaults = {**{d["path"]: d["default"] for d in results.get("settings_differences", [])},
+                **{p: v for p, v in (results.get("one_run_defaults") or {}).items() if v is not None}}
     rows = [[setting_label(d["path"], results, lang), _g(d["default"]), _g(d["used"])]
             for d in results.get("settings_differences", []) if _shown(d["path"], with_costs) and d["path"] not in one_run]
     rows += [[setting_label(str(c.get("path", "")), results, lang), _g(defaults.get(str(c.get("path", "")), "")),
@@ -629,7 +632,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
     appendix = [
         K.Table(x["items_table"], [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"],
                                    x["cones_up"], x["waste"]], item_table(results, units),
-                [40, 24, 28, 26, 18, 20, 14], {1, 2, 3, 4, 5, 6}),
+                [36, 24, 26, 26, 18, 20, 20], {1, 2, 3, 4, 5, 6}),
         K.Table(x["ops_table"], [x["row"], x["operation"], x["class"], x["path"], x["ratio"], x["net_garment"]],
                 operation_table(results, units, lang), [12, 50, 16, 34, 24, 34], {0, 4, 5}),
         K.Table(x["settings_table"], [x["setting"], x["default_value"], x["used"]],

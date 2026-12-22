@@ -403,7 +403,7 @@ def test_each_one_run_change_is_listed_once_by_a_readable_name(server: tuple[str
     rows = exports.settings_table(saved, saved["results"], lang, True)
     labels = [row[0] for row in rows]
     assert len(labels) == len(set(labels)) == 2
-    coefficient = "Ratio coefficients › rows › 301 › A" if lang == "en" else "Coeficientes de razón › rows › 301 › A"
+    coefficient = "Ratio coefficients › rows › 301 › A" if lang == "en" else "Coeficientes de razón › filas › 301 › A"
     assert coefficient in labels and not any(label.startswith(("catalog.", "coefficients.")) for label in labels)
     # Each line keeps the default it replaced beside the value for this run
     needle = next(row for row in rows if row[0] != coefficient)
@@ -434,3 +434,35 @@ def test_a_long_word_is_set_smaller_rather_than_split() -> None:
     pdf.set_font("Sans", "B", size)
     assert size < 8.3 and pdf.get_string_width("Desperdicio") <= 12
     assert word_size(pdf, "Waste %", 40, "B", 8.3) == 8.3
+
+
+def test_a_one_run_change_equal_to_its_default_still_shows_the_default(server: tuple[str, int]) -> None:
+    from app import exports
+    client = Client(server)
+    run = guide_run()
+    run["one_run_changes"] = [{"path": "catalog.needle-example.waste_percent", "value": 15}]
+    status, saved = client.json("POST", "/api/runs", run)
+    assert status == 200
+    [row] = exports.settings_table(saved, saved["results"], "en", True)
+    assert row[1] == "15" and row[2].startswith("15")
+
+
+def test_an_everyday_user_never_sees_a_price_default() -> None:
+    from app.consumption import strip_costs
+    clean = strip_costs({"items": [], "one_run_defaults": {"catalog.needle-example.cone_price": 10,
+                                                           "catalog.needle-example.tex": 27}})
+    assert clean["one_run_defaults"] == {"catalog.needle-example.tex": 27}
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_every_table_sets_its_headings_at_one_size_and_full_size_where_they_fit(lang: str) -> None:
+    from app import exports
+    from app.report_kit import _Pdf, word_size
+    pdf = _Pdf("Page {n}")
+    x = exports.WORDS[lang]
+    # The full tables' headings, at their column widths (in mm of the 180 mm text width).
+    columns = [x["item"], x["per_garment"], x["per_order"], x["weight_order"], x["cones_exact"], x["cones_up"],
+               x["waste"]]
+    widths = [w * pdf.epw / 170 for w in [36, 24, 26, 26, 18, 20, 20]]
+    sizes = [word_size(pdf, c, w - 2 - 2 * pdf.c_margin, "B", 8.3) for c, w in zip(columns, widths, strict=True)]
+    assert sizes == [8.3] * len(sizes)

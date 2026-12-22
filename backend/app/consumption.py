@@ -148,6 +148,19 @@ def event_estimate_m(a: float, b: float, path_mm: float, t_mm: float, stitches: 
     return (a * path_mm + b * t_mm * stitches) / 1000
 
 
+def setting_at(settings: dict[str, Any], path: str) -> Any:
+    """The value at a dot path, a list's item named by its id; None where the path does not exist."""
+    node: Any = settings
+    for part in path.split("."):
+        if isinstance(node, list):
+            node = next((item for item in node if isinstance(item, dict) and item.get("id") == part), None)
+        elif isinstance(node, dict):
+            node = node.get(part)
+        else:
+            return None
+    return node
+
+
 def apply_one_run_changes(settings: dict[str, Any], changes: list[dict[str, Any]]) -> dict[str, Any]:
     """A copy of the settings with each one-run change applied. A path that does not exist is refused.
 
@@ -773,6 +786,9 @@ def strip_costs(results: dict[str, Any]) -> dict[str, Any]:
                                          if not any(key in d["path"] for key in COST_KEYS)]
     if "one_run_changes" in clean:
         clean["one_run_changes"] = strip_cost_changes(clean["one_run_changes"])
+    if "one_run_defaults" in clean:
+        clean["one_run_defaults"] = {p: v for p, v in clean["one_run_defaults"].items()
+                                     if not any(key in p for key in COST_KEYS)}
     return clean
 
 

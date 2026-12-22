@@ -815,6 +815,8 @@ class _Draw:
             # so it wraps between words, never inside one ("Desperdicio %", not "Desperd / icio %").
             sizes = [word_size(pdf, str(text), wd - 2 * pad - 2 * pdf.c_margin, style, size)
                      for text, wd in zip(row, widths, strict=True)]
+            if header:  # the headings share one size, so none stands out smaller than its neighbours
+                sizes = [min(sizes)] * len(sizes)
             wrapped = [lines_of(text, wd, style, s) for text, wd, s in zip(row, widths, sizes, strict=True)]
             h = max(len(x) for x in wrapped) * line_h + 2 * pad
             if pdf.get_y() + h > pdf.h - pdf.b_margin:
