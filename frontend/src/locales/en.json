@@ -105,7 +105,8 @@
       "remove": "Remove change {n}",
       "setting": "Setting",
       "pick": "Pick a setting",
-      "other": "Another setting, by its path"
+      "other": "Another setting, by its path",
+      "field": "Which value"
     },
     "title": "The style's operations",
     "legend": "Only the seam length is needed (marked *). A blank field takes the default shown in grey, and the result lists it.",
@@ -313,7 +314,7 @@
   "sample": {
     "order": "Denim test seams",
     "product": "Denim jeans, sample style",
-    "description": "Made-up product for the sample: over-edge and safety-stitch seams on denim",
+    "description": "Made-up sample: over-edge and safety stitches on denim",
     "rows": {
       "503": "Over-edge, 2 threads",
       "504": "Over-edge, 3 threads",

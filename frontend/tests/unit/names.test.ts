@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeName, className, defaultName, pathName, settingOptions } from '@/lib/names'
+import { changeName, className, defaultName, pathName, settingTargets, targetOf } from '@/lib/names'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
 
@@ -22,18 +22,23 @@ describe('plain names for codes', () => {
     expect(pathName('event', t, te)).toBe('event')
   })
 
-  it('lists the settings a one-run change can name, by plain name, with prices only for those who see them', () => {
+  it('lists the settings a one-run change can name in two short steps, with prices only for those who see them', () => {
     const settings = {
       defaults: { waste_percent: { value: 15, unit: '%' }, count: { value: 1 } },
       catalog: [{ id: 'needle-example', name: 'Example needle thread' }],
       events: [{ id: 'button', name: 'Button' }],
     }
-    const options = settingOptions(settings, t, te, false)
-    expect(options).toContainEqual({ value: 'defaults.waste_percent.value', label: 'Waste on a new thread item (%)' })
-    expect(options).toContainEqual({ value: 'catalog.needle-example.waste_percent', label: 'Example needle thread: waste %' })
-    expect(options).toContainEqual({ value: 'events.button.value_m', label: 'Button: thread per event (m)' })
-    expect(options.some(o => o.value.endsWith('cone_price'))).toBe(false)
-    expect(settingOptions(settings, t, te, true).some(o => o.value === 'catalog.needle-example.cone_price')).toBe(true)
+    const targets = settingTargets(settings, t, te, false)
+    expect(targets).toContainEqual({ value: 'defaults.waste_percent.value', label: 'Waste on a new thread item (%)', fields: [] })
+    const needle = targets.find(o => o.value === 'catalog.needle-example')!
+    expect(needle.label).toBe('Example needle thread')
+    expect(needle.fields).toContainEqual({ value: 'catalog.needle-example.waste_percent', label: 'waste %' })
+    expect(needle.fields.some(f => f.value.endsWith('cone_price'))).toBe(false)
+    expect(targets.find(o => o.value === 'events.button')!.fields).toEqual([{ value: 'events.button.value_m', label: 'thread per event (m)' }])
+    const priced = settingTargets(settings, t, te, true).find(o => o.value === 'catalog.needle-example')!
+    expect(priced.fields.some(f => f.value === 'catalog.needle-example.cone_price')).toBe(true)
+    expect(targetOf('catalog.needle-example.tex')).toBe('catalog.needle-example')
+    expect(targetOf('defaults.count.value')).toBe('defaults.count.value')
   })
 
   it('names a default in words with its unit, and an unknown key readably', () => {

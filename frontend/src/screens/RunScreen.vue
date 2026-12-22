@@ -31,7 +31,7 @@ import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
-import { className, pathName, settingOptions } from '@/lib/names'
+import { className, pathName, settingTargets, targetOf } from '@/lib/names'
 import { entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -345,17 +345,36 @@ function addChange() {
 // A one-run change names its setting from a list of plain names; a setting the list does not hold (a table value,
 // say) is still reachable by its path, under "Another setting".
 const OTHER = '__other'
-const oneRunOptions = computed(() => settingOptions(props.settings, t, te, props.canChangeForOneRun))
+// Picked in two steps: the default, thread item or event by name, then (for an item or event) which of its values.
+const oneRunTargets = computed(() => settingTargets(props.settings, t, te, props.canChangeForOneRun))
+const targetFor = (path: string) => oneRunTargets.value.find(o => o.value === targetOf(path))
+const listed = (path: string) => {
+  const target = targetFor(path)
+  return Boolean(target && (target.fields.length ? target.fields.some(f => f.value === path) : target.value === path))
+}
 function pickOf(change: { path: string, other?: boolean }) {
   if (change.other)
     return OTHER
-  if (!change.path || oneRunOptions.value.some(o => o.value === change.path))
-    return change.path
+  if (!change.path || listed(change.path))
+    return targetOf(change.path)
   return OTHER
+}
+function fieldsOf(change: { path: string, other?: boolean }) {
+  return change.other ? [] : (targetFor(change.path)?.fields ?? [])
 }
 function pick(change: { path: string, other?: boolean }, value: string) {
   change.other = value === OTHER
-  change.path = value === OTHER ? (oneRunOptions.value.some(o => o.value === change.path) ? '' : change.path) : value
+  if (value === OTHER) {
+    change.path = listed(change.path) ? '' : change.path
+  }
+  else {
+    const fields = oneRunTargets.value.find(o => o.value === value)?.fields ?? []
+    change.path = fields.length ? (fields.find(f => f.value === change.path)?.value ?? fields[0]!.value) : value
+  }
+  edited()
+}
+function pickField(change: { path: string }, value: string) {
+  change.path = value
   edited()
 }
 
@@ -664,9 +683,9 @@ function pasteMessage(row: Line, key: string) {
               <label for="run-product">{{ t('run.product') }}</label>
               <input id="run-product" v-model="product" maxlength="120" :placeholder="t('run.productHint')" @input="edited">
             </div>
-            <div class="f">
+            <div class="f wide">
               <label for="run-description">{{ t('run.description') }}</label>
-              <input id="run-description" v-model="description" maxlength="240" :placeholder="t('run.descriptionHint')" @input="edited">
+              <textarea id="run-description" v-model="description" maxlength="240" rows="2" :placeholder="t('run.descriptionHint')" @input="edited" />
             </div>
           </div>
           <div class="fields two">
@@ -689,13 +708,19 @@ function pasteMessage(row: Line, key: string) {
                 <label :for="`one-pick-${index}`">{{ t('run.oneRun.setting') }}</label>
                 <select :id="`one-pick-${index}`" :value="pickOf(change)" @change="pick(change, ($event.target as HTMLSelectElement).value)">
                   <option value="" disabled>{{ t('run.oneRun.pick') }}</option>
-                  <option v-for="o in oneRunOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  <option v-for="o in oneRunTargets" :key="o.value" :value="o.value">{{ o.label }}</option>
                   <option :value="OTHER">{{ t('run.oneRun.other') }}</option>
+                </select>
+              </div>
+              <div v-if="fieldsOf(change).length" class="f">
+                <label :for="`one-field-${index}`">{{ t('run.oneRun.field') }}</label>
+                <select :id="`one-field-${index}`" :value="change.path" @change="pickField(change, ($event.target as HTMLSelectElement).value)">
+                  <option v-for="o in fieldsOf(change)" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
               </div>
               <div v-if="pickOf(change) === OTHER" class="f">
                 <label :for="`one-path-${index}`">{{ t('run.oneRun.path') }}</label>
-                <input :id="`one-path-${index}`" v-model="change.path" placeholder="catalog.needle-example.waste_percent" @input="edited">
+                <input :id="`one-path-${index}`" v-model="change.path" placeholder="defaults.count.value" @input="edited">
               </div>
               <div class="f">
                 <label :for="`one-value-${index}`">{{ t('run.oneRun.value') }}</label>
@@ -757,6 +782,9 @@ function pasteMessage(row: Line, key: string) {
 .f.wide { grid-column: 1 / -1; }
 .f label { font-size: 14px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 4px; line-height: 1.3; }
 .f label i { color: var(--warning); font-style: normal; margin-left: 2px; }
+.f textarea { width: 100%; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 8px 10px; font: inherit; font-size: 16px; color: var(--foreground); min-width: 0; resize: vertical; }
+.f textarea::placeholder { color: var(--subtle-foreground); }
+.f textarea:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-color: var(--ring); }
 .f input, .f select { width: 100%; height: 42px; border: 1px solid var(--input); border-radius: 9px; background: var(--card); padding: 0 10px; font-size: 16px; color: var(--foreground); min-width: 0; }
 .f input[inputmode="decimal"] { text-align: right; }
 .f input::placeholder { color: var(--subtle-foreground); }

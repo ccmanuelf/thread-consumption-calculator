@@ -105,7 +105,8 @@
       "remove": "Quitar el cambio {n}",
       "setting": "Ajuste",
       "pick": "Elija un ajuste",
-      "other": "Otro ajuste, por su ruta"
+      "other": "Otro ajuste, por su ruta",
+      "field": "Qué valor"
     },
     "title": "Las operaciones del estilo",
     "legend": "Solo hace falta el largo de la costura (marcado con *). Un campo vacío toma el valor por defecto que se ve en gris, y el resultado lo lista.",
@@ -313,7 +314,7 @@
   "sample": {
     "order": "Costuras de prueba en mezclilla",
     "product": "Pantalón de mezclilla, estilo de muestra",
-    "description": "Producto inventado para la muestra: costuras de sobrehilado y puntada de seguridad en mezclilla",
+    "description": "Muestra inventada: sobrehilado y puntada de seguridad en mezclilla",
     "rows": {
       "503": "Sobrehilado, 2 hilos",
       "504": "Sobrehilado, 3 hilos",

@@ -25,22 +25,30 @@ export interface SettingOption { value: string, label: string }
 const ITEM_FIELDS = ['waste_percent', 'cone_length_m', 'tex'] as const
 const PRICE_FIELD = 'cone_price'
 
-// The settings a one-run change can name, each by its plain name: the defaults, then each thread item's waste %, cone
-// length and tex (and its cone price for those who see prices), then each event's thread per event.
-export function settingOptions(settings: SettingsLike, t: T, te: Te, showsPrices: boolean): SettingOption[] {
-  const options: SettingOption[] = []
+export interface SettingTarget { value: string, label: string, fields: SettingOption[] }
+
+// The same settings in two steps, so no choice is too long for a phone: a default, a thread item or an event by its
+// name; then, for a thread item or an event, which of its values (waste %, cone length, tex, thread per event).
+export function settingTargets(settings: SettingsLike, t: T, te: Te, showsPrices: boolean): SettingTarget[] {
+  const targets: SettingTarget[] = []
   for (const [key, entry] of Object.entries(settings.defaults ?? {})) {
     if (entry && typeof entry === 'object' && 'value' in entry)
-      options.push({ value: `defaults.${key}.value`, label: defaultName(key, entry.unit, t, te) })
+      targets.push({ value: `defaults.${key}.value`, label: defaultName(key, entry.unit, t, te), fields: [] })
   }
+  const itemFields = showsPrices ? [...ITEM_FIELDS, PRICE_FIELD] : [...ITEM_FIELDS]
   for (const item of settings.catalog ?? []) {
-    const fields = showsPrices ? [...ITEM_FIELDS, PRICE_FIELD] : ITEM_FIELDS
-    for (const field of fields)
-      options.push({ value: `catalog.${item.id}.${field}`, label: t('names.itemField', { item: item.name, field: t(`names.item.${field}`) }) })
+    targets.push({ value: `catalog.${item.id}`, label: String(item.name ?? item.id), fields: itemFields.map(field =>
+      ({ value: `catalog.${item.id}.${field}`, label: t(`names.item.${field}`) })) })
   }
   for (const event of settings.events ?? [])
-    options.push({ value: `events.${event.id}.value_m`, label: t('names.itemField', { item: event.name, field: t('names.event.value_m') }) })
-  return options
+    targets.push({ value: `events.${event.id}`, label: String(event.name ?? event.id), fields: [{ value: `events.${event.id}.value_m`, label: t('names.event.value_m') }] })
+  return targets
+}
+
+/** Which target of a two-step pick a path belongs to: a thread item's or event's first two parts, else the path. */
+export function targetOf(path: string) {
+  const parts = path.split('.')
+  return (parts[0] === 'catalog' || parts[0] === 'events') && parts.length === 3 ? `${parts[0]}.${parts[1]}` : path
 }
 
 // A default's label in plain words, with its unit in the reader's language when it has one; an unknown key still

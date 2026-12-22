@@ -466,7 +466,9 @@ test('a one-run change names its setting from a list in plain words', async ({ p
   await expect(page.getByTestId('answer-value')).toHaveText('0.997')
   const oneRun = page.getByTestId('one-run')
   await oneRun.getByRole('button', { name: 'Add a change' }).click()
-  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Example needle thread: waste %' })
+  // Two short steps: the thread item by its name, then which of its values
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Example needle thread' })
+  await oneRun.getByLabel('Which value', { exact: true }).selectOption({ label: 'waste %' })
   await expect(oneRun.getByLabel('Setting path')).toHaveCount(0)
   await oneRun.getByLabel('Value for this run').fill('20')
   // 9.2210 m ÷ 1.15 × 1.20 = 9.6219 m of needle thread; × 27 tex ÷ 1000 = 0.260 g.
@@ -477,4 +479,17 @@ test('a one-run change names its setting from a list in plain words', async ({ p
   // A setting the list does not hold is still reachable by its path
   await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Another setting, by its path' })
   await expect(oneRun.getByLabel('Setting path')).toBeVisible()
+})
+
+test('a one-run stitch class goes as text and is taken', async ({ page }) => {
+  await open(page)
+  await startEmpty(page)
+  await field(row(page, 1), 'length').fill('10')
+  await expect(page.getByTestId('answer-value')).toBeVisible()
+  const oneRun = page.getByTestId('one-run')
+  await oneRun.getByRole('button', { name: 'Add a change' }).click()
+  await oneRun.getByLabel('Setting', { exact: true }).selectOption({ label: 'Stitch class (ISO 4915)' })
+  await oneRun.getByLabel('Value for this run').fill('401')
+  await expect(page.getByTestId('one-run-changes')).toContainText('Stitch class: 401')
+  await expect(page.getByTestId('problems')).toHaveCount(0)
 })
