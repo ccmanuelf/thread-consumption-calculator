@@ -12,11 +12,12 @@ from typing import Any, Literal
 from urllib.parse import SplitResult, urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import auth, exports, mathview
+from app import auth, display, exports, mathview, words
 from app.consumption import (RunError, apply_one_run_changes, calculate, differences, setting_at, strip_cost_changes,
                              strip_costs)
 from app.settings_check import check_settings, strip_setting_costs
@@ -76,6 +77,9 @@ class MeasuredRequest(Strict):
     shares: dict[Literal["needle", "looper", "cover"], float]
     weighed: bool = False
     note: str = Field(default="", max_length=300)
+    # The saved result and row the ratio comes from: the library entry's note names them, in any reader's language.
+    from_result: int | None = None
+    from_row: int | None = None
 
 
 class NewUser(Strict):
@@ -115,6 +119,27 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                "Content-Security-Policy": SECURITY_HEADERS["Content-Security-Policy"].format(scripts=scripts)}
     if run_mode not in ("solo", "team"):
         raise ValueError("The mode is solo or team")
+
+    @app.exception_handler(HTTPException)
+    async def in_their_language(request: Request, error: HTTPException) -> JSONResponse:
+        """A refusal names its problem in the page's language (its Accept-Language header); English otherwise."""
+        lang = words.language(request.headers.get("accept-language"))
+        detail = error.detail
+        if isinstance(detail, list):
+            detail = [words.problem(str(p), lang) for p in detail]
+        elif isinstance(detail, str):
+            detail = words.problem(detail, lang)
+        return JSONResponse({"detail": detail}, status_code=error.status_code, headers=error.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def shape_in_their_language(request: Request, error: RequestValidationError) -> JSONResponse:
+        """A request whose shape the API refuses (the page never sends one): each field named, in the page's
+        language; English keeps the validator's own words."""
+        lang = words.language(request.headers.get("accept-language"))
+        detail = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "") if lang == "en" else
+                   f"{'.'.join(str(p) for p in e.get('loc', ())[1:]) or 'petición'}: valor no válido",
+                   "type": e.get("type", "")} for e in error.errors()]
+        return JSONResponse({"detail": detail}, status_code=422)
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Any) -> Response:
@@ -156,7 +181,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         """A result as this person may see it, with the math behind every number in their language and units."""
         shown = saved if user.sees_costs else {**saved, "results": strip_costs(saved["results"]),
                                                "one_run_changes": strip_cost_changes(saved["one_run_changes"])}
-        return {**shown, "math": mathview.steps(shown["results"], lang, units, user.sees_costs)}
+        # The stored text (a row's given name, warnings, notes, shipped names) in the reader's language; every figure
+        # as stored (display.py). The math reads the same words.
+        read = display.localized(shown["results"], shown.get("inputs"), lang)
+        return {**shown, "results": read, "math": mathview.steps(read, lang, units, user.sees_costs)}
 
     def calculated(body: "RunRequest", user: auth.Who) -> tuple[int, dict[str, Any]]:
         """One run's results with the settings it used; nothing is saved here."""
@@ -179,7 +207,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             raise HTTPException(422, error.problems) from error
         # The result lists every value that differs from the seed defaults (conventions note 1.1, section 4),
         # and the one-run changes on their own, so a reader sees what this run used.
-        results["settings_differences"] = differences(store.seed(), used)
+        # The defaults are the settings this store started from (its first version), so an older store lists only
+        # what someone changed, not what a later seed file changed.
+        results["settings_differences"] = differences(store.first_settings(), used)
         results["one_run_changes"] = body.one_run_changes
         # The name of each thread item and event a changed setting names, so the result reads by name, not by id,
         # whether or not the run used it.
@@ -188,9 +218,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                  if p.split(".")[0] in ("catalog", "events") and "." in p}
         results["setting_names"] = {entry["id"]: entry["name"] for key in ("catalog", "events")
                                     for entry in used.get(key, []) if entry.get("id") in named}
-        # The default each one-run change replaced, so the report shows it even where the change equals it.
-        seed = store.seed()
-        results["one_run_defaults"] = {str(c.get("path", "")): setting_at(seed, str(c.get("path", "")))
+        # The value each one-run change replaced (the saved settings' own), so the report shows it even where the
+        # change equals it.
+        results["one_run_defaults"] = {str(c.get("path", "")): setting_at(settings, str(c.get("path", "")))
                                        for c in body.one_run_changes}
         return version, results
 
@@ -243,17 +273,25 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     @app.get("/api/settings")
     def get_settings(user: auth.Who = Depends(who)) -> dict[str, Any]:
         version, body = store.latest_settings()
+        history = store.settings_history()
+        # Each version's note and each approved measurement's note in both languages, so the page switches language
+        # without reloading the settings (and losing a draft): a note the app wrote translated, a typed one as typed.
+        for entry in history:
+            entry["note_shown"] = {lang: words.note_text(entry["note"], lang, entry["note_code"]) for lang in ("en", "es")}
+        notes = {str(m.get("id")): {lang: words.note_text(m.get("note", ""), lang, m.get("note_code"))
+                                    for lang in ("en", "es")}
+                 for m in body.get("measured_library", []) if isinstance(m, dict)}
         return {"version": version, "editable": user.at_least("poweruser"),
                 "settings": body if user.sees_costs else strip_setting_costs(body),
-                "history": store.settings_history()}
+                "history": history, "measured_notes": notes}
 
     @app.put("/api/settings")
     def put_settings(request: SettingsRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
         problems = check_settings(request.settings)
         if problems:
             raise HTTPException(422, problems)
-        version = save_or_409(request.settings, user.username, request.note or "Settings changed",
-                              request.base_version)
+        note = words.stored_note(typed=request.note) if request.note.strip() else words.stored_note("changed")
+        version = save_or_409(request.settings, user.username, note, request.base_version)
         return {"version": version}
 
     @app.post("/api/measured")
@@ -268,15 +306,24 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         number = len(existing) + 1
         while f"measured-{number}" in existing:
             number += 1
+        # The note is the person's own, or one the app writes, kept as its code so it reads in any language.
+        if body.note.strip():
+            coded = None
+        elif body.from_result is not None and body.from_row is not None:
+            coded = {"code": "approved_from", "params": {"result": body.from_result, "row": body.from_row}}
+        else:
+            coded = {"code": "by_weighing" if body.weighed else "measured", "params": {}}
         entry = {"id": f"measured-{number}", "name": body.name, "stitch_class": body.stitch_class,
                  "ratio": body.ratio, "shares": shares,
                  "weighed": body.weighed, "source": "measured",
-                 "note": body.note or ("by weighing" if body.weighed else "measured")}
+                 "note": body.note if coded is None else words.note_english(coded["code"], **coded["params"])}
+        if coded is not None:
+            entry["note_code"] = coded
         settings["measured_library"].append(entry)
         problems = check_settings(settings)
         if problems:
             raise HTTPException(422, problems)
-        version = save_or_409(settings, user.username, f"Measured ratio approved: {body.name}", base)
+        version = save_or_409(settings, user.username, words.stored_note("measured_approved", name=body.name), base)
         return {"version": version, "id": entry["id"]}
 
     # ----- runs and saved results -----
@@ -325,8 +372,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         else:
             make = {"csv": exports.to_csv, "xlsx": exports.to_xlsx, "pdf": exports.to_pdf}[format]
             content = make(saved, units, lang, costs, tz)
-        # Every export but the hand-off file shows every section; only the hand-off file has a purpose.
-        name = f"thread-result-{result_id}-{purpose}.json" if format == "json" else f"thread-result-{result_id}.{format}"
+        # Every export but the hand-off file shows every section; only the hand-off file has a purpose. The file is
+        # named in the reader's language; the hand-off file is English by design (docs/CONVENTIONS.md).
+        stem = "resultado-hilo" if lang == "es" and format != "json" else "thread-result"
+        name = f"{stem}-{result_id}-{purpose}.json" if format == "json" else f"{stem}-{result_id}.{format}"
         return Response(content, media_type=EXPORT_TYPES[format],
                         headers={"Content-Disposition": f'attachment; filename="{name}"'})
 

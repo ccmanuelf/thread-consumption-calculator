@@ -507,3 +507,22 @@ test('the operations table names where each ratio came from in the page language
   for (const word of words)
     expect(spanish).toContain(word.trim())
 })
+
+test('stored settings text and a refused run read in Spanish on the Spanish page', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await page.getByRole('tab', { name: 'Ajustes' }).click()
+  // A shipped event name and note, and the seed version's note, in the page's language; a code picked by its name.
+  await expect(page.getByTestId('events')).toContainText('Botón')
+  await expect(page.getByTestId('events')).toContainText('16 puntadas')
+  await expect(page.getByTestId('history')).toContainText('Archivo inicial')
+  const ratioFrom = page.getByTestId('settings').getByLabel('Razón desde', { exact: true })
+  await expect(ratioFrom).toHaveValue('parametric')
+  await expect(ratioFrom.locator('option:checked')).toHaveText('Calculada de la puntada')
+  await page.getByRole('tab', { name: 'Calcular' }).click()
+  await startEmpty(page)
+  await field(row(page, 1), 'length').fill('10')
+  await page.getByLabel('Cantidad de la orden', { exact: true }).fill('-5')
+  // The backend's refusal comes back in the page's language.
+  await expect(page.getByTestId('problems')).toContainText('Cantidad de la orden debe ser mayor que 0, no -5')
+})

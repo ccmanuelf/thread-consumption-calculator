@@ -29,7 +29,9 @@ describe('plain names for codes', () => {
 
   it('names a ratio path in words, and leaves an unknown one as it is', () => {
     expect(pathName('parametric', t, te)).toBe('Calculated from the stitch')
-    expect(pathName('event', t, te)).toBe('event')
+    // An event row's ratio comes from the event library, and reads so (it showed the bare code before Dec 23).
+    expect(pathName('event', t, te)).toBe('Event library')
+    expect(pathName('other', t, te)).toBe('other')
   })
 
   it('lists the settings a one-run change can name in two short steps, with prices only for those who see them', () => {

@@ -56,7 +56,7 @@
     "stitchClass": "Clase de puntada",
     "lengthUnit": "Unidad del largo de costura",
     "densityUnit": "Unidad de densidad de puntada",
-    "thicknessUnit": "Unidad del grosor de la tela",
+    "thicknessUnit": "Unidad del grosor del material",
     "sampleUnit": "Unidad del largo de la muestra",
     "sewnUnit": "Unidad del largo cosido",
     "ratioPath": "Razón desde",
@@ -75,7 +75,7 @@
       "length": "Largo de costura",
       "count": "Veces por prenda",
       "density": "Densidad de puntada",
-      "thickness": "Grosor de la tela",
+      "thickness": "Grosor del material",
       "ratio": "Razón medida",
       "sample": "Largo de la muestra",
       "needleLength": "Hilo de aguja desenhebrado",
@@ -87,7 +87,8 @@
     "path": {
       "parametric": "Calculada de la puntada",
       "table": "Tabla del fabricante de hilo",
-      "measured": "Medida"
+      "measured": "Medida",
+      "event": "Biblioteca de eventos"
     },
     "method": {
       "label": "Medido por",
@@ -147,7 +148,6 @@
     "differences": "Ajustes distintos de los valores por defecto",
     "approve": "Aprobar esta razón en la biblioteca",
     "approved": "Aprobada. Versión de ajustes {version}.",
-    "approvedNote": "aprobada desde el resultado {id}, fila {row}",
     "export": {
       "pdf": "Reporte PDF",
       "xlsx": "Libro XLSX",
@@ -176,7 +176,8 @@
     },
     "exportTitle": "Exportar el resultado {id}",
     "exportLead": "Reporte PDF y XLSX con el cálculo; CSV; el archivo JSON de entrega no lleva tarifas ni costos",
-    "settingsUsed": "Lo que cambió este cálculo"
+    "settingsUsed": "Lo que cambió este cálculo",
+    "mathMissing": "El cálculo detrás de cada número no quedó registrado para este resultado: se guardó antes de que la app lo escribiera. Sus cifras se muestran como se guardaron."
   },
   "saved": {
     "none": "Aún no hay resultados guardados. Cada cálculo se guarda aquí.",
@@ -218,7 +219,8 @@
       "perEvent": "Hilo por evento (m)",
       "needle": "% aguja",
       "bobbin": "% bobina",
-      "note": "Nota"
+      "note": "Nota",
+      "id": "Código"
     },
     "default": {
       "stitch_class": "Clase de puntada",
@@ -230,7 +232,9 @@
       "order_quantity": "Cantidad de la orden",
       "waste_percent": "Desperdicio de un hilo nuevo",
       "cone_length_m": "Largo del cono de un hilo nuevo"
-    }
+    },
+    "newItem": "Hilo {n}",
+    "bySeed": "el archivo inicial"
   },
   "accounts": {
     "username": "Usuario",
@@ -321,7 +325,8 @@
       "514": "Sobrehilado, 4 hilos",
       "516": "Puntada de seguridad, 5 hilos"
     },
-    "source": "Basada en un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, y comparada con otros ejemplos publicados."
+    "source": "Basada en un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, y comparada con otros ejemplos publicados.",
+    "noItem": "Este catálogo no tiene el hilo de poliéster hilado de 63.5 tex del estudio, así que las filas toman los primeros hilos del catálogo (primero {item}) y las cifras no son las del estudio."
   },
   "guideHint": {
     "sample": "Esta es una orden de muestra de un estudio publicado. Cambie cualquier valor para hacerla suya, o presione Empezar mi propia orden.",
@@ -403,7 +408,7 @@
       "cone_length_m": "largo del cono (m)",
       "cone_price": "precio del cono",
       "count": "veces",
-      "cover": "recubrimiento",
+      "cover": "cubierta",
       "density": "densidad",
       "density_max_st_per_cm": "densidad más alta (st/cm)",
       "density_min_st_per_cm": "densidad más baja (st/cm)",

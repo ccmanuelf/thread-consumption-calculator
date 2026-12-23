@@ -32,7 +32,7 @@ const n = (v: number, d: number) => shown(v, d, language.value)
           {{ t('items.exact', { exact: n(line.cones_exact, 3) }) }}
         </p>
         <p class="detail num">
-          {{ t('items.perGarment', { length: n(perGarment(line, units).length, 2), unit: perGarment(line, units).lengthUnit }) }}
+          {{ t('items.perGarment', { length: n(perGarment(line, units).length, 4), unit: perGarment(line, units).lengthUnit }) }}
           · {{ t('items.perOrder', { length: n(perOrder(line, units).length, 2), lengthUnit: perOrder(line, units).lengthUnit, weight: n(perOrder(line, units).weight, 4), unit: perOrder(line, units).weightUnit }) }}
         </p>
       </li>

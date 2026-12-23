@@ -23,12 +23,36 @@ export function perOrder(line: ItemLine, units: Units) {
     : { length: line.per_order_m, lengthUnit: 'm', weight: line.per_order_g, weightUnit: 'g' }
 }
 
-// Numbers are shown with a fixed number of decimals in the reader's language; nothing is rounded before this.
+// Numbers are shown with a fixed number of decimals in the reader's language; nothing is rounded before this. The
+// value is read to 15 significant digits and halves round up, as the backend's reports and a spreadsheet round
+// (backend/app/words.py), so 22.985 shows 22.99 on every surface.
 export function shown(value: number, decimals: number, lang: string) {
+  // A figure an older result did not record reads so, never as NaN or a made-up zero.
+  if (typeof value !== 'number' || Number.isNaN(value))
+    return lang === 'es' ? 'no registrado' : 'not recorded'
   return new Intl.NumberFormat(lang === 'es' ? 'es-MX' : 'en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  }).format(value)
+  }).format(Number.isFinite(value) ? Number(value.toPrecision(15)) : value)
+}
+
+/** A value rounded to its decimals by the same rule as `shown`. */
+export function rounded(value: number, decimals: number) {
+  return Number(shown(value, decimals, 'en').replace(/,/g, ''))
+}
+
+/** Parts of a total, shown so they add up to the total as shown: each part rounded, and the units in the last decimal
+ * the rounded parts miss go one each to the parts whose rounding moved them furthest the other way (largest
+ * remainder, ties to the earlier part), the reports' rule (backend words.shown_parts). Only what is shown changes. */
+export function shownParts(total: number, parts: number[], decimals: number) {
+  const step = 10 ** -decimals
+  const out = parts.map(p => rounded(p, decimals))
+  const missing = Math.round((rounded(total, decimals) - out.reduce((a, b) => a + b, 0)) / step)
+  const sign = missing > 0 ? 1 : -1
+  const order = parts.map((_, k) => k).sort((a, b) => ((parts[b]! - out[b]!) - (parts[a]! - out[a]!)) * sign || a - b)
+  for (const k of order.slice(0, Math.abs(missing)))
+    out[k] = Number((out[k]! + sign * step).toFixed(decimals))
+  return out
 }
 
 // The units a new operation starts with.

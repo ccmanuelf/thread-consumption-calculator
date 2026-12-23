@@ -50,7 +50,7 @@ def test_the_pdf_opens_on_a_cover_of_one_line_per_answer_each_linking_to_its_sec
         assert any(line.startswith(f"Section {n}, page ") for line in cover)
     assert cover.index("Thread per garment (BOM)") < cover.index("Cones to buy") < cover.index("Thread cost")
     assert "Example needle thread: 0.249 g; Example looper thread: 0.748 g" in cover
-    assert any("Example needle thread: 3 (exact 2.21)" in line for line in cover)
+    assert any("Example needle thread: 3 (exact 2.213)" in line for line in cover)
     # A default ratio path reads in words, as on the page
     defaults = lines[lines.index("Filled with defaults"):lines.index("Filled with defaults") + 12]
     assert "calculated from the stitch" in defaults and "parametric" not in defaults
@@ -107,8 +107,9 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
     # The bill of materials under the answers, live on the same named cells as the sections
     bom = [row for row in summary.iter_rows(values_only=True) if row[0] in ("Example needle thread",
                                                                             "Example looper thread")]
-    assert [row[2:5] for row in bom] == [("=item_tex_i1", "=garment_g_i1", "=garment_m_i1"),
-                                         ("=item_tex_i2", "=garment_g_i2", "=garment_m_i2")]
+    # Each item's weight is the answer's own (the math's shown step), so the lines add up to the total as shown.
+    assert [row[2:5] for row in bom] == [("=item_tex_i1", "=weight_shown_i1", "=garment_m_i1"),
+                                         ("=item_tex_i2", "=weight_shown_i2", "=garment_m_i2")]
     for code in ("quantity", "s_mm_r1", "garment_m_i1", "garment_g_i1", "total_garment_weight", "total_garment",
                  "cones_up_i2", "total_cost_cones"):
         assert code in book.defined_names, code
@@ -359,7 +360,7 @@ def test_text_that_cannot_fit_at_all_comes_back_as_an_ellipsis() -> None:
 
 
 @pytest.mark.parametrize("lang, label", [("en", "Spun polyester thread, 63.5 tex: waste %"),
-                                         ("es", "Spun polyester thread, 63.5 tex: % de desperdicio")])
+                                         ("es", "Hilo de poliéster hilado, 63.5 tex: % de desperdicio")])
 def test_a_changed_setting_reads_by_name_even_for_a_thread_the_run_did_not_use(server: tuple[str, int], lang: str,
                                                                                label: str) -> None:
     client = Client(server)
@@ -508,7 +509,7 @@ def test_the_number_helper_keeps_its_places_unless_they_would_hide_the_figure() 
 def test_the_spanish_csv_names_paths_and_sources_in_spanish(saved) -> None:
     client, result = saved
     rows = export(client, result["id"], "csv", lang="es").decode("utf-8-sig").splitlines()
-    items = rows[rows.index(next(r for r in rows if r.startswith("Hilo,"))) + 1]
+    items = rows[rows.index(next(r for r in rows if r.startswith("Artículo,"))) + 1]
     assert items.endswith(",ingresado")
     assert any(r.startswith("1,Seam 514,514,calculada de la puntada,") for r in rows)
     assert not any("parametric" in r or r.endswith(",entered") for r in rows)

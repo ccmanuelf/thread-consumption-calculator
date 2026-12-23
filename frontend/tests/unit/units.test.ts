@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemLine } from '@/api'
-import { entryUnits, lengthOf, METERS_PER_YARD, perGarment, perOrder, shown } from '@/lib/units'
+import { entryUnits, lengthOf, METERS_PER_YARD, perGarment, perOrder, rounded, shown, shownParts } from '@/lib/units'
 
 const line = {
   per_garment_m: 9.144,
@@ -36,5 +36,26 @@ describe('units', () => {
   it('a new operation starts in inches and SPI, or in centimeters and stitches per cm', () => {
     expect(entryUnits('us')).toEqual({ length: 'in', density: 'SPI', thickness: 'in' })
     expect(entryUnits('metric')).toEqual({ length: 'cm', density: 'st/cm', thickness: 'mm' })
+  })
+})
+
+describe('one rounding rule on every surface', () => {
+  it('rounds halves up on the decimal value, as the reports and a spreadsheet do', () => {
+    expect(shown(22.985, 2, 'en')).toBe('22.99')
+    expect(shown(0.125, 2, 'en')).toBe('0.13')
+    expect(shown(1.005, 2, 'en')).toBe('1.01')
+    // The value read to 15 significant digits, as the backend's words.rounded: a float's tail beyond them is not read.
+    expect(shown(0.10349999999999998, 3, 'en')).toBe('0.104')
+    expect(rounded(2.675, 2)).toBe(2.68)
+  })
+  it('shows parts so they add up to the total as shown, by largest remainder', () => {
+    const parts = [0.249449, 0.747551]
+    const total = parts[0]! + parts[1]!
+    expect(shown(total, 3, 'en')).toBe('0.997')
+    expect(shownParts(total, parts, 3)).toEqual([0.249, 0.748])
+    // Three parts that each round up pass the total by one unit: the one rounding moved furthest gives it back (a tie
+    // goes to the earlier part), as the backend's words.shown_parts does.
+    expect(shownParts(0.0156 + 0.0156 + 0.0158, [0.0156, 0.0156, 0.0158], 2)).toEqual([0.01, 0.02, 0.02])
+    expect(shownParts(1.5, [1.5], 0)).toEqual([2])
   })
 })

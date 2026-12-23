@@ -126,7 +126,7 @@ def test_every_group_and_name_sits_in_parentheses():
     assert mathview.as_text(p["formula"]) == (
         "Thread per seam length, row 1 = ((Coefficient A, class 301, row 1) + ((Coefficient B, class 301, row 1) × "
         "((Material thickness, row 1 (mm)) ÷ (Stitch length, row 1 (mm)))))")
-    assert mathview.as_text(p["values"]) == "= ((1.9) + ((1.8) × ((1.00076) ÷ (2.116667)))) = 2.75104"
+    assert mathview.as_text(p["values"]) == "= ((1.9) + ((1.8) × ((1.00076) ÷ (2.116667)))) = 2.751"
 
 
 def test_costs_stay_out_for_everyday_users():

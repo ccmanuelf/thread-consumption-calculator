@@ -16,6 +16,8 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
+from app import words
+
 SEED_FILE = Path(__file__).resolve().parent / "seed_settings.json"
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "thread.sqlite"
 
@@ -86,6 +88,47 @@ class StaleSettings(Exception):
         self.latest = latest
 
 
+# Lists and tables a configurator edits: an older store's entries are never added to or taken out of them. Within an
+# entry both have, a key a later version added gets its shipped value.
+EDITED_LISTS = ("catalog", "events", "machines", "measured_library")
+EDITED_TABLES = ("rows", "tables", "safety")
+# Shipped notes a later version reworded, by list and entry id: a store saved before still holds the old wording, which
+# reads in today's, so the page and reports can write it in either language. A note someone wrote is never here, so
+# it stays as written unless it repeats a retired wording word for word.
+RETIRED_NOTES = {("catalog", "needle-example"): ["example item; replace with your own"],
+                 ("catalog", "looper-example"): ["example item; replace with your own"]}
+
+
+def upgraded(stored: dict[str, Any], seed: dict[str, Any]) -> dict[str, Any]:
+    """An older settings version as today's code reads it: a setting or an entry key a later version added gets the
+    shipped value, and a retired shipped note today's wording. No value that is there is changed, no list or table
+    entry is added or removed, and nothing is written back: the stored version stays as it was saved."""
+    out = json.loads(json.dumps(stored))
+
+    def grow(node: Any, shipped: Any, key: str = "") -> None:
+        if not isinstance(node, dict) or not isinstance(shipped, dict):
+            return
+        for k, v in shipped.items():
+            if k not in node:
+                if key not in EDITED_TABLES:
+                    node[k] = json.loads(json.dumps(v))
+                continue
+            if isinstance(node[k], dict):
+                grow(node[k], v, k)
+            elif isinstance(node[k], list) and k in EDITED_LISTS and isinstance(v, list):
+                by_id = {e.get("id"): e for e in v if isinstance(e, dict)}
+                for entry in node[k]:
+                    if isinstance(entry, dict) and entry.get("id") in by_id:
+                        for field, value in by_id[entry["id"]].items():
+                            entry.setdefault(field, json.loads(json.dumps(value)))
+                        old = RETIRED_NOTES.get((k, entry["id"]), [])
+                        if entry.get("note") in old:
+                            entry["note"] = by_id[entry["id"]].get("note", entry["note"])
+
+    grow(out, seed)
+    return out
+
+
 class Store:
     def __init__(self, url: str | None = None):
         self._settings_lock = threading.Lock()
@@ -99,7 +142,8 @@ class Store:
         with self.session() as db:
             if db.scalar(select(SettingsVersion.id).limit(1)) is None:
                 seed = json.loads(SEED_FILE.read_text())
-                db.add(SettingsVersion(created_at=now(), created_by="seed", note="Seed file", body=json.dumps(seed)))
+                db.add(SettingsVersion(created_at=now(), created_by="seed", note=words.stored_note("seed"),
+                                       body=json.dumps(seed)))
                 db.commit()
 
     # ----- settings -----
@@ -109,14 +153,17 @@ class Store:
         return json.loads(SEED_FILE.read_text())
 
     def latest_settings(self) -> tuple[int, dict[str, Any]]:
+        """The latest settings version, as today's code reads it (upgraded, below); the stored version is unchanged."""
         with self.session() as db:
             row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id.desc()).limit(1)).one()
-            return row.id, json.loads(row.body)
+            return row.id, upgraded(json.loads(row.body), self.seed())
 
-    def settings_version(self, version: int) -> dict[str, Any] | None:
+    def first_settings(self) -> dict[str, Any]:
+        """The settings this store started from (its first version, the seed it was made with), upgraded the same way:
+        the defaults a run's settings are compared with, so an older store lists only what someone changed."""
         with self.session() as db:
-            row = db.get(SettingsVersion, version)
-            return None if row is None else json.loads(row.body)
+            row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id).limit(1)).one()
+            return upgraded(json.loads(row.body), self.seed())
 
     def save_settings(self, body: dict[str, Any], who: str, note: str, base_version: int) -> int:
         """Saves a new settings version made from base_version. If another version was saved since, nothing is
@@ -133,8 +180,13 @@ class Store:
     def settings_history(self) -> list[dict[str, Any]]:
         with self.session() as db:
             rows = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id.desc())).all()
-            return [{"version": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
-                     "note": r.note} for r in rows]
+            out = []
+            for r in rows:
+                text, coded = words.read_note(r.note)
+                out.append({"version": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
+                            "note": text, "note_code": coded,
+                            "by_seed": r.created_by == "seed" and bool(coded) and coded["code"] == "seed"})
+            return out
 
     # ----- results -----
 

@@ -8,7 +8,7 @@ import { motionAllowed } from '@/composables/useMotion'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { reveal } from '@/lib/folds'
-import { shown } from '@/lib/units'
+import { shown, shownParts } from '@/lib/units'
 
 // The answer card (rule 11): the thread one garment takes by weight, all items together, leads, as the BOM figure
 // (thread spec decision 1); under it, one BOM line per thread item, then the order's weight. Cones to buy stay in the
@@ -33,11 +33,17 @@ const value = computed(() => {
   const total = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_garment_lb : line.per_garment_g), 0)
   return shown(total, places.value, language.value)
 })
-const lines = computed(() => (r.value?.items ?? []).map(line => ({
-  item: line.item,
-  name: line.color ? `${line.name} (${line.color})` : line.name,
-  weight: shown(us.value ? line.per_garment_lb : line.per_garment_g, places.value, language.value),
-})))
+// Each thread item's line is shown so the lines add up to the total as shown (shownParts, the reports' rule).
+const lines = computed(() => {
+  const items = r.value?.items ?? []
+  const weights = items.map(line => (us.value ? line.per_garment_lb : line.per_garment_g))
+  const parts = shownParts(weights.reduce((a, b) => a + b, 0), weights, places.value)
+  return items.map((line, k) => ({
+    item: line.item,
+    name: line.color ? `${line.name} (${line.color})` : line.name,
+    weight: shown(parts[k]!, places.value, language.value),
+  }))
+})
 // The order's weight reads in three significant figures, never fewer places than pounds' 2 or grams' 0 and never more
 // than the per-garment figure: 2.64 lb or 1,197 g for an order, 0.00220 lb or 3.46 g for one garment.
 function orderPlaces(weight: number) {

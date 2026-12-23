@@ -16,10 +16,12 @@ import { useFolds } from '@/lib/folds'
 import { changeName, className, pathName, sourceName } from '@/lib/names'
 import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
 
-// Under the answer: the inputs that took a default, the math behind every number (rule 16), any warning, the full
-// tables, what this run changed, and, once saved, the exports. The math and the two full tables start folded, each
-// behind its own button, so the answer leads; the inputs that took a default, every warning and what this run changed
-// always show. The operations table opens by itself when it holds a ratio waiting for this person to approve it.
+// Under the answer: the inputs that took a default, the math behind every number (rule 16), then the full tables in
+// the report's order (docs/SETTLED.md, Dec 23): the thread items, the rows they come from, the warnings, what this run
+// changed; once saved, the exports. The math and the two full tables start folded, each behind its own button, so the
+// answer leads; the inputs that took a default, every warning and what this run changed always show. The operations
+// table opens by itself when it holds a ratio waiting for this person to approve it. Stored text (a row's given name,
+// warnings, notes, shipped names) arrives in the page's language from the backend (display.py); figures as stored.
 const props = withDefaults(defineProps<{ view: SavedResult, mathId: string, canApprove: boolean, withExports?: boolean }>(), { withExports: true })
 const emit = defineEmits<{ approved: [] }>()
 const { t, te } = useI18n()
@@ -49,10 +51,17 @@ function plain(value: unknown) {
     : String(value)
 }
 function valueText(entry: ValueUsed) {
+  if (entry.shown !== undefined)
+    return entry.shown
   if (typeof entry.value === 'object' && entry.value !== null)
     return Object.entries(entry.value).map(([k, v]) => `${k} ${plain(v)}`).join(', ')
   return plain(entry.value)
 }
+// A saved result that does not hold what its math is written from (saved before the math view): said, not hidden.
+const mathMissing = computed(() => props.view.id !== null && !props.view.math?.length)
+// The place each figure shows at, as the answer and every report: a garment's weight in five decimals of a pound or
+// three of a gram.
+const weightPlaces = computed(() => (units.value === 'us' ? 5 : 3))
 
 // Every input that took a default, with the value it took, so a default is never mistaken for a typed value.
 const defaults = computed(() => {
@@ -96,7 +105,8 @@ async function approve(op: OperationResult) {
       ratio: op.ratio ?? 0,
       shares: shares ?? {},
       weighed: op.weighed,
-      note: t('result.approvedNote', { id: props.view.id, row: op.row }),
+      from_result: props.view.id ?? 0,
+      from_row: op.row,
     })
     toast.success(t('result.approved', { version: answer.version }))
     approved.value.push(op.row)
@@ -139,15 +149,7 @@ async function approve(op: OperationResult) {
         </MathStep>
       </div>
     </section>
-
-    <section v-if="results.warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="warnings">
-      <div class="ph">
-        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
-      </div>
-      <ul class="wl">
-        <li v-for="(w, i) in results.warnings" :key="i">{{ t('result.warningRow', { row: w.row, name: w.name }) }} {{ w.flag }}</li>
-      </ul>
-    </section>
+    <p v-else-if="mathMissing" class="panel muted" data-testid="math-missing">{{ t('result.mathMissing') }}</p>
 
     <section :id="ids.items" class="panel" :class="{ folded: !fold[ids.items] }" aria-labelledby="items-table-heading" data-testid="items-section">
       <div class="ph">
@@ -181,7 +183,7 @@ async function approve(op: OperationResult) {
               <td class="r num">{{ num(line.waste_percent, 1) }}%</td>
               <td class="r num" data-col="per-garment">
                 {{ num(perGarment(line, units).length, 4) }} {{ perGarment(line, units).lengthUnit }}
-                · {{ num(perGarment(line, units).weight, 4) }} {{ perGarment(line, units).weightUnit }}
+                · {{ num(perGarment(line, units).weight, weightPlaces) }} {{ perGarment(line, units).weightUnit }}
               </td>
               <td class="r num" data-col="per-order">
                 {{ num(perOrder(line, units).length, 2) }} {{ perOrder(line, units).lengthUnit }}
@@ -244,7 +246,7 @@ async function approve(op: OperationResult) {
                     <summary>{{ t('result.trace') }}</summary>
                     <ul class="vals">
                       <li v-for="entry in op.values" :key="entry.name">
-                        {{ entry.name }}: {{ valueText(entry) }} {{ entry.unit }} · {{ sourceName(entry.source, t, te) }}<template v-if="entry.table"> · {{ entry.table }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
+                        {{ entry.label ?? entry.name }}: {{ valueText(entry) }} {{ entry.unit_shown ?? entry.unit }} · {{ sourceName(entry.source, t, te) }}<template v-if="entry.table"> · {{ entry.table }}</template><template v-if="entry.note"> · {{ entry.note }}</template>
                       </li>
                     </ul>
                   </details>
@@ -259,6 +261,15 @@ async function approve(op: OperationResult) {
       </div>
     </section>
 
+    <section v-if="results.warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="warnings">
+      <div class="ph">
+        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
+      </div>
+      <ul class="wl">
+        <li v-for="(w, i) in results.warnings" :key="i">{{ t('result.warningRow', { row: w.row, name: w.name }) }} {{ w.flag }}</li>
+      </ul>
+    </section>
+
     <section v-if="results.one_run_changes?.length || results.settings_differences?.length" class="panel" aria-labelledby="changed-heading">
       <div class="ph">
         <h3 id="changed-heading" class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('result.settingsUsed') }}</h3>
@@ -266,13 +277,13 @@ async function approve(op: OperationResult) {
       <div v-if="results.one_run_changes?.length" data-testid="one-run-changes">
         <h4>{{ t('result.oneRunChanges') }}</h4>
         <ul class="wl">
-          <li v-for="change in results.one_run_changes" :key="change.path">{{ changeName(change.path, itemNames, t, te) }}: {{ change.value }}</li>
+          <li v-for="(change, k) in results.one_run_changes" :key="change.path">{{ changeName(change.path, itemNames, t, te) }}: {{ results.shown?.one_run[k] ?? change.value }}</li>
         </ul>
       </div>
       <div v-if="results.settings_differences?.length" data-testid="differences">
         <h4>{{ t('result.differences') }}</h4>
         <ul class="wl">
-          <li v-for="d in results.settings_differences" :key="d.path">{{ changeName(d.path, itemNames, t, te) }}: {{ JSON.stringify(d.default) }} → {{ JSON.stringify(d.used) }}</li>
+          <li v-for="(d, k) in results.settings_differences" :key="d.path">{{ changeName(d.path, itemNames, t, te) }}: {{ results.shown?.differences[k]?.default ?? plain(d.default) }} → {{ results.shown?.differences[k]?.used ?? plain(d.used) }}</li>
         </ul>
       </div>
     </section>

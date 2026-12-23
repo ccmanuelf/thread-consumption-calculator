@@ -34,7 +34,8 @@ export interface SettingTarget { value: string, label: string, fields: SettingOp
 
 // The same settings in two steps, so no choice is too long for a phone: a default, a thread item or an event by its
 // name; then, for a thread item or an event, which of its values (waste %, cone length, tex, thread per event).
-export function settingTargets(settings: SettingsLike, t: T, te: Te, showsPrices: boolean): SettingTarget[] {
+export function settingTargets(settings: SettingsLike, t: T, te: Te, showsPrices: boolean,
+  named: (text: unknown) => string = text => String(text)): SettingTarget[] {
   const targets: SettingTarget[] = []
   for (const [key, entry] of Object.entries(settings.defaults ?? {})) {
     if (entry && typeof entry === 'object' && 'value' in entry)
@@ -42,11 +43,11 @@ export function settingTargets(settings: SettingsLike, t: T, te: Te, showsPrices
   }
   const itemFields = showsPrices ? [...ITEM_FIELDS, PRICE_FIELD] : [...ITEM_FIELDS]
   for (const item of settings.catalog ?? []) {
-    targets.push({ value: `catalog.${item.id}`, label: String(item.name ?? item.id), fields: itemFields.map(field =>
+    targets.push({ value: `catalog.${item.id}`, label: named(item.name ?? item.id), fields: itemFields.map(field =>
       ({ value: `catalog.${item.id}.${field}`, label: t(`names.item.${field}`) })) })
   }
   for (const event of settings.events ?? [])
-    targets.push({ value: `events.${event.id}`, label: String(event.name ?? event.id), fields: [{ value: `events.${event.id}.value_m`, label: t('names.event.value_m') }] })
+    targets.push({ value: `events.${event.id}`, label: named(event.name ?? event.id), fields: [{ value: `events.${event.id}.value_m`, label: t('names.event.value_m') }] })
   return targets
 }
 

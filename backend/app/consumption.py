@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app import shared_thread_math as sm
+from app.words import flag_code
 
 POSITIONS = ("needle", "looper", "cover")
 SAFETY_CLASSES = ("515", "516")
@@ -725,14 +726,18 @@ class Calculator:
 
         net_total = sum(op.net_m for op in ops)
         per_garment_total = sum(line["per_garment_m"] for line in items_out)
-        warnings = [{"row": op.row, "name": op.name, "flag": flag} for op in ops for flag in op.flags]
+        # Each warning keeps its code and parameters beside its English sentence, so a later reader writes it in their
+        # own language (words.py); the sentence stays for the hand-off file, which is English by design.
+        warnings = [{"row": op.row, "name": op.name, "flag": flag, **(flag_code(flag) or {})}
+                    for op in ops for flag in op.flags]
         return {
             "order": {"name": order_name.strip(), **about, "quantity": quantity,
                       "quantity_source": "default" if quantity_raw is None else "entered", "unit": "garments"},
             "operations": [
                 {"row": op.row, "name": op.name, "kind": op.kind, "stitch_class": op.stitch_class, "path": op.path,
                  "ratio": op.ratio, "net_m": op.net_m, "positions": op.positions, "items": op.items,
-                 "weighed": op.weighed, "values": op.values, "flags": op.flags, "trace": op.trace,
+                 "weighed": op.weighed, "values": op.values, "flags": op.flags,
+                 "flag_codes": [flag_code(flag) for flag in op.flags], "trace": op.trace,
                  "basis": op.basis}
                 for op in ops
             ],
@@ -751,11 +756,18 @@ def calculate(inputs: dict[str, Any], settings: dict[str, Any]) -> dict[str, Any
 COST_KEYS = ("cone_price",)
 
 
+# Words, not values: a reworded note or a renamed entry changes no figure, so it is never listed as a difference.
+LABEL_KEYS = ("note", "name")
+
+
 def differences(default: Any, used: Any, path: str = "") -> list[dict[str, Any]]:
-    """Every single value in the settings used that differs from the seed defaults, by dot path (list items by id)."""
+    """Every single value in the settings used that differs from the defaults the store started from, by dot path
+    (list items by id). Notes and names are words, not values, and are left out."""
     found: list[dict[str, Any]] = []
     if isinstance(default, dict) and isinstance(used, dict):
         for key in sorted(set(default) | set(used), key=str):
+            if key in LABEL_KEYS:
+                continue
             found += differences(default.get(key), used.get(key), f"{path}.{key}" if path else str(key))
     elif isinstance(default, list) and isinstance(used, list) and all(
             isinstance(x, dict) and "id" in x for x in default + used):

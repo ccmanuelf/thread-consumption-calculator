@@ -228,9 +228,11 @@ export const SAMPLE_ITEM = 'spun-polyester-63'
  * left blank, so they take the defaults and the result says so. */
 export const SAMPLE_CLASSES = ['503', '504', '514', '516'] as const
 
+// On a catalog that no longer holds the sample's thread item, the sample keeps the rows' own first items (the ones a
+// new row takes) and says so (`itemMissing`); the item is never added to the catalog.
 export function sampleOrder(make: (kind: Row['kind']) => Row, catalogIds: string[],
   words: { order: string, row: (stitchClass: string) => string, product?: string, description?: string }):
-  { name: string, quantity: string, rows: Row[], about: About } {
+  { name: string, quantity: string, rows: Row[], about: About, itemMissing: boolean } {
   const item = catalogIds.includes(SAMPLE_ITEM) ? SAMPLE_ITEM : ''
   const rows = SAMPLE_CLASSES.map((stitchClass) => {
     const name = words.row(stitchClass)
@@ -240,7 +242,7 @@ export function sampleOrder(make: (kind: Row['kind']) => Row, catalogIds: string
       Object.assign(row, { needleItem: item, looperItem: item })
     return row
   })
-  return { name: words.order, quantity: '', rows, about: { product: words.product ?? '', description: words.description ?? '' } }
+  return { name: words.order, quantity: '', rows, about: { product: words.product ?? '', description: words.description ?? '' }, itemMissing: !item }
 }
 
 /** The one input a seam cannot run without: its length. Every other field falls back to a default the result names. */
