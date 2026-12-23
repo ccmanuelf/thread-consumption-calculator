@@ -576,3 +576,20 @@ def test_an_exact_cone_count_too_small_for_its_places_never_reads_as_zero(server
     for c in cells:
         places = len(c.number_format.split(".")[1]) if "." in c.number_format else 0
         assert round(exact * 10 ** places) >= 100, (c.coordinate, c.number_format)
+
+
+def test_a_per_order_weight_too_small_for_its_places_never_reads_as_zero_in_the_workbook(server: tuple[str, int]) -> None:
+    """The workbook's full thread-item table shows each item's per-order weight in its fourth column at four places;
+    one too small for them (here the tiny item's pounds) shows in three significant figures, not 0.0000."""
+    client = Client(server)
+    status, result = client.json("POST", "/api/runs", tiny_item_run())
+    assert status == 200
+    exact = result["results"]["items"][1]["per_order_lb"]
+    assert 0 < exact < 0.00005
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", units="us")))
+    sheet = next(ws for ws in book.worksheets if ws.cell(1, 4).value == "Weight per order (lb)")
+    cell = sheet.cell(3, 4)
+    assert cell.value in ("=order_lb_i2", exact)
+    places = len(cell.number_format.split(".")[1]) if "." in cell.number_format else 0
+    assert round(exact * 10 ** places) >= 100, cell.number_format
+    assert sheet.cell(2, 4).number_format == "#,##0.0000"  # a figure that reads at four places keeps them

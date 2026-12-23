@@ -13,7 +13,7 @@ import { className, defaultName, pathName, sourceName } from '@/lib/names'
 import { numberOf } from '@/lib/operations'
 import { personName, shippedName } from '@/lib/shipped'
 
-const props = defineProps<{ answer: SettingsAnswer }>()
+const props = defineProps<{ answer: SettingsAnswer, solo: boolean }>()
 const emit = defineEmits<{ saved: [] }>()
 
 const { t, te } = useI18n()
@@ -64,7 +64,7 @@ function choicesFor(key: string, value: unknown) {
 }
 // A version's note in the page's language (the backend sends both); the version the store started from is by the seed file.
 const noteOf = (entry: SettingsAnswer['history'][number]) => entry.note_shown?.[language.value as 'en' | 'es'] ?? entry.note
-const byOf = (entry: SettingsAnswer['history'][number]) => (entry.by_seed ? t('settings.bySeed') : personName(entry.created_by, language.value))
+const byOf = (entry: SettingsAnswer['history'][number]) => (entry.by_seed ? t('settings.bySeed') : personName(entry.created_by, language.value, props.solo))
 const measuredNote = (entry: { id?: unknown, note?: unknown }) =>
   props.answer.measured_notes?.[String(entry.id)]?.[language.value as 'en' | 'es'] ?? named(entry.note)
 

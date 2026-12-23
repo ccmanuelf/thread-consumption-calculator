@@ -35,11 +35,12 @@ export function sampleText(text: unknown, lang: string): string {
   return lang === 'es' ? (SAMPLE[value] ?? value) : value
 }
 
-// Who saved a result or a settings version: the solo user by the app's own words, a person by their name (the backend's
-// words.person).
+// Who saved a result or a settings version: in solo mode the app's own solo user by the app's own words; a person by
+// their name, as typed (in team mode an account may be named "Solo user", and reads as named). The backend's
+// words.person.
 export const SOLO_USER = en.app.soloUser
 
-export function personName(name: unknown, lang: string): string {
+export function personName(name: unknown, lang: string, solo: boolean): string {
   const value = name === null || name === undefined ? '' : String(name)
-  return lang === 'es' && value === SOLO_USER ? esPage.app.soloUser : value
+  return solo && lang === 'es' && value === SOLO_USER ? esPage.app.soloUser : value
 }

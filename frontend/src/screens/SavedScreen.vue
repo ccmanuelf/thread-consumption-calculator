@@ -15,7 +15,7 @@ import { shown } from '@/lib/units'
 
 // Saved results: the list, and one result opened as the Run screen shows it, read again in the reader's language
 // and units. A saved result is never edited.
-defineProps<{ canApprove: boolean }>()
+defineProps<{ canApprove: boolean, solo: boolean }>()
 const emit = defineEmits<{ approved: [] }>()
 
 const { t } = useI18n()
@@ -63,7 +63,7 @@ defineExpose({ refresh })
                 <td class="r">{{ row.id }}</td>
                 <td>{{ sampleText(row.order.name, language) }}</td>
                 <td class="r num">{{ shown(row.order.quantity, 0, language) }}</td>
-                <td class="wide">{{ personName(row.created_by, language) }}</td>
+                <td class="wide">{{ personName(row.created_by, language, solo) }}</td>
                 <td class="wide">{{ new Date(row.created_at).toLocaleString(language) }}</td>
                 <td class="r wide">{{ row.settings_version }}</td>
                 <td>
@@ -80,7 +80,7 @@ defineExpose({ refresh })
     <CalcLayout v-if="open" data-testid="saved-result">
       <template #answer>
         <ThreadAnswer :view="open" :empty="''" math-id="saved-math">
-          <p class="meta">{{ t('result.meta', { id: open.id, name: open.results.order.name, version: open.settings_version, by: personName(open.created_by, language), at: new Date(open.created_at ?? '').toLocaleString(language) }) }}</p>
+          <p class="meta">{{ t('result.meta', { id: open.id, name: open.results.order.name, version: open.settings_version, by: personName(open.created_by, language, solo), at: new Date(open.created_at ?? '').toLocaleString(language) }) }}</p>
         </ThreadAnswer>
       </template>
       <template #side>

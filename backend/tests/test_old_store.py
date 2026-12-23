@@ -7,6 +7,7 @@ import csv
 import http.client
 import io
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -201,8 +202,8 @@ def test_a_result_the_previous_version_saved_lists_only_the_changes_someone_made
     five changes nobody made (two cone prices the seed later filled in, two reworded notes, a seed thread item the
     store never had). Read today, on screen and in every export, a result lists only what someone changed (here the
     one-run waste %, on the second result); the stored list is not changed."""
-    server, store, (plain_run, changed_run) = dec22
-    assert [len(r["results"]["settings_differences"]) for r in DEC22["saved_results"]] == [5, 6]
+    server, store, (plain_run, changed_run, _) = dec22
+    assert [len(r["results"]["settings_differences"]) for r in DEC22["saved_results"]] == [5, 6, 5]
     _, _, raw = call(server, "GET", f"/api/runs/{plain_run}?lang={lang}&units=metric", lang=lang)
     assert json.loads(raw)["results"]["settings_differences"] == []
     _, _, raw = call(server, "GET", f"/api/runs/{changed_run}?lang={lang}&units=metric", lang=lang)
@@ -230,7 +231,7 @@ def test_a_result_the_previous_version_saved_lists_only_the_changes_someone_made
 def test_a_result_the_previous_version_saved_reads_in_spanish(dec22):
     """Its unnamed rows, its event, its thread items and the solo user read in Spanish on the Spanish page and in the
     Spanish exports; the change list names the event by its Spanish name."""
-    server, _, (_, changed_run) = dec22
+    server, _, (_, changed_run, _) = dec22
     _, _, raw = call(server, "GET", f"/api/runs/{changed_run}?lang=es&units=metric", lang="es")
     results = json.loads(raw)["results"]
     assert [op["name"] for op in results["operations"]] == ["Operación 1", "Botón", "Operación 3"]
@@ -241,3 +242,43 @@ def test_a_result_the_previous_version_saved_reads_in_spanish(dec22):
     for text in (csv_body.decode("utf-8-sig"), pdf_text(pdf_body)):
         assert "Usuario del modo solo" in text and "Solo user" not in text
         assert "Operation" not in text and "Button" not in text
+
+
+def _export_text(server, result_id, fmt, lang):
+    _, _, body = call(server, "GET", f"/api/runs/{result_id}/export?format={fmt}&lang={lang}&units=us")
+    if fmt == "csv":
+        return body.decode("utf-8-sig")
+    if fmt == "pdf":
+        return pdf_text(body)
+    book = load_workbook(io.BytesIO(body))
+    return "\n".join(" | ".join(str(c.value) for c in row if c.value is not None) for ws in book
+                     for row in ws.iter_rows())
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_real_change_on_a_later_settings_version_reads_from_the_store_first_value(dec22, lang):
+    """The third result ran on settings version 2, where someone set the needle thread's cone price to 12; the store's
+    first version left it blank. The previous version stored that change as from its seed's 10 ("10 -> 12"). Read today
+    it is kept, and reads from the store's first value, blank, on screen and in CSV, PDF and XLSX; the stored result is
+    not changed."""
+    server, store, (_, _, on_version_2) = dec22
+    record = DEC22["saved_results"][2]
+    assert record["settings_version"] == 2
+    stored = {d["path"]: d for d in record["results"]["settings_differences"]}
+    assert (stored["catalog.needle-example.cone_price"]["default"], stored["catalog.needle-example.cone_price"]["used"]) \
+        == (10, 12)
+    _, _, raw = call(server, "GET", f"/api/runs/{on_version_2}?lang={lang}&units=us", lang=lang)
+    results = json.loads(raw)["results"]
+    assert results["settings_differences"] == [{"path": "catalog.needle-example.cone_price", "default": None,
+                                                "used": 12}]
+    blank = {"en": "blank", "es": "vacío"}[lang]
+    assert results["shown"]["differences"] == [{"default": blank, "used": "12"}]
+    label = {"en": "Example needle thread: cone price", "es": "Hilo de aguja de ejemplo: precio del cono"}[lang]
+    for fmt in ("csv", "pdf", "xlsx"):
+        # The change list's row: the setting, then its default and the value used (a CSV row, a PDF table's cells, a
+        # sheet row), read as its cells in order.
+        cells = [c.strip() for c in re.split(r"[\n,|]", _export_text(server, on_version_2, fmt, lang)) if c.strip()]
+        rows = [cells[k + 1:k + 3] for k, c in enumerate(cells) if c == label]
+        assert rows == [[blank, "12"]], (fmt, rows)
+    with store.session() as s:
+        assert json.loads(s.get(SavedResult, on_version_2).results) == record["results"]

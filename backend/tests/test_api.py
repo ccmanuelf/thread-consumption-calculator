@@ -467,3 +467,31 @@ def test_signing_out_ends_the_session(team_server: tuple[str, int]) -> None:
     reader.cookie = kept
     status, _ = reader.json("GET", "/api/runs")
     assert status == 401
+
+
+def test_an_account_named_like_the_solo_user_reads_as_named_in_team_mode(team_server: tuple[str, int]) -> None:
+    """Only the app's own solo user, in solo mode, reads by the app's Spanish words ("Usuario del modo solo"); in team
+    mode an account a person named "Solo user" reads as named on the Spanish exports."""
+    admin = signed_in(team_server, "admin")
+    status, _ = admin.json("POST", "/api/users", {"username": "Solo user", "password": "solo-password-1",
+                                                  "role": "creator"})
+    assert status == 200
+    named = Client(team_server)
+    named.json("POST", "/api/session", {"username": "Solo user", "password": "solo-password-1"})
+    status, saved = named.json("POST", "/api/runs", seam_run())
+    assert status == 200 and saved["created_by"] == "Solo user"
+    _, _, body = named.call("GET", f"/api/runs/{saved['id']}/export?format=csv&lang=es")
+    _, _, pdf = named.call("GET", f"/api/runs/{saved['id']}/export?format=pdf&lang=es")
+    for text in (body.decode("utf-8-sig"), pdf_text(pdf)):
+        assert "Solo user" in text and "Usuario del modo solo" not in text
+
+
+def test_the_solo_user_reads_in_spanish_in_solo_mode(server: tuple[str, int]) -> None:
+    client = Client(server)
+    _, saved = client.json("POST", "/api/runs", seam_run())
+    _, _, body = client.call("GET", f"/api/runs/{saved['id']}/export?format=csv&lang=es")
+    _, _, pdf = client.call("GET", f"/api/runs/{saved['id']}/export?format=pdf&lang=es")
+    for text in (body.decode("utf-8-sig"), pdf_text(pdf)):
+        assert "Usuario del modo solo" in text and "Solo user" not in text
+    _, _, handoff = client.call("GET", f"/api/runs/{saved['id']}/export?format=json&lang=es")
+    assert "Usuario del modo solo" not in handoff.decode()

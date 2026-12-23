@@ -102,9 +102,10 @@ SOLO_USER = "Solo user"
 PEOPLE_ES = {SOLO_USER: "Usuario del modo solo"}
 
 
-def person(name: Any, lang: str) -> Any:
-    """Who saved something, in the reader's language: the solo user by the app's own words, a person by their name."""
-    return PEOPLE_ES.get(name, name) if lang == "es" and isinstance(name, str) else name
+def person(name: Any, lang: str, solo: bool) -> Any:
+    """Who saved something, in the reader's language: in solo mode the app's own solo user by the app's own words; a
+    person by their name, as typed (in team mode an account may be named "Solo user", and reads as named)."""
+    return PEOPLE_ES.get(name, name) if solo and lang == "es" and isinstance(name, str) else name
 
 
 # The roles, as the page names them in Spanish (frontend/src/locales/es.json › calc.role).
@@ -504,6 +505,9 @@ def translate_problem(text: str, lang: str) -> tuple[str, bool]:
                 params[key], good = POSITIONS_ES.get(value, value), value in POSITIONS_ES
             elif key == "role":  # a role's code, by the page's name for it
                 params[key], good = ROLES_ES.get(value, value), value in ROLES_ES
+            elif key == "roles":  # a list of role codes, each by the page's name for it
+                codes = value.split(", ")
+                params[key], good = ", ".join(ROLES_ES.get(c, c) for c in codes), all(c in ROLES_ES for c in codes)
             elif key == "sub":
                 params[key], good = translate_problem(value, lang)
             else:

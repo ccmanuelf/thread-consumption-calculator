@@ -52,3 +52,41 @@ describe('a saved result on the Spanish page', () => {
     expect(cells).not.toContain('0.000')
   })
 })
+
+describe('a per-order weight too small for its four places', () => {
+  it('reads in three significant figures in the full item table and on the item tile, never as 0.0000', async () => {
+    const { default: ItemsPanel } = await import('@/components/thread/ItemsPanel.vue')
+    const { units } = await import('@/composables/useUnits')
+    units.value = 'us'
+    const tiny = { ...view(), results: { ...view().results, items: [{ ...line, per_order_lb: 0.0000312 }] } } as SavedResult
+    const host = document.createElement('div')
+    document.body.append(host)
+    createApp({ render: () => h('div', [h(ResultDetails, { view: tiny, mathId: 'm', canApprove: false, withExports: false }),
+      h(ItemsPanel, { view: tiny })]) }).use(i18n).mount(host)
+    await nextTick()
+    const table = host.querySelector('tr[data-item="needle-example"] td[data-col="per-order"]')?.textContent ?? ''
+    const tile = host.querySelector('li[data-item="needle-example"]')?.textContent ?? ''
+    for (const text of [table, tile]) {
+      expect(text).toContain('0.0000312 lb')
+      expect(text).not.toContain('0.0000 lb')
+    }
+  })
+})
+
+describe('an item line on the answer tile too small for its places', () => {
+  it('reads in three significant figures, as the PDF\'s item line, while the other lines keep their places', async () => {
+    const { default: ThreadAnswer } = await import('@/components/thread/ThreadAnswer.vue')
+    const { units } = await import('@/composables/useUnits')
+    units.value = 'us'
+    const big = { ...line, item: 'big', name: 'Big', per_garment_lb: 0.01234 }
+    const tiny = { ...line, item: 'tiny', name: 'Tiny', per_garment_lb: 0.0000021 }
+    const answer = { ...view(), results: { ...view().results, items: [big, tiny] } } as SavedResult
+    const host = document.createElement('div')
+    document.body.append(host)
+    createApp({ render: () => h(ThreadAnswer, { view: answer, empty: '' }) }).use(i18n).mount(host)
+    await nextTick()
+    const lines = Object.fromEntries([...host.querySelectorAll('[data-testid="bom-lines"] li')].map(li =>
+      [li.getAttribute('data-item'), li.querySelector('b')?.textContent]))
+    expect(lines).toEqual({ big: '0.01234', tiny: '0.00000210' })
+  })
+})

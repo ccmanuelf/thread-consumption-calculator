@@ -462,7 +462,7 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
             (x["product"], product or ("" if description else x["not_named"])), (x["description"], description),
             (x["quantity"], f"{_g(order['quantity'])} {x['garments']}" if "quantity" in order else x["not_recorded"]),
             (x["settings"], str(saved["settings_version"])),
-            (x["by"], words.person(saved["created_by"], lang)), (x["at"], local_time(saved["created_at"], tz))]
+            (x["by"], saved["created_by"]), (x["at"], local_time(saved["created_at"], tz))]
 
 
 def to_csv(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: str | None = None) -> bytes:
@@ -737,7 +737,7 @@ def pdf_report(saved: dict[str, Any], lang: str, units: str, with_costs: bool,
                   [52, 26, 26, 34, 34], {2, 3, 4})
 
     at = local_time(saved["created_at"], tz)
-    meta = x["meta"].format(result=order["name"], by=words.person(saved["created_by"], lang), at=at, version=saved["settings_version"],
+    meta = x["meta"].format(result=order["name"], by=saved["created_by"], at=at, version=saved["settings_version"],
                             units=x["units_metric"] if units == "metric" else x["units_us"])
     if not order["name"]:
         meta = meta.removeprefix(" · ")  # a blank order name leaves no stray separator

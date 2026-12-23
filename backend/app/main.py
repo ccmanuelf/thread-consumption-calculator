@@ -380,6 +380,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                user: auth.Who = Depends(who)) -> Response:
         saved = find(result_id)
         costs = user.sees_costs
+        if format != "json":  # who saved it, as the page names them (the hand-off file is English by design)
+            saved["created_by"] = words.person(saved["created_by"], lang, run_mode == "solo")
         if format == "json":
             content = json.dumps(exports.to_handoff(saved, purpose, units), indent=2).encode()
         else:

@@ -1,5 +1,5 @@
 {
- "_about": "A store commit f208382 (Dec 22) made on the Dec 16 store's settings (dec16_store.json): its settings version as stored, and two results that commit's own server saved through POST /api/runs (one with a change for that run alone). That commit listed a result's settings that differ against the seed file it shipped, so each lists changes nobody made.",
+ "_about": "A store commit f208382 (Dec 22) made on the Dec 16 store's settings (dec16_store.json): its settings versions as stored, and three results that commit's own server saved through POST /api/runs (the second with a change for that run alone; the third on settings version 2, which that server saved through PUT /api/settings with one real change, the needle thread's cone price set to 12). That commit listed a result's settings that differ against the seed file it shipped, so each lists changes nobody made, and the third reads its real change as from the seed's 10, not the store's blank.",
  "settings_versions": [
   {
    "created_by": "seed",
@@ -572,6 +572,595 @@
       "waste_percent": 15,
       "cone_length_m": 5000,
       "cone_price": null,
+      "source": "entered",
+      "note": "example item; replace with your own"
+     },
+     {
+      "id": "looper-example",
+      "name": "Example looper thread",
+      "tex": 18,
+      "color": "White",
+      "waste_percent": 15,
+      "cone_length_m": 5000,
+      "cone_price": null,
+      "source": "entered",
+      "note": "example item; replace with your own"
+     }
+    ],
+    "measured_library": []
+   }
+  },
+  {
+   "created_by": "Solo user",
+   "note": "Needle cone price",
+   "body": {
+    "format": "thread-consumption-settings",
+    "note": "Placeholder seed. Every value here is a published figure or a placeholder; your own values live in the settings store, which is never committed.",
+    "defaults": {
+     "stitch_class": {
+      "value": "301",
+      "unit": "ISO 4915",
+      "source": "default"
+     },
+     "density": {
+      "value": 12,
+      "unit": "SPI",
+      "source": "default"
+     },
+     "thickness": {
+      "value": 0.0394,
+      "unit": "in",
+      "source": "default",
+      "note": "1 mm, the calibration thickness"
+     },
+     "ratio_path": {
+      "value": "parametric",
+      "unit": "",
+      "source": "default"
+     },
+     "ratio_table": {
+      "value": "coats",
+      "unit": "",
+      "source": "default"
+     },
+     "count": {
+      "value": 1,
+      "unit": "per garment",
+      "source": "default"
+     },
+     "order_quantity": {
+      "value": 1,
+      "unit": "garments",
+      "source": "default"
+     },
+     "waste_percent": {
+      "value": 15,
+      "unit": "%",
+      "source": "default",
+      "note": "used for a new catalog item"
+     },
+     "cone_length_m": {
+      "value": 5000,
+      "unit": "m",
+      "source": "default",
+      "note": "5,468.07 yd; used for a new catalog item"
+     }
+    },
+    "calibration": {
+     "density_min_st_per_cm": {
+      "value": 4,
+      "unit": "st/cm",
+      "source": "table",
+      "note": "10.16 SPI"
+     },
+     "density_max_st_per_cm": {
+      "value": 6,
+      "unit": "st/cm",
+      "source": "table",
+      "note": "15.24 SPI"
+     },
+     "thickness_mm": {
+      "value": 1,
+      "unit": "mm",
+      "source": "table",
+      "note": "0.0394 in"
+     }
+    },
+    "coefficients": {
+     "name": "AMANN fit",
+     "source": "table",
+     "note": "R = A + B × t / s, fitted to AMANN's published totals at 1 mm",
+     "rows": {
+      "101": {
+       "A": 2.0,
+       "B": 2.8,
+       "note": "reference page fit"
+      },
+      "103": {
+       "A": 4.01,
+       "B": 2.8,
+       "note": "AMANN at 2 and 3 st/cm"
+      },
+      "301": {
+       "A": 1.9,
+       "B": 1.8
+      },
+      "401": {
+       "A": 3.8,
+       "B": 3.35
+      },
+      "406": {
+       "A": 5.99,
+       "B": 17.15
+      },
+      "407": {
+       "A": 8.52,
+       "B": 21.05
+      },
+      "503": {
+       "A": 2.28,
+       "B": 25.05
+      },
+      "504": {
+       "A": 3.39,
+       "B": 25.6
+      },
+      "512": {
+       "A": 4.52,
+       "B": 30.15
+      },
+      "514": {
+       "A": 4.35,
+       "B": 36.3
+      },
+      "602": {
+       "A": 5.72,
+       "B": 24.5
+      },
+      "605": {
+       "A": 7.88,
+       "B": 34.1
+      },
+      "607": {
+       "A": 10.26,
+       "B": 42.3
+      }
+     }
+    },
+    "shares": {
+     "active": {
+      "value": "amann",
+      "unit": "",
+      "source": "default"
+     },
+     "tables": {
+      "amann": {
+       "name": "AMANN",
+       "kind": "interpolated",
+       "source": "table",
+       "note": "needle / looper / cover % at 4 and 6 st/cm, interpolated in between",
+       "rows": {
+        "101": {
+         "at4": [
+          100,
+          0,
+          0
+         ],
+         "at6": [
+          100,
+          0,
+          0
+         ]
+        },
+        "103": {
+         "at4": [
+          100,
+          0,
+          0
+         ],
+         "at6": [
+          100,
+          0,
+          0
+         ]
+        },
+        "301": {
+         "at4": [
+          50,
+          50,
+          0
+         ],
+         "at6": [
+          50,
+          50,
+          0
+         ]
+        },
+        "401": {
+         "at4": [
+          31,
+          69,
+          0
+         ],
+         "at6": [
+          35,
+          65,
+          0
+         ]
+        },
+        "406": {
+         "at4": [
+          25,
+          75,
+          0
+         ],
+         "at6": [
+          25,
+          75,
+          0
+         ]
+        },
+        "407": {
+         "at4": [
+          28,
+          72,
+          0
+         ],
+         "at6": [
+          29,
+          71,
+          0
+         ]
+        },
+        "503": {
+         "at4": [
+          53,
+          47,
+          0
+         ],
+         "at6": [
+          53,
+          47,
+          0
+         ]
+        },
+        "504": {
+         "at4": [
+          12,
+          88,
+          0
+         ],
+         "at6": [
+          11,
+          89,
+          0
+         ]
+        },
+        "512": {
+         "at4": [
+          19,
+          81,
+          0
+         ],
+         "at6": [
+          18,
+          82,
+          0
+         ]
+        },
+        "514": {
+         "at4": [
+          17,
+          83,
+          0
+         ],
+         "at6": [
+          15,
+          85,
+          0
+         ]
+        },
+        "602": {
+         "at4": [
+          21,
+          52,
+          27
+         ],
+         "at6": [
+          20,
+          50,
+          30
+         ]
+        },
+        "605": {
+         "at4": [
+          23,
+          51,
+          26
+         ],
+         "at6": [
+          22,
+          49,
+          29
+         ]
+        },
+        "607": {
+         "at4": [
+          24,
+          52,
+          24
+         ],
+         "at6": [
+          23,
+          50,
+          27
+         ]
+        }
+       }
+      },
+      "coats": {
+       "name": "Coats",
+       "kind": "fixed",
+       "source": "table",
+       "note": "Coats counts the cover thread with the looper",
+       "rows": {
+        "101": {
+         "needle": 100,
+         "looper": 0,
+         "cover": 0
+        },
+        "301": {
+         "needle": 50,
+         "looper": 50,
+         "cover": 0
+        },
+        "304": {
+         "needle": 50,
+         "looper": 50,
+         "cover": 0
+        },
+        "401": {
+         "needle": 25,
+         "looper": 75,
+         "cover": 0
+        },
+        "406": {
+         "needle": 30,
+         "looper": 70,
+         "cover": 0
+        },
+        "503": {
+         "needle": 55,
+         "looper": 45,
+         "cover": 0
+        },
+        "504": {
+         "needle": 20,
+         "looper": 80,
+         "cover": 0
+        },
+        "512": {
+         "needle": 25,
+         "looper": 75,
+         "cover": 0
+        },
+        "516": {
+         "needle": 20,
+         "looper": 80,
+         "cover": 0
+        },
+        "602": {
+         "needle": 20,
+         "looper": 80,
+         "cover": 0
+        },
+        "605": {
+         "needle": 30,
+         "looper": 70,
+         "cover": 0
+        }
+       }
+      }
+     }
+    },
+    "tables": {
+     "coats": {
+      "name": "Coats",
+      "basis_st_per_cm": 7,
+      "source": "table",
+      "note": "published ratios at 7 st/cm",
+      "rows": {
+       "101": {
+        "ratio": 4.0,
+        "needle": 100,
+        "looper": 0,
+        "cover": 0
+       },
+       "301": {
+        "ratio": 2.5,
+        "needle": 50,
+        "looper": 50,
+        "cover": 0
+       },
+       "304": {
+        "ratio": 7.0,
+        "needle": 50,
+        "looper": 50,
+        "cover": 0
+       },
+       "401": {
+        "ratio": 5.5,
+        "needle": 25,
+        "looper": 75,
+        "cover": 0
+       },
+       "406": {
+        "ratio": 18.0,
+        "needle": 30,
+        "looper": 70,
+        "cover": 0
+       },
+       "503": {
+        "ratio": 12.0,
+        "needle": 55,
+        "looper": 45,
+        "cover": 0
+       },
+       "504": {
+        "ratio": 14.0,
+        "needle": 20,
+        "looper": 80,
+        "cover": 0
+       },
+       "512": {
+        "ratio": 18.0,
+        "needle": 25,
+        "looper": 75,
+        "cover": 0
+       },
+       "516": {
+        "ratio": 20.0,
+        "needle": 20,
+        "looper": 80,
+        "cover": 0
+       },
+       "602": {
+        "ratio": 25.0,
+        "needle": 20,
+        "looper": 80,
+        "cover": 0
+       },
+       "605": {
+        "ratio": 28.0,
+        "needle": 30,
+        "looper": 70,
+        "cover": 0
+       }
+      }
+     }
+    },
+    "safety": {
+     "515": {
+      "parts": [
+       "401",
+       "503"
+      ],
+      "factor": 0.6741,
+      "source": "derived",
+      "note": "(R401 + R503) × factor"
+     },
+     "516": {
+      "parts": [
+       "401",
+       "504"
+      ],
+      "factor": 0.7285,
+      "source": "derived",
+      "note": "(R401 + R504) × factor"
+     }
+    },
+    "machines": [],
+    "events": [
+     {
+      "id": "button",
+      "name": "Button",
+      "value_m": 0.22,
+      "needle": 100,
+      "bobbin": 0,
+      "source": "estimated",
+      "note": "16 stitches, 3 mm, four-hole button, single-thread chain"
+     },
+     {
+      "id": "buttonhole",
+      "name": "Buttonhole",
+      "value_m": 0.85,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "96 stitches, 2 mm"
+     },
+     {
+      "id": "eyelet_bartack",
+      "name": "Eyelet-shape bartack",
+      "value_m": 0.25,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "28 stitches, 2 mm"
+     },
+     {
+      "id": "bartack_straight",
+      "name": "Bartack, straight",
+      "value_m": 0.34,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "42 stitches, 2 mm; 0.49 m at 4 mm"
+     },
+     {
+      "id": "round_bartack",
+      "name": "Round bartack",
+      "value_m": 0.53,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "63 stitches"
+     },
+     {
+      "id": "square_bartack",
+      "name": "Square bartack",
+      "value_m": 0.27,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "32 stitches"
+     },
+     {
+      "id": "lunar_bartack",
+      "name": "Lunar bartack",
+      "value_m": 0.46,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "52 stitches"
+     },
+     {
+      "id": "x_box",
+      "name": "X-box",
+      "value_m": 0.53,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "57 stitches"
+     },
+     {
+      "id": "belt_loop_bartack",
+      "name": "Belt loop bartack",
+      "value_m": 0.48,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "42 stitches, 4 mm"
+     },
+     {
+      "id": "drawstring_exit",
+      "name": "Drawstring exit",
+      "value_m": 0.68,
+      "needle": 50,
+      "bobbin": 50,
+      "source": "estimated",
+      "note": "76 stitches, 2 mm"
+     }
+    ],
+    "catalog": [
+     {
+      "id": "needle-example",
+      "name": "Example needle thread",
+      "tex": 27,
+      "color": "White",
+      "waste_percent": 15,
+      "cone_length_m": 5000,
+      "cone_price": 12,
       "source": "entered",
       "note": "example item; replace with your own"
      },
@@ -1391,6 +1980,405 @@
     "one_run_defaults": {
      "catalog.needle-example.waste_percent": 15
     }
+   }
+  },
+  {
+   "created_by": "Solo user",
+   "settings_version": 2,
+   "inputs": {
+    "order": {
+     "name": "",
+     "quantity": 100
+    },
+    "operations": [
+     {
+      "kind": "seam",
+      "stitch_class": "301",
+      "length": {
+       "value": 10,
+       "unit": "cm"
+      },
+      "needle_item": "needle-example",
+      "looper_item": "looper-example"
+     },
+     {
+      "kind": "event",
+      "event": "button",
+      "count": 4,
+      "needle_item": "needle-example",
+      "looper_item": "looper-example"
+     },
+     {
+      "kind": "seam",
+      "stitch_class": "504",
+      "length": {
+       "value": 30,
+       "unit": "cm"
+      },
+      "needle_item": "needle-example",
+      "looper_item": "looper-example"
+     }
+    ]
+   },
+   "one_run_changes": [],
+   "results": {
+    "order": {
+     "name": "",
+     "product": "",
+     "description": "",
+     "quantity": 100.0,
+     "quantity_source": "entered",
+     "unit": "garments"
+    },
+    "operations": [
+     {
+      "row": 1,
+      "name": "Operation 1",
+      "kind": "seam",
+      "stitch_class": "301",
+      "path": "parametric",
+      "ratio": 2.7510399999999997,
+      "net_m": 0.27510399999999996,
+      "positions": {
+       "needle": 0.13755199999999998,
+       "looper": 0.13755199999999998,
+       "cover": 0.0
+      },
+      "items": {
+       "needle": "needle-example",
+       "looper": "looper-example"
+      },
+      "weighed": false,
+      "values": [
+       {
+        "name": "stitch class",
+        "value": "301",
+        "unit": "ISO 4915",
+        "source": "entered"
+       },
+       {
+        "name": "count per garment",
+        "value": 1.0,
+        "unit": "per garment",
+        "source": "default"
+       },
+       {
+        "name": "stitch density",
+        "value": 12.0,
+        "unit": "SPI",
+        "source": "default"
+       },
+       {
+        "name": "material thickness",
+        "value": 0.0394,
+        "unit": "in",
+        "source": "default"
+       },
+       {
+        "name": "ratio path",
+        "value": "parametric",
+        "unit": "",
+        "source": "default"
+       },
+       {
+        "name": "ratio",
+        "value": 2.7510399999999997,
+        "unit": "m/m",
+        "source": "table",
+        "table": "AMANN fit",
+        "note": "R = A + B × t / s"
+       },
+       {
+        "name": "shares",
+        "value": {
+         "needle": 50.0,
+         "looper": 50.0,
+         "cover": 0.0
+        },
+        "unit": "%",
+        "source": "table",
+        "table": "AMANN"
+       }
+      ],
+      "flags": [],
+      "trace": [
+       "s = 2.1167 mm (4.7244 st/cm); t = 1.00076 mm",
+       "R = A + B × t / s = 1.9 + 1.8 × 1.00076 / 2.1167 = 2.7510",
+       "net = 0.1 m × 1 × 2.7510 = 0.2751 m"
+      ],
+      "basis": {
+       "length_value": 10,
+       "length_unit": "cm",
+       "length_m": 0.1,
+       "count": 1.0,
+       "density": 12.0,
+       "density_unit": "SPI",
+       "s_mm": 2.1166666666666667,
+       "thickness": 0.0394,
+       "thickness_unit": "in",
+       "t_mm": 1.0007599999999999,
+       "st_per_cm": 4.724409448818897,
+       "ratio_kind": "parametric",
+       "A": 1.9,
+       "B": 1.8,
+       "table": "AMANN fit"
+      }
+     },
+     {
+      "row": 2,
+      "name": "Button",
+      "kind": "event",
+      "stitch_class": null,
+      "path": "event",
+      "ratio": null,
+      "net_m": 0.88,
+      "positions": {
+       "needle": 0.88,
+       "looper": 0.0,
+       "cover": 0.0
+      },
+      "items": {
+       "needle": "needle-example",
+       "looper": "looper-example"
+      },
+      "weighed": false,
+      "values": [
+       {
+        "name": "event",
+        "value": "Button",
+        "unit": "",
+        "source": "default"
+       },
+       {
+        "name": "count per garment",
+        "value": 4.0,
+        "unit": "per garment",
+        "source": "entered"
+       },
+       {
+        "name": "thread per event",
+        "value": 0.22,
+        "unit": "m",
+        "source": "estimated",
+        "table": "event library",
+        "note": "16 stitches, 3 mm, four-hole button, single-thread chain"
+       },
+       {
+        "name": "shares",
+        "value": {
+         "needle": 100,
+         "looper": 0,
+         "cover": 0
+        },
+        "unit": "%",
+        "source": "estimated",
+        "table": "event library"
+       }
+      ],
+      "flags": [
+       "Button: thread per event is estimated until verified by an unravel test or a maker figure"
+      ],
+      "trace": [
+       "net = 0.22 m × 4 = 0.8800 m"
+      ],
+      "basis": {
+       "event": "button",
+       "value_m": 0.22,
+       "count": 4.0
+      }
+     },
+     {
+      "row": 3,
+      "name": "Operation 3",
+      "kind": "seam",
+      "stitch_class": "504",
+      "path": "parametric",
+      "ratio": 15.49368,
+      "net_m": 4.648104,
+      "positions": {
+       "needle": 0.5409368277165355,
+       "looper": 4.107167172283464,
+       "cover": 0.0
+      },
+      "items": {
+       "needle": "needle-example",
+       "looper": "looper-example"
+      },
+      "weighed": false,
+      "values": [
+       {
+        "name": "stitch class",
+        "value": "504",
+        "unit": "ISO 4915",
+        "source": "entered"
+       },
+       {
+        "name": "count per garment",
+        "value": 1.0,
+        "unit": "per garment",
+        "source": "default"
+       },
+       {
+        "name": "stitch density",
+        "value": 12.0,
+        "unit": "SPI",
+        "source": "default"
+       },
+       {
+        "name": "material thickness",
+        "value": 0.0394,
+        "unit": "in",
+        "source": "default"
+       },
+       {
+        "name": "ratio path",
+        "value": "parametric",
+        "unit": "",
+        "source": "default"
+       },
+       {
+        "name": "ratio",
+        "value": 15.49368,
+        "unit": "m/m",
+        "source": "table",
+        "table": "AMANN fit",
+        "note": "R = A + B × t / s"
+       },
+       {
+        "name": "shares",
+        "value": {
+         "needle": 11.6378,
+         "looper": 88.3622,
+         "cover": 0.0
+        },
+        "unit": "%",
+        "source": "table",
+        "table": "AMANN"
+       }
+      ],
+      "flags": [],
+      "trace": [
+       "s = 2.1167 mm (4.7244 st/cm); t = 1.00076 mm",
+       "R = A + B × t / s = 3.39 + 25.6 × 1.00076 / 2.1167 = 15.4937",
+       "net = 0.3 m × 1 × 15.4937 = 4.6481 m"
+      ],
+      "basis": {
+       "length_value": 30,
+       "length_unit": "cm",
+       "length_m": 0.3,
+       "count": 1.0,
+       "density": 12.0,
+       "density_unit": "SPI",
+       "s_mm": 2.1166666666666667,
+       "thickness": 0.0394,
+       "thickness_unit": "in",
+       "t_mm": 1.0007599999999999,
+       "st_per_cm": 4.724409448818897,
+       "ratio_kind": "parametric",
+       "A": 3.39,
+       "B": 25.6,
+       "table": "AMANN fit"
+      }
+     }
+    ],
+    "positions_total_m": {
+     "needle": 1.5584888277165354,
+     "looper": 4.244719172283465,
+     "cover": 0.0
+    },
+    "net_per_garment_m": 5.803208,
+    "per_garment_m": 6.6736892,
+    "items": [
+     {
+      "item": "needle-example",
+      "name": "Example needle thread",
+      "tex": 27,
+      "color": "White",
+      "waste_percent": 15,
+      "cone_length_m": 5000,
+      "net_m": 1.5584888277165354,
+      "weighed_m": 0.0,
+      "per_garment_m": 1.7922621518740156,
+      "per_garment_yd": 1.96004172339678,
+      "per_garment_g": 0.04839107810059842,
+      "per_garment_lb": 0.00010668406547623017,
+      "per_order_m": 179.22621518740155,
+      "per_order_yd": 196.00417233967798,
+      "per_order_g": 4.839107810059842,
+      "per_order_lb": 0.010668406547623016,
+      "cones_exact": 0.03584524303748031,
+      "cones_to_buy": 1,
+      "source": "entered",
+      "cost": {
+       "cone_price": 12,
+       "per_m": 0.0024,
+       "per_garment": 0.004301429164497637,
+       "per_order": 0.43014291644976366,
+       "cones_to_buy": 12
+      }
+     },
+     {
+      "item": "looper-example",
+      "name": "Example looper thread",
+      "tex": 18,
+      "color": "White",
+      "waste_percent": 15,
+      "cone_length_m": 5000,
+      "net_m": 4.244719172283465,
+      "weighed_m": 0.0,
+      "per_garment_m": 4.8814270481259845,
+      "per_garment_yd": 5.338393534695959,
+      "per_garment_g": 0.08786568686626772,
+      "per_garment_lb": 0.0001937106809496547,
+      "per_order_m": 488.1427048125984,
+      "per_order_yd": 533.8393534695958,
+      "per_order_g": 8.786568686626772,
+      "per_order_lb": 0.019371068094965468,
+      "cones_exact": 0.09762854096251969,
+      "cones_to_buy": 1,
+      "source": "entered"
+     }
+    ],
+    "warnings": [
+     {
+      "row": 2,
+      "name": "Button",
+      "flag": "Button: thread per event is estimated until verified by an unravel test or a maker figure"
+     }
+    ],
+    "settings_differences": [
+     {
+      "path": "catalog.needle-example.cone_price",
+      "default": 10,
+      "used": 12
+     },
+     {
+      "path": "catalog.needle-example.note",
+      "default": "example item with a flat placeholder price; replace with your own",
+      "used": "example item; replace with your own"
+     },
+     {
+      "path": "catalog.looper-example.cone_price",
+      "default": 10,
+      "used": null
+     },
+     {
+      "path": "catalog.looper-example.note",
+      "default": "example item with a flat placeholder price; replace with your own",
+      "used": "example item; replace with your own"
+     },
+     {
+      "path": "catalog.spun-polyester-63",
+      "default": "present",
+      "used": "removed"
+     }
+    ],
+    "one_run_changes": [],
+    "setting_names": {
+     "needle-example": "Example needle thread",
+     "looper-example": "Example looper thread"
+    },
+    "one_run_defaults": {}
    }
   }
  ]

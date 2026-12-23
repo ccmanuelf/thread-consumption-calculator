@@ -794,11 +794,15 @@ def made_differences(stored: list[dict[str, Any]], first: dict[str, Any], versio
     settings version it used differs in from the store's first settings (both read the way today's code reads them)
     or a change for this run alone. An earlier version compared with the seed file it shipped, so a result it saved on
     an older store lists changes nobody made (a value the seed later filled in, a reworded note, a seed entry that
-    store never had); those are left out on display, and the stored result is never changed."""
+    store never had); those are left out on display, and the stored result is never changed. A kept entry that is not
+    a change for this run alone reads from the store's first value (as differences gives it), not the old seed's: a
+    cone price the seed held at 10 and the store left blank reads "blank → 12", not "10 → 12"."""
     if version is None:
         return stored
-    made = {d["path"] for d in differences(first, version)} | {str(c.get("path", "")) for c in changes}
-    return [d for d in stored if d.get("path") in made]
+    fresh = {d["path"]: d for d in differences(first, version)}
+    one_run = {str(c.get("path", "")) for c in changes}
+    return [d if d.get("path") in one_run else {**d, "default": fresh[d["path"]]["default"]}
+            for d in stored if d.get("path") in fresh or d.get("path") in one_run]
 
 
 def strip_costs(results: dict[str, Any]) -> dict[str, Any]:
