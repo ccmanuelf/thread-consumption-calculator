@@ -133,8 +133,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     @app.exception_handler(RequestValidationError)
     async def shape_in_their_language(request: Request, error: RequestValidationError) -> JSONResponse:
-        """A request whose shape the API refuses (the page never sends one): each field named, in the page's
-        language; English keeps the validator's own words."""
+        """A request whose shape the API refuses: each field named, in the page's language; English keeps the
+        validator's own words."""
         lang = words.language(request.headers.get("accept-language"))
         detail = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "") if lang == "en" else
                    f"{'.'.join(str(p) for p in e.get('loc', ())[1:]) or 'petición'}: valor no válido",
@@ -298,6 +298,14 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     def approve_measured(body: MeasuredRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
         base, settings = store.latest_settings()
         shares = {p: body.shares.get(p, 0) for p in ("needle", "looper", "cover")}
+        # The name is the one the saved result stores for its row ("Operation 3", or what the person typed), not the
+        # name the page showed, which reads in the page's language; a row that does not match keeps the name sent.
+        name = body.name
+        saved = store.result(body.from_result) if body.from_result is not None else None
+        for op in (saved or {}).get("results", {}).get("operations", []):
+            if op.get("row") == body.from_row and str(op.get("stitch_class")) == body.stitch_class \
+                    and op.get("ratio") == body.ratio and op.get("name"):
+                name = str(op["name"])
         for m in settings["measured_library"]:
             if (str(m["stitch_class"]), m["ratio"], m["shares"], bool(m.get("weighed"))) == \
                     (body.stitch_class, body.ratio, shares, body.weighed):
@@ -313,7 +321,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             coded = {"code": "approved_from", "params": {"result": body.from_result, "row": body.from_row}}
         else:
             coded = {"code": "by_weighing" if body.weighed else "measured", "params": {}}
-        entry = {"id": f"measured-{number}", "name": body.name, "stitch_class": body.stitch_class,
+        entry = {"id": f"measured-{number}", "name": name, "stitch_class": body.stitch_class,
                  "ratio": body.ratio, "shares": shares,
                  "weighed": body.weighed, "source": "measured",
                  "note": body.note if coded is None else words.note_english(coded["code"], **coded["params"])}
@@ -323,7 +331,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         problems = check_settings(settings)
         if problems:
             raise HTTPException(422, problems)
-        version = save_or_409(settings, user.username, words.stored_note("measured_approved", name=body.name), base)
+        version = save_or_409(settings, user.username, words.stored_note("measured_approved", name=name), base)
         return {"version": version, "id": entry["id"]}
 
     # ----- runs and saved results -----

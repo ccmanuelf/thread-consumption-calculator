@@ -2,8 +2,8 @@
 a refused request names, and the text a result or a settings version stores, read in the reader's language.
 
 Rounding: every shown number rounds half-up on its decimal value read to 15 significant digits, the way the page (its
-`shown`, lib/units.ts) and a spreadsheet round, so 22.985 shows 22.99 on every surface. The calculation itself never
-rounds; only what is shown does.
+`shown`, lib/units.ts) and a spreadsheet round, so 22.985 shows 22.99 on every surface. No figure is rounded inside
+the calculation's chain: only the cone count to buy rounds up, and only what is shown rounds half-up.
 
 Stored text: a result keeps each warning as a code and its parameters (`flag_codes`), and a settings version keeps a
 shipped note as a code; both are written in the reader's language when read. A result or a version saved before the
@@ -63,12 +63,16 @@ def shown_parts(total: float, parts: list[float], places: int) -> list[float]:
 SHIPPED_ES: dict[str, str] = json.loads((Path(__file__).resolve().parent / "shipped_es.json").read_text())
 
 
+_UNTITLED = re.compile(r"^Operation (\d+)$")
+
+
 def shipped(text: Any, lang: str) -> Any:
     """A shipped name or note in the reader's language when the stored text is the shipped English one; anything else
     (a name a person typed, a code, a number) as it is."""
     if lang != "es" or not isinstance(text, str):
         return text
-    return SHIPPED_ES.get(text, text)
+    untitled = _UNTITLED.match(text)  # the name a run gives a row nobody named, kept by an approved measured ratio
+    return f"Operación {untitled.group(1)}" if untitled else SHIPPED_ES.get(text, text)
 
 
 NOT_RECORDED = {"en": "not recorded", "es": "no registrado"}
@@ -225,7 +229,7 @@ def stored_note(code: str | None = None, typed: str = "", **params: Any) -> str:
     if code is not None:
         return json.dumps({"code": code, "params": params}, ensure_ascii=False)
     if typed.startswith("{"):
-        return json.dumps({"text": typed[:280]}, ensure_ascii=False)
+        return json.dumps({"text": typed}, ensure_ascii=False)
     return typed
 
 
@@ -254,7 +258,9 @@ PROBLEMS: list[tuple[str, str]] = [
     # the engine (consumption.py)
     ("{where} is larger than {max}", "{where} es mayor que {max}"),
     ("{where} is missing or not a number", "{where} falta o no es un número"),
-    ("{where} is missing", "{where} falta"),
+    # A place inside a row ("Row 1: seam length") reads "Fila 1: falta el largo de costura"; every such place is masculine.
+    ("{where}: {where_item} is missing", "{where}: falta el {where_item}"),
+    ("{where} is missing", "falta {where}"),
     ("{where} must be greater than 0, not {value}", "{where} debe ser mayor que 0, no {value}"),
     ("{where} cannot be negative, not {value}", "{where} no puede ser negativo, no {value}"),
     ("{where} has unknown unit {unit}; use one of {units}", "{where} tiene la unidad desconocida {unit}; use una de {units}"),
@@ -323,6 +329,7 @@ PROBLEMS: list[tuple[str, str]] = [
     ("{where} must be text of 1 to {limit} characters", "{where} debe ser texto de 1 a {limit} caracteres"),
     ("{where}: source tag {tag} is not one of {tags}", "{where}: la fuente {tag} no es una de {tags}"),
     ("{where}: shares add to {total}, not 100%", "{where}: el reparto suma {total}, no 100%"),
+    ("Settings must be a group of settings", "Los ajustes deben ser un grupo de ajustes"),
     ("{where} must be a group of settings", "{where} debe ser un grupo de ajustes"),
     ("{where} must be a list", "{where} debe ser una lista"),
     ("Settings are not in the expected shape: a group, list or value is where another kind belongs",
@@ -437,8 +444,10 @@ def translate_problem(text: str, lang: str) -> tuple[str, bool]:
             continue
         params, ok = {}, True
         for key, value in m.groupdict().items():
-            if key == "where":
+            if key in ("where", "where_item"):
                 params[key], good = _place(value)
+            elif key == "label":  # a thread position ("needle"), in the reader's words
+                params[key], good = POSITIONS_ES.get(value, value), value in POSITIONS_ES
             elif key == "sub":
                 params[key], good = translate_problem(value, lang)
             else:

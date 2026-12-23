@@ -1,6 +1,6 @@
 """Through the real server: a refusal names its problem in the page's language, stored notes and warnings read in the
 reader's language, a run compares its settings with the ones the store started from, and every report follows one
-order (docs/SETTLED.md, Dec 23): the thread items, the rows, the warnings, then what the run changed."""
+order (docs/SETTLED.md, Dec 23): thread per item, operations, warnings, then what this run changed."""
 
 import io
 import json
@@ -22,7 +22,7 @@ def test_a_refused_run_names_its_problem_in_the_page_language(server):
     del run["inputs"]["operations"][0]["length"]
     status, answer = es(client, "POST", "/api/preview", run)
     assert status == 422
-    assert answer["detail"] == ["Fila 1: largo de costura falta"]
+    assert answer["detail"] == ["Fila 1: falta el largo de costura"]
     status, answer = client.json("POST", "/api/preview", run)
     assert answer["detail"] == ["Row 1: seam length is missing"]
 
@@ -38,6 +38,29 @@ def test_a_stale_save_and_a_repeated_approval_are_refused_in_spanish(server):
     assert client.json("POST", "/api/measured", entry)[0] == 200
     status, answer = es(client, "POST", "/api/measured", entry)
     assert status == 409 and answer["detail"] == "Esta razón medida ya está en la biblioteca como 'Hem test'"
+
+
+def test_a_ratio_approved_from_the_spanish_page_keeps_the_stored_name_of_an_unnamed_row(server):
+    """The page shows an unnamed row as "Operación 1" in Spanish and sends that name with the approval; the library
+    and the version note keep the name the result stores, so each reader reads it in their own language."""
+    client = Client(server)
+    op = {"kind": "seam", "stitch_class": "301", "length": {"value": 50, "unit": "cm"}, "ratio_path": "measured",
+          "measured": {"method": "ratio", "ratio": 3.37}, "needle_item": "needle-example",
+          "looper_item": "needle-example"}
+    status, saved = client.json("POST", "/api/runs", {"inputs": {"order": {"quantity": 10}, "operations": [op]}})
+    assert status == 200
+    status, view = es(client, "GET", f"/api/runs/{saved['id']}?lang=es")
+    shown = view["results"]["operations"][0]
+    assert shown["name"] == "Operación 1"
+    entry = {"name": shown["name"], "stitch_class": shown["stitch_class"], "ratio": shown["ratio"],
+             "shares": {"needle": 50, "looper": 50}, "weighed": False, "from_result": saved["id"], "from_row": 1}
+    status, made = es(client, "POST", "/api/measured", entry)
+    assert status == 200
+    _, after = client.json("GET", "/api/settings")
+    library = next(m for m in after["settings"]["measured_library"] if m["id"] == made["id"])
+    assert library["name"] == "Operation 1"
+    assert after["history"][0]["note_shown"] == {"en": "Measured ratio approved: Operation 1",
+                                                 "es": "Razón medida aprobada: Operación 1"}
 
 
 def test_notes_the_app_writes_are_stored_as_codes_and_read_in_both_languages(server):
@@ -62,6 +85,18 @@ def test_notes_the_app_writes_are_stored_as_codes_and_read_in_both_languages(ser
                                                      "note": "Our own words"})
     _, last = client.json("GET", "/api/settings")
     assert last["history"][0]["note_shown"] == {"en": "Our own words", "es": "Our own words"}
+
+
+def test_a_typed_note_that_starts_like_a_code_reads_back_whole_at_the_longest_length_allowed(server):
+    client = Client(server)
+    typed = '{"code": "seed"} ' + "x" * 282 + '"'  # 300 characters, with a quote the wrapper escapes
+    assert len(typed) == 300
+    _, settings = client.json("GET", "/api/settings")
+    status, _ = client.json("PUT", "/api/settings", {"settings": settings["settings"],
+                                                     "base_version": settings["version"], "note": typed})
+    assert status == 200
+    _, after = client.json("GET", "/api/settings")
+    assert after["history"][0]["note_shown"] == {"en": typed, "es": typed}
 
 
 def test_a_reworded_note_alone_is_not_a_setting_that_differs(server):
@@ -108,7 +143,7 @@ def test_every_report_follows_one_order_and_reads_in_spanish(server):
     assert f'resultado-hilo-{rid}.pdf' in headers["content-disposition"]
     lines = pdf_text(pdf).splitlines()
     appendix = lines[lines.index("Apéndice: tablas completas"):]
-    order = ["Hilo por artículo", "Operaciones", "Advertencias", "Ajustes que cambió esta corrida"]
+    order = ["Hilo por artículo", "Operaciones", "Advertencias", "Lo que cambió este cálculo"]
     assert [appendix.index(t) for t in order] == sorted(appendix.index(t) for t in order)
     text = " ".join(lines)
     assert "Botón: el hilo por evento es estimado" in text and " to " not in text
@@ -117,7 +152,7 @@ def test_every_report_follows_one_order_and_reads_in_spanish(server):
     assert [names.index(t) for t in order] == sorted(names.index(t) for t in order)
     _, csv_bytes = export("csv")
     csv_text = csv_bytes.decode("utf-8-sig")
-    at = [csv_text.index(t) for t in ("Operaciones", "Advertencias", "Ajustes que cambió esta corrida")]
+    at = [csv_text.index(t) for t in ("Operaciones", "Advertencias", "Lo que cambió este cálculo")]
     assert at == sorted(at) and "Botón" in csv_text
     # The English hand-off file keeps the engine's English warnings, by design.
     _, handoff = export("json")
@@ -148,3 +183,17 @@ def test_a_request_of_the_wrong_shape_names_its_field_in_spanish(server):
     status, answer = client.json("POST", "/api/measured", {"name": "x", "stitch_class": "301", "ratio": -1,
                                                            "shares": {"needle": 100}})
     assert status == 422 and "greater than 0" in answer["detail"][0]["msg"]
+
+
+def test_the_exports_name_the_full_tables_with_the_page_words():
+    """The four full tables carry the page's own headings in every export, in both languages (one word per thing)."""
+    from pathlib import Path
+
+    from app.exports import WORDS
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+    for lang in ("en", "es"):
+        page = json.loads((locales / f"{lang}.json").read_text())["result"]
+        x = WORDS[lang]
+        assert [x["items_table"], x["ops_table"], x["warnings_table"], x["settings_table"]] == \
+            [page["items"], page["operations"], page["warnings"], page["settingsUsed"]]
+    assert not any("corrida" in str(v) for v in WORDS["es"].values())

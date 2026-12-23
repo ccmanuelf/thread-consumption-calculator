@@ -32,13 +32,15 @@ def old(site, tmp_path_factory):
             s.add(SettingsVersion(created_at=moment, created_by=v["created_by"], note=v["note"],
                                   body=json.dumps(v["body"])))
         s.flush()
-        for r in OLD["saved_results"]:
-            s.add(SavedResult(created_at=moment, created_by=r["created_by"], settings_version=1,
-                              inputs=json.dumps(r["inputs"]), one_run_changes=json.dumps(r["one_run_changes"]),
-                              results=json.dumps(r["results"])))
+        rows = [SavedResult(created_at=moment, created_by=r["created_by"], settings_version=1,
+                            inputs=json.dumps(r["inputs"]), one_run_changes=json.dumps(r["one_run_changes"]),
+                            results=json.dumps(r["results"])) for r in OLD["saved_results"]]
+        s.add_all(rows)
         s.commit()
+        # The old store's own results, by id: a later test adds one of its own, so none counts what the store holds.
+        ids = [row.id for row in rows]
     for address in serve(create_app(site, store, "solo")):
-        yield address, store, path
+        yield address, store, ids
 
 
 def call(server, method, path, body=None, lang="en"):
@@ -83,10 +85,9 @@ def test_the_settings_read_as_today_and_a_run_lists_no_change_nobody_made(old):
 @pytest.mark.parametrize("lang", ["en", "es"])
 @pytest.mark.parametrize("units", ["us", "metric"])
 def test_every_old_result_opens_and_exports_and_says_what_it_did_not_record(old, lang, units):
-    server, store, _ = old
+    server, store, ids = old
     status, _, raw = call(server, "GET", "/api/runs")
-    ids = [r["id"] for r in json.loads(raw)]
-    assert len(ids) == 2
+    assert set(ids) <= {r["id"] for r in json.loads(raw)} and len(ids) == 2
     missing = {"en": "was not recorded for this result", "es": "no quedó registrado para este resultado"}[lang]
     for result_id in ids:
         status, _, raw = call(server, "GET", f"/api/runs/{result_id}?lang={lang}&units={units}", lang=lang)
@@ -104,15 +105,14 @@ def test_every_old_result_opens_and_exports_and_says_what_it_did_not_record(old,
             if fmt == "csv":
                 list(csv.reader(io.StringIO(body.decode("utf-8-sig"))))
     # The figures are the stored ones: the first result's per-garment weights, unchanged.
-    status, _, raw = call(server, "GET", f"/api/runs/{ids[-1]}?lang={lang}&units={units}")
+    status, _, raw = call(server, "GET", f"/api/runs/{ids[0]}?lang={lang}&units={units}")
     stored = OLD["saved_results"][0]["results"]["items"]
     assert [i["per_garment_g"] for i in json.loads(raw)["results"]["items"]] == [i["per_garment_g"] for i in stored]
 
 
 def test_an_old_result_reads_in_spanish_on_the_spanish_page(old):
-    server, _, _ = old
-    status, _, raw = call(server, "GET", "/api/runs")
-    first = min(r["id"] for r in json.loads(raw))
+    server, _, ids = old
+    first = ids[0]
     status, _, raw = call(server, "GET", f"/api/runs/{first}?lang=es&units=metric", lang="es")
     results = json.loads(raw)["results"]
     # Its warnings, stored as English sentences, read in Spanish because they are shipped wordings.

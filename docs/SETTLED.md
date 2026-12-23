@@ -139,7 +139,12 @@ Dec 23, 2026.
    in the math and in every export; a figure shows at the answer's places wherever it appears (a garment's weight 5
    decimals of a pound or 3 of a gram, lengths 4 per garment and 2 per order, an exact cone count 3; the math keeps 6
    for the exact cone count the round-up reads), and the lines under the answer add up to it as shown (largest
-   remainder), the math's last step showing how. No figure changed.
+   remainder), the math's last step showing how. In the XLSX that step is live only in part: each item's shown weight
+   is ROUND of its live weight, plus or minus the one unit the largest-remainder rule gave it when the workbook was
+   written, and that unit is a fixed number, so after a change on the Inputs sheet the items can sit one unit off
+   their total until the result is calculated again in the app. An item under half a unit in the last place reads
+   its own weight in three significant figures (Dec 22, 10) on its line and bill-of-materials row, in the PDF and the
+   XLSX, never as zero. No figure changed.
 3. Stored text reads in the reader's language: a new result keeps each warning as a code beside its sentence, a
    settings version a shipped note as a code; an older one's shipped wording reads as that code; a shipped name in the
    settings (an event, an example thread item, a color, a table) reads in Spanish when it is the shipped English
@@ -155,5 +160,5 @@ Dec 23, 2026.
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.
-- A weight too small for four places still reads 0.0000 in the XLSX and the screen's per-order column; the PDF and,
+- A weight too small for four places still reads 0.0000 in the XLSX's and the screen's per-order column; the PDF and,
   since Dec 23, the CSV read it in three significant figures. Found in review; the owner's recheck named the PDF.

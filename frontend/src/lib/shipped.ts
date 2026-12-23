@@ -5,7 +5,13 @@ import es from '@/locales/shipped.es.json'
 
 const SPANISH: Record<string, string> = es
 
+// The name a run gives a row nobody named ("Operation 3"), kept by a measured ratio approved from it.
+const UNTITLED = /^Operation (\d+)$/
+
 export function shippedName(text: unknown, lang: string): string {
   const value = text === null || text === undefined ? '' : String(text)
-  return lang === 'es' ? (SPANISH[value] ?? value) : value
+  if (lang !== 'es')
+    return value
+  const untitled = UNTITLED.exec(value)
+  return untitled ? `Operación ${untitled[1]}` : (SPANISH[value] ?? value)
 }

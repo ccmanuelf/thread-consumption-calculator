@@ -172,7 +172,10 @@ class Store:
             latest = db.scalars(select(SettingsVersion.id).order_by(SettingsVersion.id.desc()).limit(1)).one()
             if latest != base_version:
                 raise StaleSettings(latest)
-            row = SettingsVersion(created_at=now(), created_by=who, note=note[:300], body=json.dumps(body))
+            # Not cut: each caller bounds its note (a typed one at 300 characters, kept whole inside its wrapper; a
+            # coded one by its parameters), and a cut wrapper would no longer read back. SQLite keeps the column's
+            # declared length (version 1's table) as a hint only.
+            row = SettingsVersion(created_at=now(), created_by=who, note=note, body=json.dumps(body))
             db.add(row)
             db.commit()
             return row.id

@@ -150,3 +150,23 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
   - Caught by: the separate review.
   - Decision: settled by the agent: "Mapped to the nearest class", "Published data", "Derived" and "Entered" (with
     Spanish to match), and a test that keeps the CSV's words and the page's words the same.
+
+- **2026-12-23 — Separate review and publication check of the older-database and translation work: fourteen
+  findings fixed** (the older-database and translation pull request)
+  - Produced: stored text read in the reader's language, one rounding rule and one section order across the page and
+    the exports.
+  - Wrong: a measured ratio approved from the Spanish page kept the page's "Operación 3" as its library name and in
+    the version note for every reader; a typed note starting with "{" was cut at 280 characters while the field takes
+    300; the PDF's item lines, tiles and bill of materials, and the workbook's item cells, printed an item under half
+    a unit per garment as zero, against the Dec 22 rule; a thread position stayed English inside a Spanish refusal
+    ("el hilo de needle") and a missing seam length read "largo de costura falta"; two code comments claimed more
+    than the code does; the exports named the full tables and the run otherwise than the page ("Rows", "corrida"),
+    and the Spanish guide still quoted the English note "by weighing"; two tests passed only in the order they ran.
+  - Caught by: the reviewer agent and the publication check.
+  - Decision: settled by the agent. The approval takes the name the saved result stores for its row, and the
+    app's own name for an unnamed row reads "Operación N" on the Spanish page; a typed note is kept whole inside its
+    wrapper; an item that reads as zero shows its own weight in three significant figures; problem places and thread
+    positions read in Spanish, and a test fails on any English word left inside a Spanish problem; the comments say
+    only what holds; the exports and the guide use the page's words; the old-store tests read their own results by
+    id. The workbook's shown item weights keep a fixed one-unit correction, written down in `docs/SETTLED.md`
+    (Dec 23, 2). Each behaviour change has a test that fails without it.

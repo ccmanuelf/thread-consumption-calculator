@@ -122,17 +122,17 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
     assert formulas["order_m_i1"] == "=((garment_m_i1)*(quantity))"
     assert book["Thread per garment (BOM)"]._charts and book["Cones to buy"]._charts and book["Thread cost"]._charts
     # The full tables and the chart data are live too, and numbers are numbers.
-    items = book["Thread items"]
+    items = book["Thread per item"]
     assert [items.cell(2, c).value for c in range(2, 8)] == ["=garment_m_i1", "=order_m_i1", "=order_g_i1",
                                                               "=cones_exact_i1", "=cones_up_i1", "=waste_i1"]
-    assert book["Rows"].cell(2, 6).value == "=seam_m_r1" and book["Rows"].cell(2, 5).value == "=ratio_r1"
-    assert book["Rows"].cell(2, 4).value == "calculated from the stitch"
+    assert book["Operations"].cell(2, 6).value == "=seam_m_r1" and book["Operations"].cell(2, 5).value == "=ratio_r1"
+    assert book["Operations"].cell(2, 4).value == "calculated from the stitch"
     garment = book["Thread per garment (BOM)"]
     assert any(c.value == "=seam_m_r4" for row in garment.iter_rows() for c in row)
     cones = book["Cones to buy"]
     assert cones["A3"].value.startswith('="How many cones') and "FIXED(quantity,0)" in cones["A3"].value
     assert not any(isinstance(c.value, str) and c.value[:1].isdigit() and " m" in c.value
-                   for ws in (items, book["Rows"]) for row in ws.iter_rows(min_row=2) for c in row)
+                   for ws in (items, book["Operations"]) for row in ws.iter_rows(min_row=2) for c in row)
 
 
 def test_no_number_in_the_workbook_is_stored_as_text(saved) -> None:
@@ -148,7 +148,7 @@ def test_no_number_in_the_workbook_is_stored_as_text(saved) -> None:
     book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx")))
     as_text = [(ws.title, c.coordinate) for ws in book.worksheets for row in ws.iter_rows() for c in row
                if isinstance(c.value, str) and re.fullmatch(r"-?[\d,]+(\.\d+)?", c.value)
-               and not (ws.title == "Rows" and c.column == 3)]
+               and not (ws.title == "Operations" and c.column == 3)]
     assert as_text == []
     summary = book["Summary"]
     assert any(isinstance(row[1], (int, float)) for row in summary.iter_rows(values_only=True) if row[0] == "Order quantity")
@@ -209,7 +209,7 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(saved, tmp_
     weight = sum(item["per_garment_g" if units == "metric" else "per_garment_lb"] for item in result["results"]["items"])
     assert book["Summary"]["B7"].value == pytest.approx(weight, abs=0.0005 if units == "metric" else 0.000005)
     assert book["Summary"]["B8"].value == 13
-    items = book["Thread items"]
+    items = book["Thread per item"]
     for k, item in enumerate(result["results"]["items"], start=2):
         meters = item["per_order_m"] if units == "metric" else item["per_order_m"] / 0.9144
         assert items.cell(k, 3).value == pytest.approx(meters, rel=1e-9)
@@ -523,3 +523,34 @@ def test_the_exports_name_each_source_as_the_page_does() -> None:
     for lang in ("en", "es"):
         page = json.loads((locales / f"{lang}.json").read_text(encoding="utf-8"))["sources"]
         assert {k: v.lower() for k, v in page.items()} == WORDS[lang]["source_names"], lang
+
+
+def tiny_item_run() -> dict[str, Any]:
+    """A garment whose second thread item is used by one short stitch: under half a unit per garment at the answer's
+    places, while the garment's total is not."""
+    big, tiny = guide_run()["inputs"]["operations"][2:4]
+    big = dict(big, needle_item="needle-example", looper_item="needle-example")
+    tiny = dict(tiny, length={"value": 0.05, "unit": "cm"}, needle_item="looper-example", looper_item="looper-example")
+    return {"inputs": {"order": {"name": "Tiny item", "quantity": 10}, "operations": [big, tiny]}}
+
+
+@pytest.mark.parametrize("units", ["us", "metric"])
+def test_an_item_under_half_a_unit_per_garment_never_reads_as_zero(server: tuple[str, int], units: str) -> None:
+    """SETTLED Dec 22, 10: a weight too small for its places reads in three significant figures. The item's line and
+    its bill-of-materials row keep that rule in the PDF and the workbook; the answer's total is unchanged."""
+    client = Client(server)
+    status, result = client.json("POST", "/api/runs", tiny_item_run())
+    assert status == 200
+    tiny = result["results"]["items"][1]
+    exact = tiny["per_garment_lb"] if units == "us" else tiny["per_garment_g"]
+    places = 5 if units == "us" else 3
+    assert 0 < exact < 0.5 * 10 ** -places
+    unit = "lb" if units == "us" else "g"
+    text = pdf_text(export(client, result["id"], "pdf", units=units)).replace("\n", " ")
+    m = re.search(rf"(?<![\d.])0\.0+ {unit}\b", text)
+    assert not m, text[max(0, m.start() - 200):m.end() + 50]
+    assert not re.search(r"(?<![\d.])0\.0{%d}(?![\d])" % places, text), "a bill-of-materials row reads as zero"
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", units=units)))
+    cells = [c for ws in book.worksheets for r in ws.iter_rows() for c in r
+             if isinstance(c.value, str) and c.value == f"={'garment_lb' if units == 'us' else 'garment_g'}_i2"]
+    assert cells and all(c.number_format.count("0") - 1 > places for c in cells)

@@ -3,6 +3,7 @@ request's problems in the page's language, and stored text (warnings, notes, shi
 language, from its code or from a wording this app shipped."""
 
 import copy
+import re
 import json
 from pathlib import Path
 
@@ -136,9 +137,34 @@ def test_every_problem_the_app_writes_reads_in_spanish():
     assert untranslated == []
     # English stays the engine's own words.
     assert all(words.problem(p, "en") == p for p in problems)
-    assert words.problem("Row 3: seam length is missing", "es") == "Fila 3: largo de costura falta"
+    assert words.problem("Row 3: seam length is missing", "es") == "Fila 3: falta el largo de costura"
+    assert words.problem("Row 1: the needle thread item must be an item id", "es") == \
+        "Fila 1: el hilo de aguja debe ser el id de un artículo"
     assert words.problem("Row 2: class 999 has no thread item shares; no neighboring class is used", "es") == \
         "Fila 2: la clase 999 no tiene reparto del hilo; no se usa una clase vecina"
+
+
+# English words a problem's own wording uses. In the Spanish, only a code may still hold one: a quoted id, a settings
+# path, a list of codes ("parametric, table o measured", "no es una de ...", "Faltan ajustes: ...").
+ENGLISH_WORDS = {"the", "is", "are", "must", "missing", "needle", "thread", "item", "row", "seam", "length", "larger",
+                 "greater", "than", "cannot", "number", "unknown", "unit", "share", "shares", "table", "sample",
+                 "event", "cover", "catalog", "machine", "measured", "ratio", "needs", "needed", "weigh", "add", "of",
+                 "and", "or", "be", "not", "has", "have", "list", "setting", "settings", "group", "value", "text",
+                 "characters", "path", "class", "order", "quantity", "count", "per", "garment", "used", "grams",
+                 "cone", "bobbin"}
+CODES = re.compile(r"'[^']*'|\S*[._]\S*|no es una de .*|Faltan ajustes: .*|\b(?:[a-z]+, )+[a-z]+(?: o [a-z]+)?\b")
+
+
+def english_left(spanish: str) -> list[str]:
+    return [w for w in re.findall(r"[A-Za-z]+", CODES.sub(" ", spanish)) if w.lower() in ENGLISH_WORDS]
+
+
+def test_no_problem_keeps_an_english_word_in_its_spanish():
+    """Every problem reads whole in Spanish (above), and none carries an English word inside it, such as a thread
+    position passed through as "el hilo de needle"."""
+    left = {p: english_left(words.problem(p, "es")) for p in all_problems()}
+    assert {p: w for p, w in left.items() if w} == {}
+    assert english_left("Fila 1: el hilo de needle debe ser el id de un artículo") == ["needle"]
 
 
 def test_an_unknown_wording_is_reported_as_untranslated_so_the_test_above_can_catch_it():
