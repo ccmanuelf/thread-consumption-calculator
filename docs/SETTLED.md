@@ -3,7 +3,7 @@
 The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
 finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
 exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
-Dec 22, 2026.
+Dec 23, 2026.
 
 ## Method and values
 
@@ -130,8 +130,35 @@ Dec 22, 2026.
    language on the screen and in the CSV, whose rows also name the ratio path in words; and in the PDF report a weight
    too small for its usual places reads in three significant figures, so it no longer shows as zero there.
 
+## Settled Dec 23 (the older-database and translation review; the owner's "Fix all")
+
+1. One order everywhere, the report body's (Dec 22, 6): thread per garment, cones to buy, cost; then the full tables,
+   on the screen, in the PDF appendix, the XLSX sheets and the CSV alike: thread per item, operations, warnings, what
+   the run changed (Dec 23).
+2. Every shown number rounds half up on its value read to 15 significant digits (22.985 shows 22.99), on the page,
+   in the math and in every export; a figure shows at the answer's places wherever it appears (a garment's weight 5
+   decimals of a pound or 3 of a gram, lengths 4 per garment and 2 per order, an exact cone count 3; the math keeps 6
+   for the exact cone count the round-up reads), and the lines under the answer add up to it as shown (largest
+   remainder), the math's last step showing how. In the XLSX that step is live only in part: each item's shown weight
+   is ROUND of its live weight, plus or minus the one unit the largest-remainder rule gave it when the workbook was
+   written, and that unit is a fixed number, so after a change on the Inputs sheet the items can sit one unit off
+   their total until the result is calculated again in the app. An item under half a unit in the last place reads
+   its own weight in three significant figures (Dec 22, 10) on its line and bill-of-materials row, in the PDF and the
+   XLSX, never as zero. No figure changed.
+3. Stored text reads in the reader's language: a new result keeps each warning as a code beside its sentence, a
+   settings version a shipped note as a code; an older one's shipped wording reads as that code; a shipped name in the
+   settings (an event, an example thread item, a color, a table) reads in Spanish when it is the shipped English
+   name. A name or note someone typed stays as typed, and nothing stored is renamed. A refused request names its
+   problem in the page's language. The hand-off file stays English.
+4. An older store reads as today's without a change to it: a setting or entry key a later version added gets its
+   shipped value, a retired shipped note today's wording; a list a configurator edits is never added to. A run lists
+   the settings that differ from the ones the store started from (its first version), values only; a one-run change
+   shows the value the saved settings hold. A result saved before the math view, or missing a figure, opens and
+   exports, saying the math or the figure was not recorded. The tables keep version 1's columns (a test holds them).
+5. On a catalog without the sample's thread item, the sample takes the catalog's first items and its note says so.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.
-- A weight too small for four places still reads 0.0000 in the CSV, the XLSX and the screen's per-order column; only
-  the PDF reads it in three significant figures (Dec 22). Found in review; the owner's recheck named the PDF.
+- A weight too small for four places still reads 0.0000 in the XLSX's and the screen's per-order column; the PDF and,
+  since Dec 23, the CSV read it in three significant figures. Found in review; the owner's recheck named the PDF.

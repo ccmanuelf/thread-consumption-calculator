@@ -1,6 +1,8 @@
 // The one caller of every backend route. tests/unit/api-routes.test.ts checks this file against the backend's list,
 // so a route nobody calls, or a call to a route that does not exist, fails the build.
 
+import { i18n } from '@/i18n'
+
 export type Role = 'reader' | 'creator' | 'poweruser' | 'admin'
 export type Units = 'us' | 'metric'
 export type Lang = 'en' | 'es'
@@ -61,6 +63,10 @@ export interface ValueUsed {
   source: string
   table?: string
   note?: string
+  // In the reader's language (backend display.py): the value's name, the value as it reads, and its unit.
+  label?: string
+  shown?: string
+  unit_shown?: string
 }
 
 export interface OperationResult {
@@ -90,6 +96,8 @@ export interface Results {
   items: ItemLine[]
   warnings: { row: number, name: string, flag: string }[]
   settings_differences: { path: string, default: unknown, used: unknown }[]
+  // How each change reads in the reader's language, beside the stored lists (backend display.py).
+  shown?: { differences: { default: string, used: string }[], one_run: string[], one_run_defaults: Record<string, string> }
   // The name of each thread item and event a changed setting names, by id (results saved before Dec 22 have none).
   setting_names?: Record<string, string>
   one_run_changes: OneRunChange[]
@@ -130,7 +138,9 @@ export interface SettingsAnswer {
   version: number
   editable: boolean
   settings: Settings
-  history: { version: number, created_at: string, created_by: string, note: string }[]
+  history: { version: number, created_at: string, created_by: string, note: string, by_seed?: boolean, note_shown?: Record<Lang, string> }[]
+  // Each approved measurement's note, by its id, in both languages.
+  measured_notes?: Record<string, Record<Lang, string>>
 }
 
 export interface Account { id: number, username: string, role: Role, active: boolean }
@@ -142,9 +152,11 @@ export class ApiError extends Error {
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // The page's language goes with every request, so a refusal names its problem in that language.
+  const lang = { 'Accept-Language': String(i18n.global.locale.value) }
   const response = await fetch(path, {
     method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: body === undefined ? lang : { 'Content-Type': 'application/json', ...lang },
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials: 'same-origin',
   })
@@ -175,7 +187,8 @@ export const api = {
   // baseVersion is the version the draft started from; the server refuses the save (409) if another one came since.
   saveSettings: (settings: Settings, note: string, baseVersion: number) =>
     call<{ version: number }>('PUT', '/api/settings', { settings, note, base_version: baseVersion }),
-  approveMeasured: (entry: { name: string, stitch_class: string, ratio: number, shares: Record<string, number>, weighed: boolean, note: string }) =>
+  // from_result and from_row name where the ratio was measured; the library entry's note names them in any language.
+  approveMeasured: (entry: { name: string, stitch_class: string, ratio: number, shares: Record<string, number>, weighed: boolean, from_result: number, from_row: number }) =>
     call<{ version: number, id: string }>('POST', '/api/measured', entry),
   // The live answer while the person types: calculated, never saved.
   preview: (inputs: Inputs, oneRunChanges: OneRunChange[], lang: Lang, units: Units) =>

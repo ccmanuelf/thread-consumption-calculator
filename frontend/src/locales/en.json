@@ -87,7 +87,8 @@
     "path": {
       "parametric": "Calculated from the stitch",
       "table": "Thread maker's table",
-      "measured": "Measured"
+      "measured": "Measured",
+      "event": "Event library"
     },
     "method": {
       "label": "Measured by",
@@ -147,7 +148,6 @@
     "differences": "Settings that differ from the defaults",
     "approve": "Approve this ratio into the library",
     "approved": "Approved. Settings version {version}.",
-    "approvedNote": "approved from result {id}, row {row}",
     "export": {
       "pdf": "PDF report",
       "xlsx": "XLSX workbook",
@@ -176,7 +176,8 @@
     },
     "exportTitle": "Export result {id}",
     "exportLead": "PDF report and XLSX with the math; CSV; the JSON hand-off file carries no rate or cost",
-    "settingsUsed": "What this run changed"
+    "settingsUsed": "What this run changed",
+    "mathMissing": "The math behind every number was not recorded for this result: it was saved before the app wrote it out. Its figures show as they were saved."
   },
   "saved": {
     "none": "No saved results yet. Every run you calculate is saved here.",
@@ -218,7 +219,8 @@
       "perEvent": "Thread per event (m)",
       "needle": "Needle %",
       "bobbin": "Bobbin %",
-      "note": "Note"
+      "note": "Note",
+      "id": "Item code"
     },
     "default": {
       "stitch_class": "Stitch class",
@@ -230,7 +232,9 @@
       "order_quantity": "Order quantity",
       "waste_percent": "Waste on a new thread item",
       "cone_length_m": "Cone length, new thread item"
-    }
+    },
+    "newItem": "Item {n}",
+    "bySeed": "the seed file"
   },
   "accounts": {
     "username": "Username",
@@ -321,7 +325,8 @@
       "514": "Over-edge, 4 threads",
       "516": "Safety stitch, 5 threads"
     },
-    "source": "Based on a published study of over-edge and safety stitches on denim, and checked against other published examples."
+    "source": "Based on a published study of over-edge and safety stitches on denim, and checked against other published examples.",
+    "noItem": "This catalog has no 63.5 tex spun polyester thread, the study's thread, so the rows take the catalog's first thread items ({item} first) and the figures are not the study's."
   },
   "guideHint": {
     "sample": "This is a sample order from a published study. Change any value to make it yours, or press Start my own order.",

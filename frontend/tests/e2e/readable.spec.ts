@@ -49,9 +49,10 @@ async function cutText(page: Page, where: string, fields = true): Promise<Cut[]>
           cuts.push({ where: `${where}: ${name(el)}`, text, needs: Math.round(needs), has: Math.round(room) })
       }
     }
-    // Any other text cut short: an element that hides what does not fit and has more than it shows.
+    // Any other text cut short: an element that hides what does not fit and has more than it shows. Text for screen
+    // readers only (.sr-only, the answer card's spoken line) is clipped to one pixel on purpose, so it is left out.
     for (const el of document.querySelectorAll('body *')) {
-      if (!visible(el) || el.matches('input, select, textarea, svg, svg *'))
+      if (!visible(el) || el.matches('input, select, textarea, svg, svg *, .sr-only'))
         continue
       const style = getComputedStyle(el)
       const hides = style.textOverflow === 'ellipsis' || style.overflowX === 'hidden' || style.overflowX === 'clip'

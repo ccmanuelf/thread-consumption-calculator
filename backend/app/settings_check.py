@@ -206,7 +206,9 @@ def _check_settings(body: Any) -> list[str]:
         shares_ = _dict(problems, f"measured ratio {i + 1} shares", m.get("shares"))
         _sums_to_100(problems, f"measured ratio {i + 1}",
                      [shares_.get("needle", 0), shares_.get("looper", 0), shares_.get("cover", 0)])
-        if str(m.get("stitch_class")) not in known_classes | set(body["tables"].get("coats", {}).get("rows", {})):
+        table_classes = {str(c) for t in body["tables"].values() if isinstance(t, dict)
+                         for c in (t.get("rows") or {})}
+        if str(m.get("stitch_class")) not in known_classes | table_classes:
             problems.append(f"measured ratio {i + 1}: stitch class {m.get('stitch_class')!r} is unknown")
     return problems
 

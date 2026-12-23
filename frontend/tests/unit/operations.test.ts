@@ -104,6 +104,15 @@ describe('the product the numbers are for', () => {
     const sample = sampleOrder(kind => newRow(kind, units, items), [], { order: 'Sample', row: c => c, product: 'Sample jeans', description: 'Made up' })
     expect(sample.about).toEqual({ product: 'Sample jeans', description: 'Made up' })
   })
+
+  it('says so when the catalog no longer holds the sample\'s thread item, and keeps the rows\' own items', () => {
+    const missing = sampleOrder(kind => newRow(kind, units, items), ['my-thread'], { order: 'Sample', row: c => c })
+    expect(missing.itemMissing).toBe(true)
+    expect(missing.rows.every(row => row.needleItem === items.needle)).toBe(true)
+    const there = sampleOrder(kind => newRow(kind, units, items), ['spun-polyester-63'], { order: 'Sample', row: c => c })
+    expect(there.itemMissing).toBe(false)
+    expect(there.rows.every(row => row.needleItem === 'spun-polyester-63')).toBe(true)
+  })
 })
 
 describe('a one-run change\'s value', () => {

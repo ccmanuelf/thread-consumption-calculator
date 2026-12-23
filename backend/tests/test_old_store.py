@@ -1,0 +1,169 @@
+"""A store an older version made, opened through today's real server: version 1's own database (commit cd9e255, Dec
+16), its seed and two results as that commit's server saved them (old_data/dec16_store.json). The settings read as
+today's without a change nobody made, every saved result opens on screen and in every export, in both languages and
+units, and what it did not record says so; nothing stored is changed."""
+
+import csv
+import http.client
+import io
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from openpyxl import load_workbook
+from pdftext import pdf_text
+
+from app.main import create_app
+from app.store import SavedResult, SettingsVersion, Store
+from conftest import serve
+
+OLD = json.loads((Path(__file__).resolve().parent / "old_data" / "dec16_store.json").read_text())
+
+
+@pytest.fixture(scope="module")
+def old(site, tmp_path_factory):
+    path = tmp_path_factory.mktemp("old") / "thread.sqlite"
+    store = Store(f"sqlite:///{path}")
+    with store.session() as s:
+        s.query(SettingsVersion).delete()  # the new file's own seed goes: the old store's rows take its place
+        moment = datetime(2026, 12, 16, 18, 0, tzinfo=timezone.utc)
+        for v in OLD["settings_versions"]:
+            s.add(SettingsVersion(created_at=moment, created_by=v["created_by"], note=v["note"],
+                                  body=json.dumps(v["body"])))
+        s.flush()
+        rows = [SavedResult(created_at=moment, created_by=r["created_by"], settings_version=1,
+                            inputs=json.dumps(r["inputs"]), one_run_changes=json.dumps(r["one_run_changes"]),
+                            results=json.dumps(r["results"])) for r in OLD["saved_results"]]
+        s.add_all(rows)
+        s.commit()
+        # The old store's own results, by id: a later test adds one of its own, so none counts what the store holds.
+        ids = [row.id for row in rows]
+    for address in serve(create_app(site, store, "solo")):
+        yield address, store, ids
+
+
+def call(server, method, path, body=None, lang="en"):
+    host, port = server
+    conn = http.client.HTTPConnection(host, port, timeout=30)
+    try:
+        headers = {"Host": f"{host}:{port}", "Accept-Language": lang}
+        data = None if body is None else json.dumps(body).encode()
+        if data:
+            headers["Content-Type"] = "application/json"
+        conn.request(method, path, data, headers)
+        response = conn.getresponse()
+        return response.status, dict(response.getheaders()), response.read()
+    finally:
+        conn.close()
+
+
+def test_the_settings_read_as_today_and_a_run_lists_no_change_nobody_made(old):
+    server, store, _ = old
+    status, _, raw = call(server, "GET", "/api/settings")
+    assert status == 200
+    answer = json.loads(raw)
+    # Its seed note, a shipped wording, reads in either language; its old catalog note reads in today's wording.
+    assert answer["history"][0]["note_shown"] == {"en": "Seed file", "es": "Archivo inicial"}
+    assert answer["history"][0]["by_seed"] is True
+    needle = next(i for i in answer["settings"]["catalog"] if i["id"] == "needle-example")
+    assert needle["note"] == "example item with a flat placeholder price; replace with your own"
+    # The list a configurator edits is not added to: today's sample thread item is not put in this catalog.
+    assert [i["id"] for i in answer["settings"]["catalog"]] == ["needle-example", "looper-example"]
+    run = {"inputs": {"order": {"quantity": 2}, "operations": [
+        {"kind": "seam", "stitch_class": "301", "length": {"value": 10, "unit": "cm"}, "needle_item": "needle-example",
+         "looper_item": "looper-example"}]}}
+    status, _, raw = call(server, "POST", "/api/preview?lang=es", run)
+    assert status == 200
+    assert json.loads(raw)["results"]["settings_differences"] == []
+    # Nothing stored was changed by reading it.
+    with store.session() as s:
+        assert json.loads(s.get(SettingsVersion, 1).body) == OLD["settings_versions"][0]["body"]
+        assert s.get(SettingsVersion, 1).note == "Seed file"
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+@pytest.mark.parametrize("units", ["us", "metric"])
+def test_every_old_result_opens_and_exports_and_says_what_it_did_not_record(old, lang, units):
+    server, store, ids = old
+    status, _, raw = call(server, "GET", "/api/runs")
+    assert set(ids) <= {r["id"] for r in json.loads(raw)} and len(ids) == 2
+    missing = {"en": "was not recorded for this result", "es": "no quedó registrado para este resultado"}[lang]
+    for result_id in ids:
+        status, _, raw = call(server, "GET", f"/api/runs/{result_id}?lang={lang}&units={units}", lang=lang)
+        assert status == 200, raw[:300]
+        view = json.loads(raw)
+        assert view["math"] == []  # saved before the math view: no math rather than a partial one
+        for fmt in ("csv", "xlsx", "pdf", "json"):
+            status, headers, body = call(server, "GET",
+                                         f"/api/runs/{result_id}/export?format={fmt}&lang={lang}&units={units}")
+            assert status == 200, (result_id, fmt, body[:300])
+            if fmt == "pdf":
+                assert missing in pdf_text(body).replace("\n", " ")
+            if fmt == "xlsx":
+                load_workbook(io.BytesIO(body))
+            if fmt == "csv":
+                list(csv.reader(io.StringIO(body.decode("utf-8-sig"))))
+    # The figures are the stored ones: the first result's per-garment weights, unchanged.
+    status, _, raw = call(server, "GET", f"/api/runs/{ids[0]}?lang={lang}&units={units}")
+    stored = OLD["saved_results"][0]["results"]["items"]
+    assert [i["per_garment_g"] for i in json.loads(raw)["results"]["items"]] == [i["per_garment_g"] for i in stored]
+
+
+def test_an_old_result_reads_in_spanish_on_the_spanish_page(old):
+    server, _, ids = old
+    first = ids[0]
+    status, _, raw = call(server, "GET", f"/api/runs/{first}?lang=es&units=metric", lang="es")
+    results = json.loads(raw)["results"]
+    # Its warnings, stored as English sentences, read in Spanish because they are shipped wordings.
+    flags = [w["flag"] for w in results["warnings"]]
+    assert flags and all("is estimated" not in f and "extrapolated" not in f for f in flags)
+    assert any("se extrapola" in f or "estimado" in f for f in flags)
+    # The example thread items and the event the run named read in Spanish; a row a person named stays as named.
+    assert {i["name"] for i in results["items"]} == {"Hilo de aguja de ejemplo", "Hilo de looper de ejemplo"}
+    event = next(op for op in results["operations"] if op["kind"] == "event")
+    assert event["name"] == "Presilla en forma de ojillo"
+
+
+def test_a_result_missing_an_item_figure_opens_and_says_not_recorded(old):
+    """A result whose thread item lacks figures later versions write (here its tex and weights): it opens and exports,
+    and each missing figure reads "not recorded"; none is worked out again."""
+    server, store, _ = old
+    record = json.loads(json.dumps(OLD["saved_results"][0]))
+    for line in record["results"]["items"]:
+        for key in ("tex", "per_garment_g", "per_garment_lb", "per_garment_yd", "per_order_lb", "per_order_g"):
+            line.pop(key)
+    with store.session() as s:
+        row = SavedResult(created_at=datetime(2026, 12, 16, tzinfo=timezone.utc), created_by="someone",
+                          settings_version=1, inputs=json.dumps(record["inputs"]),
+                          one_run_changes=json.dumps(record["one_run_changes"]), results=json.dumps(record["results"]))
+        s.add(row)
+        s.commit()
+        rid = row.id
+    for lang, words_ in (("en", "not recorded"), ("es", "no registrado")):
+        for units in ("us", "metric"):
+            status, _, raw = call(server, "GET", f"/api/runs/{rid}?lang={lang}&units={units}")
+            assert status == 200 and json.loads(raw)["math"] == []
+            for fmt in ("csv", "xlsx", "pdf", "json"):
+                status, _, body = call(server, "GET", f"/api/runs/{rid}/export?format={fmt}&lang={lang}&units={units}")
+                assert status == 200, (fmt, lang, units, body[:300])
+                if fmt == "csv":
+                    assert words_ in body.decode("utf-8-sig")
+
+
+# The tables and columns version 1 made (commit cd9e255, app/store.py). The store has no migrations: it creates what
+# is missing and never alters a table, so a column added, removed or changed here would leave every older database
+# without it. Such a change needs a migration first; this test fails until one is written.
+VERSION_1_COLUMNS = {
+    "settings_versions": ["id", "created_at", "created_by", "note", "body"],
+    "users": ["id", "username", "password_hash", "role", "active", "created_at"],
+    "login_sessions": ["token_hash", "user_id", "expires_at"],
+    "saved_results": ["id", "created_at", "created_by", "settings_version", "inputs", "one_run_changes", "results"],
+    "last_inputs": ["username", "inputs"],
+}
+
+
+def test_the_stored_tables_keep_the_columns_version_1_made():
+    from app.store import Base
+    assert {name: [c.name for c in table.columns] for name, table in Base.metadata.tables.items()} == \
+        VERSION_1_COLUMNS

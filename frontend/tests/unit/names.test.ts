@@ -29,7 +29,9 @@ describe('plain names for codes', () => {
 
   it('names a ratio path in words, and leaves an unknown one as it is', () => {
     expect(pathName('parametric', t, te)).toBe('Calculated from the stitch')
-    expect(pathName('event', t, te)).toBe('event')
+    // An event row's ratio comes from the event library, and reads so (it showed the bare code before Dec 23).
+    expect(pathName('event', t, te)).toBe('Event library')
+    expect(pathName('other', t, te)).toBe('other')
   })
 
   it('lists the settings a one-run change can name in two short steps, with prices only for those who see them', () => {
@@ -78,5 +80,15 @@ describe('changed settings in plain words', () => {
     expect(defaultName('thickness', 'in', tEs, teEs)).toContain('(in)')
     // A path typed under "Another setting" reads in Spanish all the way through
     expect(changeName('coefficients.rows.301.A', {}, tEs, teEs)).toBe('Coeficientes de razón › filas › 301 › A')
+  })
+})
+
+describe('stored names on the Spanish page', () => {
+  it('reads the name a run gives an unnamed row in Spanish, and a typed or shipped name as the map says', async () => {
+    const { shippedName } = await import('@/lib/shipped')
+    expect(shippedName('Operation 3', 'es')).toBe('Operación 3')
+    expect(shippedName('Operation 3', 'en')).toBe('Operation 3')
+    expect(shippedName('Operation 3b', 'es')).toBe('Operation 3b')
+    expect(shippedName('Hem by weighing', 'es')).toBe('Hem by weighing')
   })
 })

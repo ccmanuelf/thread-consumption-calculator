@@ -32,6 +32,7 @@ import { language } from '@/i18n'
 import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue, readyToRun, sampleOrder, toInputs, unreadableFields } from '@/lib/operations'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { className, pathName, settingTargets, targetOf } from '@/lib/names'
+import { shippedName } from '@/lib/shipped'
 import { entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -45,7 +46,9 @@ const guide = useGuide('thread-consumption-calculator')
 const undoNote = useUndoNote()
 
 const catalog = computed(() => (props.settings.catalog ?? []) as { id: string, name: string, color?: string | null }[])
-const itemOptions = computed(() => catalog.value.map(item => ({ value: item.id, label: item.color ? `${item.name} (${item.color})` : item.name })))
+// A shipped name (an example thread item, an event, a color) reads in the page's language; a name someone wrote as is.
+const named = (text: unknown) => shippedName(text, language.value)
+const itemOptions = computed(() => catalog.value.map(item => ({ value: item.id, label: item.color ? `${named(item.name)} (${named(item.color)})` : named(item.name) })))
 const defaults = computed(() => props.settings.defaults ?? {})
 const classOptions = computed(() => {
   const classes = [...Object.keys(props.settings.coefficients?.rows ?? {}), ...Object.keys(props.settings.safety ?? {})]
@@ -53,9 +56,9 @@ const classOptions = computed(() => {
   return [{ value: '', label: t('run.useDefaultIs', { value: fallback ? className(fallback, t, te) : '' }) }, ...[...new Set(classes)].sort().map(c => ({ value: c, label: className(c, t, te) }))]
 })
 const classList = computed(() => classOptions.value.slice(1).map(o => o.value))
-const eventOptions = computed(() => ((props.settings.events ?? []) as { id: string, name: string }[]).map(e => ({ value: e.id, label: e.name })))
+const eventOptions = computed(() => ((props.settings.events ?? []) as { id: string, name: string }[]).map(e => ({ value: e.id, label: named(e.name) })))
 const machineOptions = computed(() => ((props.settings.machines ?? []) as { id: string, name: string, maps_to: string }[])
-  .map(m => ({ value: m.id, label: `${m.name}: ${className(m.maps_to, t, te)}` })))
+  .map(m => ({ value: m.id, label: `${named(m.name)}: ${className(m.maps_to, t, te)}` })))
 const libraryOptions = computed(() => ((props.settings.measured_library ?? []) as { id: string, name: string, stitch_class: string }[])
   .map(m => ({ value: m.id, label: `${m.name}: ${className(m.stitch_class, t, te)}` })))
 const lengthUnits = ['in', 'cm', 'mm', 'm', 'yd']
@@ -102,6 +105,11 @@ const quantity = ref('')
 const rows = ref<Line[]>([blank('seam')])
 const changes = ref<{ path: string, value: string, other?: boolean }[]>([])
 const sample = ref(false)
+// The sample's thread item is not in this catalog: the sample note says which item its rows use instead.
+const sampleItemMissing = ref(false)
+const sampleSource = computed(() => sampleItemMissing.value
+  ? `${t('sample.source')} ${t('sample.noItem', { item: itemOptions.value[0]?.label ?? '' })}`
+  : t('sample.source'))
 const pasteProblems = ref<Record<string, PasteProblem>>({})
 
 function sampleWords() {
@@ -116,6 +124,7 @@ function loadSampleInto() {
   rows.value = s.rows.map(withId)
   changes.value = []
   sample.value = true
+  sampleItemMissing.value = s.itemMissing
 }
 
 onMounted(async () => {
@@ -346,7 +355,7 @@ function addChange() {
 // say) is still reachable by its path, under "Another setting".
 const OTHER = '__other'
 // Picked in two steps: the default, thread item or event by name, then (for an item or event) which of its values.
-const oneRunTargets = computed(() => settingTargets(props.settings, t, te, props.canChangeForOneRun))
+const oneRunTargets = computed(() => settingTargets(props.settings, t, te, props.canChangeForOneRun, named))
 const targetFor = (path: string) => oneRunTargets.value.find(o => o.value === targetOf(path))
 const listed = (path: string) => {
   const target = targetFor(path)
@@ -476,7 +485,7 @@ function pasteMessage(row: Line, key: string) {
       <template #answer>
         <ThreadAnswer :view="view" :empty="t('answer.empty')" math-id="run-math">
           <template #note>
-            <SampleNote :sample="sample" :source="t('sample.source')" />
+            <SampleNote :sample="sample" :source="sampleSource" />
           </template>
           <template #actions>
             <button v-if="view" type="button" class="obtn" :disabled="saving || savedId !== null" data-testid="save" @click="save">

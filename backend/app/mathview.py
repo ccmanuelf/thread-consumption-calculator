@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass, field
 
 from app import shared_thread_math as sm
+from app.words import rounded, shown_parts
 
 
 # ---------------------------------------------------------------- the tree
@@ -39,6 +40,7 @@ class Term:
     op: str = ""
     terms: list = field(default_factory=list)
     q: Q | None = None
+    places: int = 0  # for "toPlaces": the decimals a figure is shown at
 
 
 def _leaf(x) -> Term:
@@ -61,10 +63,12 @@ def mul(*t): return _group("×", t)
 def div(a, b): return _group("÷", (a, b))
 def round_up(t): return Term("fn", op="roundUp", terms=[_leaf(t)])
 def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
+def to_places(t, places): return Term("fn", op="toPlaces", terms=[_leaf(t)], places=places)
 
 
 def shown(value: float, decimals: int | None) -> float:
-    return value if decimals is None else round(value, decimals)
+    """A figure at its shown decimals, rounded half-up as every surface rounds (words.rounded)."""
+    return value if decimals is None else rounded(value, decimals)
 
 
 def show_number(value: float, decimals: int | None = None) -> str:
@@ -87,6 +91,8 @@ def evaluate(term: Term) -> float:
     if term.kind == "fn":
         if term.op == "roundUp":
             return float(math.ceil(values[0] - 1e-9))
+        if term.op == "toPlaces":
+            return rounded(values[0], term.places)
         return max(values) if term.op == "larger" else min(values)
     if term.op == "+":
         return sum(values)
@@ -104,8 +110,8 @@ def evaluate(term: Term) -> float:
 
 
 FN_WORDS = {
-    "en": {"roundUp": "round up of", "larger": "larger of"},
-    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de"},
+    "en": {"roundUp": "round up of", "larger": "larger of", "toPlaces": "rounded to {n} decimals of"},
+    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de", "toPlaces": "redondeo a {n} decimales de"},
 }
 
 
@@ -117,7 +123,8 @@ def _render(term: Term, lang: str, numbers: bool) -> list[dict]:
                 {"type": "text", "text": ")"}]
     inner = [_render(t, lang, numbers) for t in term.terms]
     joiner = {"type": "text", "text": f" {term.op} " if term.kind == "group" else ", "}
-    parts: list[dict] = [{"type": "text", "text": f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "("}]
+    fn = FN_WORDS[lang][term.op].format(n=term.places) if term.kind == "fn" else ""
+    parts: list[dict] = [{"type": "text", "text": f"{fn} (" if term.kind == "fn" else "("}]
     for i, p in enumerate(inner):
         if i:
             parts.append(dict(joiner))
@@ -149,6 +156,8 @@ def excel(term: Term, names: dict[str, str]) -> str:
     if term.kind == "fn":
         if term.op == "roundUp":
             return f"ROUNDUP(ROUND({inner[0]},9),0)"
+        if term.op == "toPlaces":
+            return f"ROUND({inner[0]},{term.places})"
         return f"MAX({','.join(inner)})"
     return "(" + XL_OPS[term.op].join(inner) + ")"
 
@@ -230,7 +239,7 @@ N = {
     "ratio_measured": ("Thread per seam length, measured", "Hilo por largo de costura, medido"),
     "ratio_library": ("Thread per seam length, approved measurement", "Hilo por largo de costura, medición aprobada"),
     "sample_m": ("Sample seam length (m)", "Largo de la muestra (m)"),
-    "unravel_m": ("Unraveled {pos} thread (m)", "Hilo de {pos} desenredado (m)"),
+    "unravel_m": ("Unraveled {pos} thread (m)", "Hilo de {pos} desenhebrado (m)"),
     "sewn_m": ("Seam length sewn (m)", "Largo cosido (m)"),
     "grams": ("{pos} thread used (g)", "Hilo de {pos} usado (g)"),
     "tex": ("{pos} thread tex", "Tex del hilo de {pos}"),
@@ -271,6 +280,11 @@ N = {
     "total_garment_weight": ("Thread per garment by weight, all items ({u})",
                              "Hilo por prenda en peso, todos los hilos ({u})"),
     "total_cones": ("Cones to buy, all items", "Conos a comprar, todos los hilos"),
+    "weight_shown": ("Thread per garment by weight, as the answer shows it ({u})",
+                     "Hilo por prenda en peso, como lo muestra la respuesta ({u})"),
+    "total_weight_shown": ("Thread per garment by weight, all items, from the items as shown ({u})",
+                           "Hilo por prenda en peso, todos los hilos, de los hilos como se muestran ({u})"),
+    "place_step": ("One unit in the last decimal shown", "Una unidad en el último decimal mostrado"),
     # cost
     "cone_price": ("Cone price", "Precio del cono"),
     "cost_m": ("Cost per m", "Costo por m"),
@@ -294,6 +308,7 @@ STEPS = {
     "event": ("Row {row}: {name}", "Fila {row}: {name}"),
     "item": ("Thread item: {name}", "Hilo: {name}"),
     "total": ("All thread items together", "Todos los hilos juntos"),
+    "shown": ("The thread items as the answer shows them", "Los hilos como los muestra la respuesta"),
     "cost": ("Thread cost", "Costo de hilo"),
 }
 
@@ -337,12 +352,30 @@ def _sum(terms: list) -> Term:
     return add(*terms) if len(terms) > 1 else _leaf(terms[0])
 
 
+ITEM_KEYS = ("item", "name", "net_m", "weighed_m", "waste_percent", "per_garment_m", "per_garment_yd", "tex",
+             "per_garment_g", "per_garment_lb", "per_order_m", "per_order_yd", "per_order_g", "per_order_lb",
+             "cone_length_m", "cones_exact", "cones_to_buy")
+
+
+def recorded(results: dict) -> bool:
+    """Whether a result holds every figure its math is written from: each row's basis (a result saved before Dec 19
+    has none) and each thread item's figures."""
+    ops, items = results.get("operations") or [], results.get("items") or []
+    return bool(ops) and bool(items) and all(op.get("basis") for op in ops) and \
+        all(all(k in line for k in ITEM_KEYS) for line in items) and "order" in results and \
+        "quantity" in results["order"]
+
+
 def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
     """Every result of one run as named formulas, in the order the calculation works them out: each row, each thread
     item, all items together, then the cost (PowerUser and Admin only)."""
     us = units != "metric"
     b = Builder(lang)
     i = b.i
+    if not recorded(results):
+        # A result saved before the math view, or one that lacks a figure the math needs: no math is written rather
+        # than one that is partial or worked out again (the page and the reports say it was not recorded).
+        return b
 
     def C(key: str, v: float, **fill) -> Q:  # a constant, written as its number
         return b.q(key, v, constant=True, **fill)
@@ -365,7 +398,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
         if op["kind"] == "event":
             per = b.q("event_m", basis["value_m"], None, sfx, cs, src=f"list:event:{r}")
             count = b.q("events", basis["count"], None, sfx, cs, src=f"input:count:{r}")
-            total = b.f("events_m", mul(per, count), 6, "m", op["net_m"], sfx, cs)
+            total = b.f("events_m", mul(per, count), 4, "m", op["net_m"], sfx, cs)
             fs.append(total)
             shares = {"needle": op["positions"]["needle"], "looper": op["positions"]["looper"]}
             split = [("needle", "share_needle", "needle_m"), ("looper", "share_bobbin", "bobbin_m")]
@@ -392,7 +425,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
                 cls = op["stitch_class"]
                 ratio = b.f("ratio", add(b.q("coef_a", basis["A"], None, sfx, cs, src="table:coefficients", cls=cls),
                                          mul(b.q("coef_b", basis["B"], None, sfx, cs, src="table:coefficients", cls=cls),
-                                             div(t_q, s_mm.result))), 6, "ratio", op["ratio"], sfx, cs)
+                                             div(t_q, s_mm.result))), 4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "safety":
                 part_rs = []
@@ -405,24 +438,24 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
                     part_rs.append((p, pr))
                 ratio = b.f("ratio", mul(add(*[pr.result for _, pr in part_rs]),
                                          b.q("factor", basis["factor"], None, sfx, cs, src="table:safety")),
-                            6, "ratio", op["ratio"], sfx, cs)
+                            4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "table":
                 ratio = b.f("ratio_table", leaf(b.q("ratio_table", op["ratio"], None, sfx, cs + "_t",
                                                     src="table:ratio", table=basis["table"])),
-                            6, "ratio", op["ratio"], sfx, cs, table=basis["table"])
+                            4, "ratio", op["ratio"], sfx, cs, table=basis["table"])
                 fs.append(ratio)
             elif kind in ("measured_ratio", "library"):
                 key = "ratio_measured" if kind == "measured_ratio" else "ratio_library"
                 ratio = b.f(key, leaf(b.q(key, op["ratio"], None, sfx, cs + "_t", src=f"input:measured:{r}")),
-                            6, "ratio", op["ratio"], sfx, cs)
+                            4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "unravel":
                 lengths = [b.q("unravel_m", v, None, sfx, f"{cs}_{p}", src=f"input:measured:{r}", pos=POS_LOWER[p][i])
                            for p, v in basis["lengths_m"].items()]
                 ratio = b.f("ratio_measured", div(_sum(lengths), b.q("sample_m", basis["sample_m"], None, sfx, cs,
                                                                      src=f"input:measured:{r}")),
-                            6, "ratio", op["ratio"], sfx, cs)
+                            4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "weighing":
                 metres = []
@@ -436,7 +469,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
                     metres.append(m.result)
                 ratio = b.f("ratio_measured", div(_sum(metres), b.q("sewn_m", basis["sewn_m"], None, sfx, cs,
                                                                     src=f"input:measured:{r}")),
-                            6, "ratio", op["ratio"], sfx, cs)
+                            4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             else:
                 continue
@@ -451,7 +484,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
                 fs.append(lm)
                 length = lm.result
             count = b.q("count", basis["count"], None, sfx, cs, src=f"input:count:{r}")
-            seam = b.f("seam_m", mul(length, count, ratio.result), 6, "m", op["net_m"], sfx, cs)
+            seam = b.f("seam_m", mul(length, count, ratio.result), 4, "m", op["net_m"], sfx, cs)
             fs.append(seam)
             src_total = seam
             if op["positions"]["cover"]:
@@ -469,7 +502,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
             if exact_part == 0:
                 continue
             share = b.q(share_key, share_values[pos], 6, sfx, cs, src="table:shares")
-            part = b.f(part_key, mul(src_total.result, div(share, PCT)), 6, "m", exact_part, sfx, cs)
+            part = b.f(part_key, mul(src_total.result, div(share, PCT)), 4, "m", exact_part, sfx, cs)
             fs.append(part)
             item = op["items"]["needle" if pos == "needle" else "looper"]
             (weighed if op.get("weighed") else parts).setdefault(item, []).append(part.result)
@@ -488,7 +521,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
         item_id = line["item"]
         terms: list[Term | Q] = []
         if parts.get(item_id):
-            net = b.f("net_m", _sum(parts[item_id]), 6, "m", line["net_m"], sfx, cs)
+            net = b.f("net_m", _sum(parts[item_id]), 4, "m", line["net_m"], sfx, cs)
             fs.append(net)
             waste = b.q("waste", line["waste_percent"], None, sfx, cs, src=f"list:catalog:{item_id}")
             terms.append(mul(net.result, add(ONE, div(waste, PCT))))
@@ -496,7 +529,7 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
             wsum = b.f("weighed_total_m", _sum(weighed[item_id]), 6, "m", line["weighed_m"], sfx, cs)
             fs.append(wsum)
             terms.append(wsum.result)
-        garment = b.f("garment_m", add(*terms) if len(terms) > 1 else _leaf(terms[0]), 6, "m", line["per_garment_m"],
+        garment = b.f("garment_m", add(*terms) if len(terms) > 1 else _leaf(terms[0]), 4, "m", line["per_garment_m"],
                       sfx, cs)
         fs.append(garment)
         if us:
@@ -508,17 +541,17 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
             garment_terms.append(garment.result)
         # The BOM figure: the garment's thread by weight, from the item's tex (grams per 1,000 m).
         tex = b.q("item_tex", line["tex"], None, sfx, cs, src=f"list:catalog:{item_id}")
-        garment_g = b.f("garment_g", div(mul(garment.result, tex), C("m_per_tex_g", 1000)), 4, "g",
+        garment_g = b.f("garment_g", div(mul(garment.result, tex), C("m_per_tex_g", 1000)), 3, "g",
                         line["per_garment_g"], sfx, cs)
         fs.append(garment_g)
         if us:
-            garment_lb = b.f("garment_lb", div(garment_g.result, C("g_per_lb", sm.GRAMS_PER_POUND)), 6, "lb",
+            garment_lb = b.f("garment_lb", div(garment_g.result, C("g_per_lb", sm.GRAMS_PER_POUND)), 5, "lb",
                              line["per_garment_lb"], sfx, cs)
             fs.append(garment_lb)
             weight_terms.append(garment_lb.result)
         else:
             weight_terms.append(garment_g.result)
-        order = b.f("order_m", mul(garment.result, qty), 4, "m", line["per_order_m"], sfx, cs)
+        order = b.f("order_m", mul(garment.result, qty), 2, "m", line["per_order_m"], sfx, cs)
         fs.append(order)
         if us:
             fs.append(b.f("order_yd", div(order.result, C("m_per_yd", sm.METERS_PER_YARD)), 2, "yd",
@@ -551,9 +584,26 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
     weight_unit = "lb" if us else "g"
     weight_exact = sum(line["per_garment_lb" if us else "per_garment_g"] for line in results["items"])
     weight = b.f("total_garment_weight", _sum(weight_terms), 5 if us else 3, weight_unit, weight_exact, u=weight_unit)
-    total = b.f("total_garment", _sum(garment_terms), 2, total_unit, total_exact, u=total_unit)
+    total = b.f("total_garment", _sum(garment_terms), 4, total_unit, total_exact, u=total_unit)
     cones = b.f("total_cones", _sum(cone_results), 0, "cones", sum(line["cones_to_buy"] for line in results["items"]))
     b.step("total", STEPS["total"][i], [weight, total, cones], weight)
+
+    # The thread items as the answer shows them, so its lines add up to its total as shown (words.shown_parts): each
+    # item's weight rounded, plus or minus one unit in the last decimal where the largest-remainder rule moves it.
+    places = 5 if us else 3
+    if len(weight_terms) > 1:
+        cut = shown_parts(weight_exact, [w.value for w in weight_terms], places)
+        unit_step = C("place_step", 10 ** -places)
+        shown_fs = []
+        for k, (w, value) in enumerate(zip(weight_terms, cut, strict=True), start=1):
+            base = to_places(w, places)
+            moved = round((value - rounded(w.value, places)) / 10 ** -places)
+            term = add(base, unit_step) if moved > 0 else sub(base, unit_step) if moved < 0 else base
+            shown_fs.append(b.f("weight_shown", term, places, weight_unit, value, results["items"][k - 1]["name"],
+                                f"_i{k}", u=weight_unit))
+        back = b.f("total_weight_shown", _sum([f.result for f in shown_fs]), places, weight_unit,
+                   rounded(weight_exact, places), u=weight_unit)
+        b.step("shown", STEPS["shown"][i], [*shown_fs, back], back)
 
     # The cost, from each item's lines, kept as its own step
     if shows_costs and cost_g_terms:

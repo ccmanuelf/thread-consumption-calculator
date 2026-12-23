@@ -14,6 +14,7 @@ import json
 import re
 import string
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from fpdf import FPDF
@@ -221,6 +222,8 @@ class Report:
     math: list[MathStep] = field(default_factory=list)
     math_title: str = ""
     math_lead: str = ""
+    # Said in place of the math when a result does not hold what its math is written from (saved before it).
+    math_missing: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -697,7 +700,8 @@ class _Draw:
                 continue
             pdf.set_fill_color(*rgb(color))
             pdf.rect(x, y, w, bar_h, style="F")
-            share = f"{value / total * 100:.0f}%"
+            # Half-up on the decimal value, as every number the report shows (12.5 % reads 13 %).
+            share = f"{Decimal(f'{value / total * 100:.15g}').quantize(Decimal(1), rounding=ROUND_HALF_UP)}%"
             self.font("Sans", "B", 8.5, "FFFFFF" if color in (CHART_1, PRIMARY) else INK)
             if pdf.get_string_width(share) + 3 < w:
                 pdf.set_xy(x, y + 2.8)
@@ -766,7 +770,7 @@ class _Draw:
         """Every step of the math on pages of its own, after the sections: a reader who wants to redo a number finds
         them all in one place, in the order the calculation works them out."""
         pdf, r = self.pdf, self.r
-        if not r.math:
+        if not r.math and not r.math_missing:
             return
         pdf.add_page()
         self.pages["math"] = pdf.page_no()
@@ -778,7 +782,7 @@ class _Draw:
         pdf.cell(0, 10, r.math_title, new_x="LMARGIN", new_y="NEXT")
         pdf.set_y(y + 15)
         self.font("Sans", "", 9.5, MUTED)
-        pdf.multi_cell(0, 4.8, r.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
+        pdf.multi_cell(0, 4.8, r.math_missing or r.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
         for step in r.math:
             self.math_step(step)
 
