@@ -246,6 +246,15 @@ def test_page_one_and_every_export_name_the_product_the_numbers_are_for(server: 
     assert section_heads and all(head.endswith("Example jeans, style 1001 · Example order 1") for head in section_heads)
 
 
+def test_the_pdf_running_footer_says_who_made_it_in_both_languages(saved) -> None:
+    # The owner's footer (Dec 23): who made it and for whom, then the page, as in the other three calculators
+    client, result = saved
+    english = pdf_text(export(client, result["id"], "pdf")).splitlines()
+    assert "Made by Manuel Campos for the manufacturing industry · Page 1" in english
+    spanish = pdf_text(export(client, result["id"], "pdf", lang="es")).splitlines()
+    assert "Hecho por Manuel Campos para la industria manufacturera · Página 1" in spanish
+
+
 def test_an_order_that_names_no_product_says_so_on_page_one(saved) -> None:
     client, result = saved
     lines = pdf_text(export(client, result["id"], "pdf")).splitlines()

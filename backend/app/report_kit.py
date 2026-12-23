@@ -198,7 +198,7 @@ class Words:
     defaults_lead: str
     no_defaults: str
     standalone: str        # one line: each section stands alone
-    footer: str            # "{app} · By ... · Page {n}"
+    footer: str            # "Made by ... · Page {n}"
 
 
 @dataclass
