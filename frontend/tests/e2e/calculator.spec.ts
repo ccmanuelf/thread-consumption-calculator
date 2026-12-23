@@ -324,7 +324,7 @@ test('the guide opens in both languages, with its PowerUser and Admin part for t
   await page.getByRole('button', { name: 'Spanish' }).click()
   await page.getByRole('tab', { name: 'Guía' }).click()
   await expect(page.getByTestId('guide')).toContainText('44.1743 m')
-  await expect(page.getByTestId('guide')).toContainText('Para PowerUser y Admin')
+  await expect(page.getByTestId('guide')).toContainText('Para el Usuario avanzado y el Administrador')
 })
 
 test('the slim answer bar shows once the big number scrolls out of view', async ({ page }) => {

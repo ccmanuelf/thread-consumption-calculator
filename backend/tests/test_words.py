@@ -156,7 +156,7 @@ ENGLISH_WORDS = {"the", "is", "are", "must", "missing", "needle", "thread", "ite
 CODES = re.compile(r"'[^']*'|\S*[._]\S*|no es una de .*|Faltan ajustes: .*|\b(?:[a-z]+, )+[a-z]+(?: o [a-z]+)?\b")
 
 
-# A role by its code (the page names them Lector, Creador, PowerUser, Admin), also inside a list of codes.
+# A role by its code (the page names them Lector, Creador, Usuario avanzado, Administrador), also inside a list of codes.
 ROLE_CODES = re.compile(r"\b(?:reader|creator|poweruser|admin)\b")
 
 
@@ -326,7 +326,7 @@ def test_every_refusal_the_api_writes_reads_in_spanish():
     # A role reads by the page's Spanish name for it, not its code.
     assert words.problem("This needs the creator role or above", "es") == "Esto necesita el rol Creador o uno mayor"
     assert words.problem("Role must be one of reader, creator, poweruser, admin", "es") == \
-        "El rol debe ser uno de Lector, Creador, PowerUser, Admin"
+        "El rol debe ser uno de Lector, Creador, Usuario avanzado, Administrador"
     page = json.loads((ROOT / "frontend" / "src" / "locales" / "es.json").read_text())
     assert words.ROLES_ES == {k: page["calc"]["role"][k] for k in ("reader", "creator", "poweruser", "admin")}
 
@@ -372,3 +372,18 @@ def test_a_sample_row_and_order_read_in_spanish_and_other_typed_text_stays():
         "Muestra inventada: sobrehilado y puntada de seguridad en mezclilla")
     assert display.localized(r, {"operations": ops}, "en")["order"]["name"] == "Denim test seams"
     assert r["order"]["name"] == "Denim test seams" and r["operations"][0]["name"] == "Over-edge, 2 threads"
+
+
+def test_spanish_names_the_poweruser_and_admin_roles_as_the_embroidery_calculator_does():
+    """The owner's Mac recheck (Dec 23): in Spanish the roles read Usuario avanzado and Administrador, never PowerUser
+    or Admin, in a refusal, a flag on a result and the role list."""
+    assert words.ROLES_ES["poweruser"] == "Usuario avanzado" and words.ROLES_ES["admin"] == "Administrador"
+    assert words.problem("Only a PowerUser or Admin may change a setting for one run", "es") == \
+        "Solo el Usuario avanzado y el Administrador pueden cambiar un ajuste para un cálculo"
+    assert words.problem("The last active Admin cannot be removed or demoted", "es") == \
+        "La última cuenta de Administrador activa no se puede quitar ni bajar de rol"
+    flag = words.flag_text("measured ratio, used for this run only until a PowerUser or Admin approves it", "es")
+    assert flag == "razón medida, usada solo en este cálculo hasta que el Usuario avanzado o el Administrador la apruebe"
+    spanish = [es for _, es in [*words.FLAGS.values(), *words.NOTES.values(), *words.PROBLEMS, *words.PLACES]]
+    spanish += [*words.SHIPPED_ES.values(), *words.ROLES_ES.values()]
+    assert not [text for text in spanish if re.search(r"PowerUser|\bAdmin\b", text)]

@@ -64,8 +64,9 @@ export function readGuide(markdown: string): Block[] {
   return blocks
 }
 
-// The guide's last part, from its "For PowerUser and Admin" heading on, is shown only to PowerUser and Admin.
-const POWER_USER_HEADING = /^## (?:For PowerUser and Admin|Para PowerUser y Admin)\s*$/m
+// The guide's last part, from its "For PowerUser and Admin" heading on (in Spanish "Para el Usuario avanzado y el
+// Administrador"), is shown only to PowerUser and Admin.
+const POWER_USER_HEADING = /^## (?:For PowerUser and Admin|Para el Usuario avanzado y el Administrador)\s*$/m
 
 export function splitGuide(markdown: string): { everyone: string, powerUser: string } {
   const match = POWER_USER_HEADING.exec(markdown)
