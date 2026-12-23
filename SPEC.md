@@ -65,11 +65,20 @@ no rate or cost; the hand-off file never does, whoever exports it.
   mapped, derived or estimated value: the result is flagged.
 
 ### S7 — The quick check (the first screen)
-【M】 Given anyone who opens the app, whatever their role, When the page opens, Then it asks one floor question, "Do
-I have enough thread for this order?", takes the garment, the garments in the order and the fabric thickness (and,
-optionally, the thread on hand), and answers with the order's thread by weight; everything else comes from the site's
-settings, as in Calculate, which stays one press away with the same order filled in. A Reader, who does not run
-orders, sees a note that sends them to Saved results.
+【M】 Given anyone who opens the app, whatever their role, When the page opens, Then it asks one floor question, "How
+much thread does this order need?", takes the order's seams, each as its stitch class (typed as its ISO number) and its
+length, with its count per garment, stitch density and material thickness optional under More, and the garments in
+the order, and answers with the order's thread by weight; everything else comes from the site's settings, as in
+Calculate, which stays one press away with the same seams filled in. A Reader, who does not run orders, sees a note
+that sends them to Saved results.
+
+【M】 The owner's corrections of Dec 23, 2026, which replaced a garment pick, a fabric thickness and the thread on hand:
+"No, no, no. Unless the app is smart enough to identify all seams for any given garment (which I doubt since we are not
+inspecting a garment), we are failing badly by providing a garment pick. The tool should be expecting the seam type +
+seam length, all other details are optional."; on the thread on hand, "thread on hand? We are not keeping inventory";
+and on the question, from "Do I have enough thread for this order?" to "How much thread does this order need?", "Yes,
+change it". The calculators are open and generic, for any shop: the quick check holds no list or pick of products,
+garments, fabrics, threads or machines, only what a line leader reads from the order or already knows.
 
 ## Expectations
 
@@ -202,7 +211,7 @@ drawstring exit 0.68 (all 50/50).
 | AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
 | AC19 | The math, the operations table and the thread-per-item table start folded on the run and saved screens; each opens and closes with its own button, by mouse or keyboard, which reports its state (`aria-expanded`) and names its section; warnings and what the run changed stay in view; a ratio waiting for approval opens the operations table; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC20 | 【M】 (Dec 22, the owner's picks) The answer leads with the thread per garment by weight, all thread items together (the BOM figure, pounds or grams), with one line per thread item and the order's weight under it; the answer card shows no cones to buy, which stay in the Thread to buy panel and the per-item table; the operations come before the order quantity; a stitch class reads by its name with its code beside it and the ratio paths in words; density, thickness and the ratio path sit under Fine-tune this seam, folded on every seam until opened, its line counting the values set; a one-run change picks its setting by its plain name (a thread item or event first, then which of its values), with any other setting still reachable by its path; no number changes | e2e `calculator.spec.ts` |
-| AC22 | 【M】 (Dec 23, the owner's approval of the simple first screen, below) The app opens on the quick check for every role, solo mode included: the question "Do I have enough thread for this order?"; the garment (the sample, or the newest saved result of each product), the garments in the order and the fabric thickness (typed into each seam that has no thickness of its own; blank takes the site's setting), and, once the answer shows, the thread on hand for each thread item, optional. The answer leads with the order's thread by weight, all thread items together with each item's waste included, the thread per garment under it, and one line per item when there are several; with the thread on hand typed, it says how much is to spare or how much more to get, as help, never as a judgment. "See how it's figured", folded at first, lists the values the run used (default ones marked) and the backend's own math with this order's numbers, and opens the same order in Calculate. The sample order loads first with its note, and "Start my own order" and "Bring the sample back" swap it. A Reader sees a note and a way to Saved results, never a form. The quick check sends the request Calculate sends for the same order, to the same route, so its answer equals Calculate's for the same order: the order's weight is Calculate's answer's second line and the thread per garment its big number, both read from one calculation (`frontend/src/lib/units.ts`); no figure changes. It works at 360 px with no sideways scroll, every tap target at least 44 px and no text under 14 px, in English and Spanish | `frontend/tests/unit/simple.test.ts` (200 generated orders), `quick-screen.test.ts`, `guide.test.ts`, `backend/tests/test_user_guide.py`, e2e `quick.spec.ts` |
+| AC22 | 【M】 (Dec 23, the owner's approval of the simple first screen and his corrections the same day, S7) The app opens on the quick check for every role, solo mode included: the question "How much thread does this order need?"; the seams, each a row with its stitch class typed as its ISO number (no list to pick from; a class the engine does not work out is marked and named in the engine's own words) and its length with its unit (in, cm, mm, m or yd; inches, or centimeters under the metric switch, to start), and under the row's More its count per garment, stitch density and material thickness, blank for the site's setting with that setting as the hint; Add a seam, and Remove with Undo; and the garments in the order, blank for the site's setting (1), said in the answer. Each seam takes the thread items Calculate gives a new row (the catalog's first two); the sample's seams keep the sample's. No garment, fabric, thread or machine is picked, and nothing about thread on hand, cones or whether the thread is enough shows. The answer leads with the order's thread by weight, all thread items together with each item's waste included, the thread per garment under it, and one line per item when there are several, worded as help. "See how it's figured", folded at first, lists the values the run used (default ones marked: garments, count, density, thickness, where the ratio comes from, each thread item's tex and waste %, the settings version) and the backend's own math steps with this order's numbers, the cones and costs left to Calculate, and opens the same seams in Calculate ("Open the full planner"). The sample order (Calculate's sample: four seams, 10 cm each at 4 st/cm, in the study's thread) loads first with its note, and "Start my own order" and "Bring the sample back" swap it. A Reader sees a note and a way to Saved results, never a form. The quick check sends the request Calculate sends for the same seams and garments, to the same route, so its answer equals Calculate's: the order's weight is Calculate's answer's second line and the thread per garment its big number, both read from one calculation (`frontend/src/lib/units.ts`); no figure changes. It works at 360 px with no sideways scroll, every tap target at least 44 px and no text under 14 px, in English and Spanish | `frontend/tests/unit/simple.test.ts` (240 generated orders), `quick-screen.test.ts`, `guide.test.ts`, `backend/tests/test_user_guide.py`, e2e `quick.spec.ts` |
 | AC21 | 【M】 (Dec 22, the owner's picks) The app shows its own logo, a thread spool beside a needle on a berry tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon), one of a family of four, one per calculator: beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend at `/logo.svg`; no number changes | e2e `shell.spec.ts` |
 
 ## Known-answer checks
@@ -293,10 +302,11 @@ Web interface: follows the visual standard; started from the web starter.
 ### The quick check, its approval
 
 【M】 The owner approved the simple first screen on Dec 23, 2026, for all four calculators: on the cutting room's mock,
-"Looks perfect!!!"; on the four opening questions, this calculator's "Do I have enough thread for this order?" among
-them, "Yes, go with these."; on whom it opens for, "Yes, for every role"; and, the same day, "If it is worth doing,
-let's do it right." Calculate stays exactly as it was, one tab away. 【C】 The inputs, defaults and wording come from
-the calculator's own logic and words (`docs/SETTLED.md` › *Settled Dec 23, the quick check*).
+"Looks perfect!!!"; on the four opening questions, "Yes, go with these."; on whom it opens for, "Yes, for every
+role"; and, the same day, "If it is worth doing, let's do it right." The same day he corrected this calculator's quick
+check (S7): seams typed as stitch class and length in place of a garment pick, no thread on hand, and the question
+"How much thread does this order need?". Calculate stays exactly as it was, one tab away. 【C】 The inputs, defaults
+and wording come from the calculator's own logic and words (`docs/SETTLED.md` › *Settled Dec 23, the quick check*).
 
 ## Open questions
 
@@ -309,8 +319,9 @@ owner did not pick and values that live only in the private check. On 2026-12-22
 own face (AC17 and AC20, and `docs/SETTLED.md` › *Settled in the Dec 22 face*), and asked that page 1 name the
 product the numbers are for; no formula or known answer changed. The same day the owner asked for a logo for each calculator,
 shown "Everywhere", and approved this drawing and its color ("the other three are approved", with the harness
-calculator's pick) (AC21). On 2026-12-23 the owner approved the simple first screen, the quick check, for every role
-(S7, AC22, *The quick check, its approval*); no formula or known answer changed.
+calculator's pick) (AC21). On 2026-12-23 the owner approved the simple first screen, the quick check, for every role,
+and the same day corrected its inputs to the seams and the garments (S7, AC22, *The quick check, its approval*); no
+formula or known answer changed.
 
 ## Sources
 

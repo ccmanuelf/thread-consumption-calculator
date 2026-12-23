@@ -48,7 +48,7 @@ async function load() {
   }
 }
 
-// "Open this order in Calculate": Calculate takes the quick check's order as its own, then opens.
+// "Open the full planner": Calculate takes the quick check's order as its own, then opens.
 async function openPlanner(order: Parameters<NonNullable<typeof runScreen.value>['fill']>[0]) {
   runScreen.value?.fill(order)
   tab.value = 'run'

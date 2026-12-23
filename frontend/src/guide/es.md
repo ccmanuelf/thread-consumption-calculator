@@ -6,23 +6,16 @@ La calculadora se basa en métodos publicados (la geometría de la puntada y las
 
 ## La revisión rápida
 
-La aplicación abre en **Revisión rápida**, para todos los roles: una pregunta, "¿Me alcanza el hilo para esta orden?", y una respuesta. Elija la prenda (la muestra, o el resultado guardado más reciente de cada producto), luego escriba las prendas de la orden y, si lo conoce, el grosor de la tela. Un campo en blanco toma el valor del sitio, como en **Calcular**; una costura con su propio grosor lo conserva. La respuesta es el hilo de la orden en peso, todos los hilos juntos, con el desperdicio incluido, y debajo el hilo por prenda. Escriba el hilo en existencia para ver si cubre la orden. **Ver cómo se calcula** muestra lo que usó el cálculo y cada paso con sus números, y abre la misma orden en **Calcular** para las costuras, los conos, guardar y exportar. Las dos pantallas envían la misma solicitud, así que muestran las mismas cifras. El Lector ve una nota en su lugar.
+La aplicación abre en **Revisión rápida**, para todos los roles: "¿Cuánto hilo necesita esta orden?" Escriba cada costura con su clase de puntada, el número ISO como 301 o 504, y su largo; **Agregar una costura** agrega la siguiente. **Más datos** tiene las veces por prenda, la densidad de puntada y el grosor del material de la costura: en blanco, cada uno toma el valor del sitio, como en **Calcular**, y cada costura toma los primeros hilos del catálogo, como una fila nueva allá. Luego escriba las prendas de la orden; en blanco cuenta 1. La respuesta es el hilo de la orden en peso, con el desperdicio incluido, y debajo el hilo por prenda, y una línea por hilo cuando hay varios. **Ver cómo se calcula** muestra los valores usados y cada paso con sus números, y abre las mismas costuras en **Calcular**, el cálculo completo, con las mismas cifras. El Lector ve una nota en su lugar.
 
-El ejemplo es la muestra sobre tela de 1 mm, para 1,200 prendas, con 1 lb de hilo en existencia.
+El ejemplo son dos costuras para 500 prendas, todo lo demás con los valores del sitio.
 
 ```example
-Prenda: Pantalón de mezclilla, estilo de muestra
-Prendas en la orden: 1200
-Grosor de la tela: 1 mm
-Hilo en existencia: 1 lb
-Hilo: spun-polyester-63
-Operación: Sobrehilado, 2 hilos; 503; 10 cm × 1; 4 st/cm; 1 mm
-Operación: Sobrehilado, 3 hilos; 504; 10 cm × 1; 4 st/cm; 1 mm
-Operación: Sobrehilado, 4 hilos; 514; 10 cm × 1; 4 st/cm; 1 mm
-Operación: Puntada de seguridad, 5 hilos; 516; 10 cm × 1; 4 st/cm; 1 mm
-Esperado hilo por prenda en peso: 0.00094 lb
-Esperado hilo para la orden en peso: 1.13 lb
-Esperado hilo a conseguir: 0.13 lb
+Prendas en la orden: 500
+Costura: 301; 60 in
+Costura: 504; 25 in × 2
+Esperado hilo por prenda en peso: 0.00119 lb
+Esperado hilo para la orden en peso: 0.595 lb
 ```
 
 ## Calcular un estilo

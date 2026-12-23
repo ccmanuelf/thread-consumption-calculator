@@ -1,25 +1,32 @@
+import type { About } from '@/lib/operations'
+import type { QuickSeam } from '@/lib/simple'
 import type { Units } from '@/lib/units'
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
+import { units } from '@/composables/useUnits'
+import { newSeam } from '@/lib/simple'
+import { entryUnits } from '@/lib/units'
 
 // What the quick check holds while the person moves between tabs: the screen itself is drawn only while its tab is
 // open, so it keeps its order here, for this visit. A new visit starts on the sample, as Calculate does.
+export type QuickLine = QuickSeam & { id: number, more: boolean }
+
 export interface QuickState {
-  /** 'sample', 'saved:<id>', or '' before a garment is picked. */
-  garment: string
-  pieces: string
-  fabric: string
-  /** The fabric thickness's unit; '' follows the units switch (in, or mm under the metric switch). */
-  fabricUnit: string
-  /** Thread on hand by thread item, kept per unit system, since a weight typed in pounds is not one in grams. */
-  onHand: Record<Units, Record<string, string>>
-  /** The sample order, untouched: its note shows. */
+  /** The sample order, untouched: the screen shows the sample (in the page's language) and its note. */
   sample: boolean
+  /** The person's own order (or the sample's, once changed): its seams, as typed. */
+  seams: QuickLine[]
+  pieces: string
+  name: string
+  about: About
   /** "See how it's figured" is open. */
   open: boolean
 }
 
+let nextId = 1
+export const line = (seam: QuickSeam, more = false): QuickLine => ({ ...seam, id: nextId++, more })
+
 function fresh(): QuickState {
-  return { garment: 'sample', pieces: '', fabric: '', fabricUnit: '', onHand: { us: {}, metric: {} }, sample: true, open: false }
+  return { sample: true, seams: [], pieces: '', name: '', about: { product: '', description: '' }, open: false }
 }
 
 export const quick = reactive<QuickState>(fresh())
@@ -29,7 +36,17 @@ export function backToSample() {
   Object.assign(quick, { ...fresh(), open: quick.open })
 }
 
-/** An empty order of the person's own: no garment picked yet, nothing typed. */
-export function startOwnOrder() {
-  Object.assign(quick, { ...fresh(), garment: '', sample: false, open: quick.open })
+/** An empty order of the person's own: one blank seam, as Calculate's "Start my own order" leaves one blank row. */
+export function startOwnOrder(catalogIds: string[], system: Units = units.value) {
+  Object.assign(quick, { ...fresh(), sample: false, seams: [line(newSeam(system, catalogIds))], open: quick.open })
 }
+
+// A seam with nothing typed in its length, density and thickness follows the units switch; a seam already typed keeps
+// the units it was typed in, as a row does in Calculate.
+watch(units, (system) => {
+  const to = entryUnits(system)
+  for (const seam of quick.seams) {
+    if (!seam.length && !seam.density && !seam.thickness)
+      Object.assign(seam, { lengthUnit: to.length, densityUnit: to.density, thicknessUnit: to.thickness })
+  }
+})

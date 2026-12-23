@@ -1,67 +1,97 @@
-// The quick check (the first screen): a few inputs a supervisor already knows, turned into the very order the full
-// Calculate screen would hold for them, so both screens send the same request and show the same figures. Nothing here
-// calculates a figure: the order goes to the same backend route as Calculate's live answer, and the page reads the
-// answer from it (tests/unit/simple.test.ts holds the two requests equal for generated orders).
+// The quick check (the first screen): the seams of the order, each typed as its stitch class and its length, and the
+// garments in the order, turned into the very order the full Calculate screen would hold for them, so both screens
+// send the same request and show the same figures. Nothing here calculates a figure: the order goes to the same
+// backend route as Calculate's live answer, and the page reads the answer from it (tests/unit/simple.test.ts holds the
+// two requests equal for generated orders).
 
-import type { Inputs, ItemLine } from '@/api'
+import type { Inputs, ItemLine, MathStepView } from '@/api'
 import type { About, Row } from '@/lib/operations'
 import type { Units } from '@/lib/units'
-import { fromInputs, numberOf, sampleOrder, toInputs } from '@/lib/operations'
-import { garmentPlaces, garmentWeight, orderPlaces, orderWeight, rounded, shown, shownLines } from '@/lib/units'
+import { newRow, readyToRun, sampleOrder, toInputs } from '@/lib/operations'
+import { entryUnits, garmentPlaces, garmentWeight, orderPlaces, orderWeight, shown, shownLines } from '@/lib/units'
 
-/** A garment: the seams and events one garment takes, as Calculate holds them (the sample, or a saved result's). */
-export interface Garment {
-  /** 'sample', or 'saved:<id>' for the newest saved result of a product. */
-  key: string
-  /** The order name Calculate fills in with it: the sample's own; a saved garment starts a new, unnamed order. */
+/** One seam as the quick check holds it: what the screen shows (its stitch class and length, and under More its count,
+ * density and thickness, blank for the site's setting), and what it carries without showing, as Calculate gives a
+ * new row: no name, and the thread catalog's first items; the sample's seams carry the sample's names and thread. */
+export interface QuickSeam {
+  stitchClass: string
+  length: string
+  lengthUnit: string
+  count: string
+  density: string
+  densityUnit: string
+  thickness: string
+  thicknessUnit: string
+  name: string
+  needleItem: string
+  looperItem: string
+}
+
+/** What the quick check asks for: the seams and the garments in the order. The order's name, product and description
+ * are the sample's while it is the sample's order, else blank, as in Calculate. */
+export interface QuickOrder {
   name: string
   about: About
-  rows: Row[]
-  sample: boolean
-  /** The sample's thread item is not in this catalog, so its rows take the catalog's first items. */
-  itemMissing?: boolean
-}
-
-/** The sample garment: the sample order Calculate loads (lib/operations sampleOrder), rows, names and thread items
- * alike, so the quick check's sample and Calculate's are one order. */
-export function sampleGarment(make: (kind: Row['kind']) => Row, catalogIds: string[],
-  words: Parameters<typeof sampleOrder>[2]): Garment {
-  const s = sampleOrder(make, catalogIds, words)
-  return { key: 'sample', name: s.name, about: s.about, rows: s.rows, sample: true, itemMissing: s.itemMissing }
-}
-
-/** A saved result's garment: its seams and events as Calculate reads them back (lib/operations fromInputs), its
- * product and description; its order name and quantity stay with that saved order. */
-export function savedGarment(id: number, inputs: Inputs, fallback: Row): Garment {
-  const read = fromInputs(inputs, fallback)
-  return { key: `saved:${id}`, name: '', about: read.about, rows: read.rows, sample: false }
-}
-
-/** What the quick check asks for. Blank fields take the site's settings, as a blank field does in Calculate. */
-export interface QuickOrder {
-  garment: Garment
-  /** Garments in the order: Calculate's order quantity. */
   pieces: string
-  /** The fabric's thickness, typed into every seam that has no thickness of its own. */
-  fabric: string
-  fabricUnit: string
+  seams: QuickSeam[]
 }
 
-/** The order as Calculate holds it once the quick check fills it in: the garment's rows, the fabric thickness in each
- * seam that has none of its own (in Calculate's own field, Fine-tune this seam › Material thickness), and the garments
- * as the order quantity. The garment itself is never changed. */
-export function plannerOrder(order: QuickOrder): { name: string, about: About, quantity: string, rows: Row[] } {
-  const fabric = order.fabric.trim()
-  const rows = order.garment.rows.map(row => (row.kind === 'seam' && fabric && !row.thickness.trim()
-    ? { ...row, thickness: order.fabric, thicknessUnit: order.fabricUnit }
-    : { ...row }))
-  return { name: order.garment.name, about: { ...order.garment.about }, quantity: order.pieces, rows }
+/** The thread items Calculate gives a new row: the catalog's first item for the needle, its second for the looper
+ * (the first again in a catalog of one). */
+export function firstItems(catalogIds: string[]) {
+  return { needle: catalogIds[0] ?? '', looper: catalogIds[1] ?? catalogIds[0] ?? '' }
+}
+
+const SEAM_FIELDS = ['stitchClass', 'length', 'lengthUnit', 'count', 'density', 'densityUnit', 'thickness', 'thicknessUnit', 'name', 'needleItem', 'looperItem'] as const
+
+function seamOf(row: Row): QuickSeam {
+  return Object.fromEntries(SEAM_FIELDS.map(key => [key, row[key]])) as unknown as QuickSeam
+}
+
+/** A new seam, as Calculate makes a new row: the units switch's entry units and the catalog's first thread items. */
+export function newSeam(units: Units, catalogIds: string[]): QuickSeam {
+  return seamOf(newRow('seam', entryUnits(units), firstItems(catalogIds)))
+}
+
+/** The sample: the sample order Calculate loads (lib/operations sampleOrder), as seams, with its names and thread
+ * item, so the quick check's sample and Calculate's are one order. Its quantity is blank, as there. */
+export function sampleQuick(units: Units, catalogIds: string[], words: Parameters<typeof sampleOrder>[2]) {
+  const s = sampleOrder(kind => newRow(kind, entryUnits(units), firstItems(catalogIds)), catalogIds, words)
+  const order: QuickOrder = { name: s.name, about: s.about, pieces: s.quantity, seams: s.rows.map(seamOf) }
+  return { order, itemMissing: s.itemMissing }
+}
+
+/** The order as Calculate holds it once the quick check fills it in: each seam a Calculate row (a new row, with the
+ * seam's values typed in), the garments as the order quantity. */
+export function plannerOrder(order: QuickOrder, units: Units, catalogIds: string[]) {
+  const rows = order.seams.map((seam): Row => ({ ...newRow('seam', entryUnits(units), firstItems(catalogIds)), ...seam }))
+  return { name: order.name, about: { ...order.about }, quantity: order.pieces, rows }
 }
 
 /** The request body for the backend: the one Calculate sends for the same order (lib/operations toInputs). */
-export function quickInputs(order: QuickOrder): Inputs {
-  const planned = plannerOrder(order)
+export function quickInputs(order: QuickOrder, units: Units, catalogIds: string[]): Inputs {
+  const planned = plannerOrder(order, units, catalogIds)
   return toInputs(planned.name, planned.quantity, planned.rows, planned.about)
+}
+
+/** The stitch classes the engine works out, the list Calculate's stitch class offers: the coefficient table's classes
+ * and the safety stitches built from them. */
+export function stitchClasses(settings: { coefficients?: { rows?: object }, safety?: object }): string[] {
+  return [...new Set([...Object.keys(settings.coefficients?.rows ?? {}), ...Object.keys(settings.safety ?? {})])].sort()
+}
+
+/** A typed stitch class the engine does not work out. Blank is not one: it is still to be typed. */
+export function unknownClass(seam: QuickSeam, classes: string[]) {
+  const typed = seam.stitchClass.trim()
+  return typed !== '' && !classes.includes(typed)
+}
+
+/** The quick check asks for each seam's stitch class and length (the owner's words of Dec 23, 2026: "The tool should be
+ * expecting the seam type + seam length"); with both typed and every number readable, the answer can be asked for. A
+ * class the engine does not know is still sent, so the engine names it in its own words, as Calculate shows them. */
+export function readyToAsk(order: QuickOrder, units: Units, catalogIds: string[]) {
+  const planned = plannerOrder(order, units, catalogIds)
+  return order.seams.every(seam => seam.stitchClass.trim() !== '') && readyToRun(planned.quantity, planned.rows)
 }
 
 // ----------------------------------------------------------------- reading the answer
@@ -75,7 +105,7 @@ export function garmentAnswer(items: ItemLine[], units: Units, lang: string) {
 export interface ItemAnswer {
   item: string
   name: string
-  /** The order's weight of this item as shown, and as a number (what the reader sees, for the comparison). */
+  /** The order's weight of this item as shown, and as a number (what the reader sees, for the math's last step). */
   order: string
   orderValue: number
   orderPlaces: number
@@ -101,21 +131,12 @@ export function orderAnswer(items: ItemLine[], units: Units, lang: string) {
   }
 }
 
-export type OnHand =
-  | { kind: 'blank' }
-  | { kind: 'unreadable' }
-  | { kind: 'enough' | 'short' | 'exact', difference: string }
-
-/** Thread on hand against what the order needs, as the reader sees it: the plain difference of the typed weight and
- * the shown figure, rounded at that figure's places. */
-export function compareOnHand(typed: string, need: number, places: number, lang: string): OnHand {
-  const have = numberOf(typed)
-  if (have === null)
-    return { kind: 'blank' }
-  if (Number.isNaN(have) || have < 0)
-    return { kind: 'unreadable' }
-  const difference = rounded(have - need, places)
-  if (difference === 0)
-    return { kind: 'exact', difference: shown(0, places, lang) }
-  return { kind: difference > 0 ? 'enough' : 'short', difference: shown(Math.abs(difference), places, lang) }
+/** The backend's own math steps, as the quick check shows them: every step and formula that leads to the weights, with
+ * the cones to buy and the cost left to Calculate (the quick check answers in weight; the owner's words of Dec 23,
+ * 2026: no cones on it). Nothing is recalculated: steps and formulas are the backend's, as sent. */
+export function quickMath(math: MathStepView[]): MathStepView[] {
+  return math.filter(step => step.key !== 'cost').map(step => ({
+    ...step,
+    formulas: step.formulas.filter(f => !f.code.startsWith('cones_') && f.code !== 'total_cones'),
+  }))
 }

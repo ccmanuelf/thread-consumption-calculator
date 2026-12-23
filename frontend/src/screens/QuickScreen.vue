@@ -1,30 +1,32 @@
 <script setup lang="ts">
-import type { Lang, SavedResult, SavedSummary, Settings } from '@/api'
+import type { Lang, SavedResult, Settings } from '@/api'
+import type { QuickLine } from '@/composables/useQuickCheck'
 import type { Formula } from '@/lib/formula'
-import type { Garment, OnHand } from '@/lib/simple'
-import type { Row } from '@/lib/operations'
-import { IconArrowRight, IconChevronDown, IconMathFunction, IconWeight } from '@tabler/icons-vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { QuickOrder } from '@/lib/simple'
+import { IconArrowRight, IconChevronDown, IconMathFunction, IconPlus, IconWeight, IconX } from '@tabler/icons-vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import SampleNote from '@/components/calc/SampleNote.vue'
 import { api, ApiError } from '@/api'
-import { backToSample, quick, startOwnOrder } from '@/composables/useQuickCheck'
+import { backToSample, line, quick, startOwnOrder } from '@/composables/useQuickCheck'
+import { useUndoNote } from '@/composables/useUndoNote'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { add, formula, quantity } from '@/lib/formula'
-import { newRow, numberOf, readyToRun } from '@/lib/operations'
-import { shippedName, sampleText } from '@/lib/shipped'
-import { compareOnHand, garmentAnswer, orderAnswer, plannerOrder, quickInputs, sampleGarment, savedGarment } from '@/lib/simple'
-import { defaultInUnit, entryUnits, figure, weightUnit } from '@/lib/units'
+import { unreadableFields } from '@/lib/operations'
+import { shippedName } from '@/lib/shipped'
+import { garmentAnswer, newSeam, orderAnswer, plannerOrder, quickInputs, quickMath, readyToAsk, sampleQuick, stitchClasses, unknownClass } from '@/lib/simple'
+import { defaultInUnit, figure, weightUnit } from '@/lib/units'
 
-// The quick check, the first screen for every role: one floor question, a few inputs a supervisor already knows, one
-// big answer. Everything else is the site's settings, the same ones Calculate uses: the order goes to Calculate's own
-// live-answer route as the very request Calculate sends for it (lib/simple.ts), and every figure here is read from
-// that answer. "See how it's figured" shows what the run used and the backend's own math; Calculate, with this order
-// filled in, is one press away.
+// The quick check, the first screen for every role: one floor question, the seams of the order (each its stitch class
+// and its length; count, density and thickness optional under More) and the garments in the order, and one big answer.
+// Everything else is the site's settings, the same ones Calculate uses: the order goes to Calculate's own live-answer
+// route as the very request Calculate sends for it (lib/simple.ts), and every figure here is read from that answer.
+// "See how it's figured" shows what the run used and the backend's own math; Calculate, with this order filled in, is
+// one press away.
 const props = defineProps<{ settings: Settings, canRun: boolean }>()
 const emit = defineEmits<{
   openPlanner: [order: ReturnType<typeof plannerOrder> & { sample: boolean, itemMissing: boolean }]
@@ -32,94 +34,72 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const undoNote = useUndoNote()
 
-// ----------------------------------------------------------------- the garments to pick from
-const catalog = computed(() => (props.settings.catalog ?? []) as { id: string }[])
-function make(kind: Row['kind']): Row {
-  // A new row as Calculate makes one: the units switch's entry units and the catalog's first thread items.
-  return newRow(kind, entryUnits(units.value), { needle: catalog.value[0]?.id ?? '', looper: catalog.value[1]?.id ?? catalog.value[0]?.id ?? '' })
-}
-const sample = computed(() => sampleGarment(make, catalog.value.map(i => i.id), {
+const catalogIds = computed(() => ((props.settings.catalog ?? []) as { id: string }[]).map(i => i.id))
+const classes = computed(() => stitchClasses(props.settings))
+const defaults = computed(() => props.settings.defaults ?? {})
+const lengthUnits = ['in', 'cm', 'mm', 'm', 'yd']
+
+// ----------------------------------------------------------------- the sample
+// While the sample is untouched it follows the page's language and units, as a fresh load of it would; the first
+// change makes the order the person's own, from the seams as they stand.
+const sampleOf = () => sampleQuick(units.value, catalogIds.value, {
   order: t('sample.order'),
   row: (c: string) => t(`sample.rows.${c}`),
   product: t('sample.product'),
   description: t('sample.description'),
-}))
-
-// Saved results, newest first: each product's newest one is its garment.
-const saved = ref<SavedSummary[]>([])
-const savedLabel = (row: SavedSummary) => sampleText(row.order.product || row.order.name, language.value) || t('quick.savedGarment', { id: row.id })
-const choices = computed(() => {
-  const seen = new Set<string>()
-  const list = [{ key: 'sample', label: t('sample.product'), note: t('quick.sampleGarment') }]
-  for (const row of saved.value) {
-    const label = savedLabel(row)
-    if (seen.has(label))
-      continue
-    seen.add(label)
-    list.push({ key: `saved:${row.id}`, label, note: t('quick.savedGarment', { id: row.id }) })
-  }
-  return list
 })
-const loaded = ref<Record<string, Garment>>({})
-const garment = computed<Garment | null>(() => (quick.garment === 'sample' ? sample.value : loaded.value[quick.garment] ?? null))
-const garmentLabel = computed(() => choices.value.find(c => c.key === quick.garment)?.label ?? '')
-
-async function loadGarment(key: string) {
-  if (!key.startsWith('saved:') || loaded.value[key])
-    return
-  const id = Number(key.slice('saved:'.length))
-  try {
-    const result = await api.result(id, language.value as Lang, units.value)
-    loaded.value = { ...loaded.value, [key]: savedGarment(id, result.inputs, make('seam')) }
-  }
-  catch (error) {
-    problems.value = error instanceof ApiError ? error.problems : [String(error)]
-  }
+const itemMissing = computed(() => sampleOf().itemMissing)
+function loadSample() {
+  const s = sampleOf().order
+  Object.assign(quick, { seams: s.seams.map(seam => line(seam)), name: s.name, about: s.about, pieces: s.pieces })
 }
-
-onMounted(async () => {
-  if (!props.canRun)
-    return
-  try {
-    saved.value = await api.results()
-  }
-  catch {
-    saved.value = []
-  }
-  // A garment picked on an earlier visit to this tab that is no longer listed goes back to none picked.
-  if (quick.garment.startsWith('saved:') && !choices.value.some(c => c.key === quick.garment))
-    quick.garment = ''
-  await loadGarment(quick.garment)
-})
-
-const fabricUnit = computed(() => quick.fabricUnit || entryUnits(units.value).thickness)
-const defaults = computed(() => props.settings.defaults ?? {})
-const order = computed(() => (garment.value
-  ? { garment: garment.value, pieces: quick.pieces, fabric: quick.fabric, fabricUnit: fabricUnit.value }
-  : null))
+watch([language, units, catalogIds], () => {
+  if (quick.sample)
+    loadSample()
+}, { immediate: true })
 
 // Any change makes the order the person's own, as in Calculate.
 function edited() {
   quick.sample = false
+  undoNote.edited()
 }
-async function pick(key: string) {
-  if (quick.garment === key)
-    return
-  quick.garment = key
+
+const order = computed<QuickOrder>(() => ({ name: quick.name, about: quick.about, pieces: quick.pieces, seams: quick.seams }))
+
+// ----------------------------------------------------------------- the seams
+const fieldId = (seam: QuickLine, key: string) => `quick-${seam.id}-${key}`
+async function addSeam() {
+  quick.seams.push(line(newSeam(units.value, catalogIds.value)))
   edited()
-  await loadGarment(key)
+  await nextTick()
+  document.getElementById(fieldId(quick.seams.at(-1)!, 'class'))?.focus()
 }
-// Typed fabric keeps the unit it was typed in, as a typed row does in Calculate when the units switch changes.
-function onFabric() {
-  if (!quick.fabricUnit)
-    quick.fabricUnit = entryUnits(units.value).thickness
+const snapshot = () => ({
+  seams: quick.seams.map(seam => ({ ...seam })),
+  pieces: quick.pieces,
+  name: quick.name,
+  about: { ...quick.about },
+  sample: quick.sample,
+})
+function restore(saved: ReturnType<typeof snapshot>) {
+  Object.assign(quick, saved)
+}
+function removeSeam(index: number) {
+  const saved = snapshot()
+  quick.seams.splice(index, 1)
   edited()
+  undoNote.show({ text: t('run.rowRemoved', { row: index + 1 }), undoLabel: t('run.undoRow', { row: index + 1 }), undo: () => restore(saved) })
 }
-function setFabricUnit(event: Event) {
-  quick.fabricUnit = (event.target as HTMLSelectElement).value
-  edited()
+function toggleMore(seam: QuickLine) {
+  seam.more = !seam.more
 }
+const moreSet = (seam: QuickLine) => [seam.count, seam.density, seam.thickness].filter(v => v.trim()).length
+const densityHint = (seam: QuickLine) => t('run.defaultIs', { value: defaultInUnit(defaults.value.density, seam.densityUnit, language.value) })
+const thicknessHint = (seam: QuickLine) => t('run.defaultIs', { value: defaultInUnit(defaults.value.thickness, seam.thicknessUnit, language.value) })
+const countHint = computed(() => t('run.defaultIs', { value: defaults.value.count?.value ?? 1 }))
+const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.order_quantity?.value ?? 1 }))
 
 // ----------------------------------------------------------------- the answer, from Calculate's own route
 const view = ref<SavedResult | null>(null)
@@ -127,22 +107,20 @@ const problems = ref<string[]>([])
 let asked = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
+// Fields with text that is not a number, named as Calculate names them, before anything is sent.
 function unreadable(): string[] {
-  const out: string[] = []
-  if (Number.isNaN(numberOf(quick.pieces)))
-    out.push(t('run.notANumber', { field: t('quick.pieces') }))
-  if (Number.isNaN(numberOf(quick.fabric)))
-    out.push(t('run.notANumber', { field: t('quick.fabric') }))
-  return out
+  const planned = plannerOrder(order.value, units.value, catalogIds.value)
+  return unreadableFields(planned.quantity, planned.rows).map(u => u.row === 0
+    ? t('run.notANumber', { field: t('quick.pieces') })
+    : t('run.notANumberRow', { row: u.row, field: t(`run.field.${u.field}`) }))
 }
 
 watch([order, language, units], () => {
   clearTimeout(timer)
-  const planned = order.value ? plannerOrder(order.value) : null
-  if (!props.canRun || !planned || unreadable().length || !readyToRun(planned.quantity, planned.rows)) {
+  if (!props.canRun || !readyToAsk(order.value, units.value, catalogIds.value)) {
     asked++
     view.value = null
-    problems.value = unreadable()
+    problems.value = props.canRun ? unreadable() : []
     return
   }
   timer = setTimeout(refresh, 250)
@@ -150,12 +128,10 @@ watch([order, language, units], () => {
 onBeforeUnmount(() => clearTimeout(timer))
 
 async function refresh() {
-  if (!order.value)
-    return
   const mine = ++asked
   try {
     // Never a one-run change: Calculate holds those, for a PowerUser or Admin.
-    const answer = await api.preview(quickInputs(order.value), [], language.value as Lang, units.value)
+    const answer = await api.preview(quickInputs(order.value, units.value, catalogIds.value), [], language.value as Lang, units.value)
     if (mine !== asked)
       return
     view.value = answer
@@ -180,56 +156,39 @@ const second = computed(() => {
   const n = results.value.order.quantity
   return t('quick.second', { weight: perGarment.value, unit: unit.value, quantity: t('answer.garments', { n: figure(n, 0, language.value) }, n === 1 ? 1 : 2) })
 })
+// What the card says before the answer: what is still to type, that the answer is on its way, or that the inputs
+// name something to fix.
+const emptyText = computed(() => {
+  if (problems.value.length)
+    return t('quick.fix')
+  return readyToAsk(order.value, units.value, catalogIds.value) ? t('quick.working') : t('quick.empty')
+})
 const quantityIsDefault = computed(() => results.value?.order.quantity_source === 'default')
 
-const onHandOf = (item: string) => quick.onHand[units.value][item] ?? ''
-function setOnHand(item: string, event: Event) {
-  quick.onHand[units.value] = { ...quick.onHand[units.value], [item]: (event.target as HTMLInputElement).value }
-  edited()
-}
-const checks = computed(() => (answer.value?.items ?? []).map(line => ({
-  ...line,
-  onHand: compareOnHand(onHandOf(line.item), line.orderValue, line.orderPlaces, language.value) as OnHand,
-})))
-const compared = computed(() => checks.value.filter(c => c.onHand.kind === 'enough' || c.onHand.kind === 'short' || c.onHand.kind === 'exact'))
-const short = computed(() => compared.value.filter(c => c.onHand.kind === 'short'))
-// One verdict for the order: for one thread item, its own sentence; for several, once every item has been compared.
-const verdict = computed(() => {
-  if (!checks.value.length || compared.value.length !== checks.value.length)
-    return null
-  if (checks.value.length === 1) {
-    const only = checks.value[0]!.onHand as { kind: 'enough' | 'short' | 'exact', difference: string }
-    return { tone: only.kind === 'short' ? 'short' : 'ok', text: t(`quick.${only.kind}`, { x: only.difference, unit: unit.value }) }
-  }
-  return short.value.length
-    ? { tone: 'short', text: t('quick.someShort', { n: short.value.length }, short.value.length) }
-    : { tone: 'ok', text: t('quick.allEnough') }
-})
-function lineCheck(onHand: OnHand) {
-  if (onHand.kind === 'enough')
-    return t('quick.lineEnough', { x: onHand.difference, unit: unit.value })
-  if (onHand.kind === 'short')
-    return t('quick.lineShort', { x: onHand.difference, unit: unit.value })
-  return onHand.kind === 'exact' ? t('quick.lineExact') : ''
-}
-
-// ----------------------------------------------------------------- the sample
-const sampleSource = computed(() => sample.value.itemMissing
+// ----------------------------------------------------------------- the sample's note and actions
+const sampleSource = computed(() => itemMissing.value
   ? `${t('sample.source')} ${t('sample.noItem', { item: shippedName((props.settings.catalog ?? [])[0]?.name, language.value) })}`
   : t('sample.source'))
-const isSample = computed(() => quick.sample && quick.garment === 'sample')
+const isEmpty = computed(() => !quick.pieces.trim() && quick.seams.every(seam =>
+  !seam.stitchClass.trim() && !seam.length.trim() && !seam.count.trim() && !seam.density.trim() && !seam.thickness.trim()))
 async function startOwn() {
-  startOwnOrder()
+  startOwnOrder(catalogIds.value)
   await nextTick()
-  document.querySelector<HTMLButtonElement>('[data-testid="quick-garments"] button')?.focus()
+  document.getElementById(fieldId(quick.seams[0]!, 'class'))?.focus()
 }
 function bringBack() {
+  const saved = snapshot()
+  const hadOwn = !quick.sample && !isEmpty.value
   backToSample()
+  loadSample()
+  if (hadOwn)
+    undoNote.show({ text: t('run.sampleLoaded'), undoLabel: t('run.undoSample'), undo: () => restore(saved), dropOnEdit: true })
 }
 
 // ----------------------------------------------------------------- how it's figured
-// What the run used, read from the answer: the garments, the thickness and density each seam took (marked where a
-// site setting filled a blank), each thread item's tex and waste %, and the settings version.
+// What the run used, read from the answer: the garments, the count, density and thickness each seam took and where
+// the ratio came from (marked where a site setting filled a blank), each thread item's tex and waste %, and the
+// settings version.
 const uses = computed(() => {
   const r = results.value
   if (!r || !view.value)
@@ -238,11 +197,12 @@ const uses = computed(() => {
   const distinct = (name: string) => [...new Set(r.operations.flatMap(op => op.values.filter(v => v.name === name)
     .map(v => mark(`${v.shown ?? v.value} ${v.unit_shown ?? v.unit}`.trim(), v.source))))].join(' · ')
   const out = [
-    { key: 'garment', label: t('quick.garment'), value: garmentLabel.value },
     { key: 'pieces', label: t('quick.pieces'), value: mark(figure(r.order.quantity, 0, language.value), r.order.quantity_source) },
-    { key: 'thickness', label: t('run.field.thickness'), value: distinct('material thickness') },
+    { key: 'count', label: t('run.field.count'), value: distinct('count per garment') },
     { key: 'density', label: t('run.field.density'), value: distinct('stitch density') },
-    ...r.items.map(line => ({ key: `item-${line.item}`, label: line.name, value: t('quick.itemUses', { tex: figure(line.tex, 1, language.value), waste: figure(line.waste_percent, 1, language.value) }) })),
+    { key: 'thickness', label: t('run.field.thickness'), value: distinct('material thickness') },
+    { key: 'path', label: t('run.ratioPath'), value: distinct('ratio path') },
+    ...r.items.map(item => ({ key: `item-${item.item}`, label: item.name, value: t('quick.itemUses', { tex: figure(item.tex, 1, language.value), waste: figure(item.waste_percent, 1, language.value) }) })),
     { key: 'version', label: t('quick.version'), value: String(view.value.settings_version) },
   ]
   return out.filter(u => u.value)
@@ -253,19 +213,16 @@ const totalFormula = computed(() => {
   if (!answer.value || answer.value.items.length < 2)
     return null
   const words = { roundUp: t('calc.words.roundUp'), larger: t('calc.words.larger'), smaller: t('calc.words.smaller') }
-  const parts = answer.value.items.map(line => quantity(line.name, line.orderValue, line.orderPlaces))
+  const parts = answer.value.items.map(item => quantity(item.name, item.orderValue, item.orderPlaces))
   return formula(t('quick.total', { unit: unit.value }), add(...parts), answer.value.places, unit.value, words)
 })
 
+const math = computed(() => quickMath(view.value?.math ?? []))
 const asFormula = (f: unknown) => f as Formula
 
 function openPlanner() {
-  if (!order.value)
-    return
-  emit('openPlanner', { ...plannerOrder(order.value), sample: isSample.value, itemMissing: Boolean(order.value.garment.itemMissing) })
+  emit('openPlanner', { ...plannerOrder(order.value, units.value, catalogIds.value), sample: quick.sample, itemMissing: quick.sample && itemMissing.value })
 }
-const fabricHint = computed(() => t('run.defaultIs', { value: defaultInUnit(defaults.value.thickness, fabricUnit.value, language.value) }))
-const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.order_quantity?.value ?? 1 }))
 </script>
 
 <template>
@@ -283,55 +240,79 @@ const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.ord
       <div v-else class="qgrid">
         <section class="panel" aria-labelledby="quick-ask" data-testid="quick-inputs">
           <div class="block">
-            <p id="quick-garment-head" class="step"><span class="n" aria-hidden="true">1</span>{{ t('quick.garment') }}</p>
-            <p class="help">{{ t('quick.garmentHelp') }}</p>
-            <div class="garments" role="group" aria-labelledby="quick-garment-head" data-testid="quick-garments">
-              <button
-                v-for="c in choices"
-                :key="c.key"
-                type="button"
-                :aria-pressed="quick.garment === c.key"
-                :data-garment="c.key"
-                @click="pick(c.key)"
-              >
-                <b>{{ c.label }}</b><span>{{ c.note }}</span>
-              </button>
-            </div>
+            <p class="step"><span class="n" aria-hidden="true">1</span>{{ t('quick.seams') }}</p>
+            <p class="help">{{ t('quick.seamsHelp') }}</p>
+            <ol class="seams" data-testid="quick-seams">
+              <li v-for="(seam, index) in quick.seams" :key="seam.id" class="seam" :data-row="index + 1">
+                <div class="sh">
+                  <span class="st">{{ t('run.seamRow', { row: index + 1 }) }}</span>
+                  <button type="button" class="ibtn" :aria-label="t('run.removeRow', { row: index + 1 })" data-testid="quick-remove" @click="removeSeam(index)">
+                    <IconX class="ic" aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="pairs">
+                  <div class="f">
+                    <label :for="fieldId(seam, 'class')">{{ t('run.stitchClass') }}<i aria-hidden="true">*</i></label>
+                    <input
+                      :id="fieldId(seam, 'class')"
+                      v-model="seam.stitchClass"
+                      class="t num"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      required
+                      :placeholder="t('quick.classHint')"
+                      :aria-invalid="unknownClass(seam, classes) ? 'true' : undefined"
+                      :aria-describedby="unknownClass(seam, classes) && problems.length ? 'quick-problems' : undefined"
+                      data-testid="quick-class"
+                      @input="edited"
+                    >
+                  </div>
+                  <div class="f">
+                    <label :for="fieldId(seam, 'length')">{{ t('run.field.length') }}<i aria-hidden="true">*</i></label>
+                    <div class="pair">
+                      <input :id="fieldId(seam, 'length')" v-model="seam.length" class="t num" inputmode="decimal" autocomplete="off" required data-testid="quick-length" @input="edited">
+                      <select v-model="seam.lengthUnit" class="t" :aria-label="t('run.lengthUnit')" data-testid="quick-length-unit" @change="edited">
+                        <option v-for="u in lengthUnits" :key="u" :value="u">{{ u }}</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="more"
+                  :aria-expanded="seam.more ? 'true' : 'false'"
+                  :aria-controls="fieldId(seam, 'more')"
+                  :aria-label="t('quick.moreFor', { row: index + 1 })"
+                  data-testid="quick-more"
+                  @click="toggleMore(seam)"
+                >
+                  <IconChevronDown class="ic chev" :class="{ up: seam.more }" aria-hidden="true" />{{ t('quick.more') }}<span v-if="moreSet(seam)" class="set"> · {{ t('run.fineSet', { n: moreSet(seam) }, moreSet(seam)) }}</span>
+                </button>
+                <div v-show="seam.more" :id="fieldId(seam, 'more')" class="morebox" data-testid="quick-more-fields">
+                  <div class="f">
+                    <label :for="fieldId(seam, 'count')">{{ t('run.field.count') }}</label>
+                    <input :id="fieldId(seam, 'count')" v-model="seam.count" class="t num" inputmode="decimal" autocomplete="off" :placeholder="countHint" @input="edited">
+                  </div>
+                  <div class="f">
+                    <label :for="fieldId(seam, 'density')">{{ t('quick.inUnit', { field: t('run.field.density'), unit: seam.densityUnit }) }}</label>
+                    <input :id="fieldId(seam, 'density')" v-model="seam.density" class="t num" inputmode="decimal" autocomplete="off" :placeholder="densityHint(seam)" @input="edited">
+                  </div>
+                  <div class="f">
+                    <label :for="fieldId(seam, 'thickness')">{{ t('quick.inUnit', { field: t('run.field.thickness'), unit: seam.thicknessUnit }) }}</label>
+                    <input :id="fieldId(seam, 'thickness')" v-model="seam.thickness" class="t num" inputmode="decimal" autocomplete="off" :placeholder="thicknessHint(seam)" @input="edited">
+                  </div>
+                </div>
+              </li>
+            </ol>
+            <button type="button" class="obtn wrap add" data-testid="quick-add-seam" @click="addSeam">
+              <IconPlus class="ic" aria-hidden="true" />{{ t('run.addSeam') }}
+            </button>
           </div>
           <div class="block">
             <p class="step"><span class="n" aria-hidden="true">2</span><label for="quick-pieces">{{ t('quick.pieces') }}</label></p>
             <input id="quick-pieces" v-model="quick.pieces" class="t num" inputmode="decimal" autocomplete="off" :placeholder="piecesHint" @input="edited">
           </div>
-          <div class="block">
-            <p class="step"><span class="n" aria-hidden="true">3</span><label for="quick-fabric">{{ t('quick.fabric') }}</label></p>
-            <p class="help">{{ t('quick.fabricHelp') }}</p>
-            <div class="pair">
-              <input id="quick-fabric" v-model="quick.fabric" class="t num" inputmode="decimal" autocomplete="off" :placeholder="fabricHint" @input="onFabric">
-              <select class="t" :value="fabricUnit" :aria-label="t('quick.fabricUnit')" data-testid="quick-fabric-unit" @change="setFabricUnit">
-                <option value="in">in</option>
-                <option value="mm">mm</option>
-              </select>
-            </div>
-          </div>
-          <div v-if="checks.length" class="block" data-testid="quick-on-hand">
-            <p class="step"><span class="n" aria-hidden="true">4</span>{{ t('quick.onHand') }}</p>
-            <p class="help">{{ t('quick.onHandHelp') }}</p>
-            <div v-for="(c, k) in checks" :key="c.item" class="have">
-              <label :for="`quick-have-${k}`">{{ checks.length === 1 ? t('quick.onHandOne', { unit }) : t('quick.onHandItem', { item: c.name, unit }) }}</label>
-              <input
-                :id="`quick-have-${k}`"
-                class="t num"
-                inputmode="decimal"
-                autocomplete="off"
-                :value="onHandOf(c.item)"
-                :aria-invalid="c.onHand.kind === 'unreadable' ? 'true' : undefined"
-                :data-item="c.item"
-                @input="setOnHand(c.item, $event)"
-              >
-              <span v-if="c.onHand.kind === 'unreadable'" class="msg" role="status">{{ t('quick.onHandBad', { unit }) }}</span>
-            </div>
-          </div>
-          <div v-if="problems.length" role="alert" class="problem" data-testid="quick-problems">
+          <div v-if="problems.length" id="quick-problems" role="alert" class="problem" data-testid="quick-problems">
             <p>{{ t('run.problems') }}</p>
             <ul>
               <li v-for="problem in problems" :key="problem">{{ problem }}</li>
@@ -346,31 +327,28 @@ const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.ord
             :value="answer?.total ?? null"
             :unit="unit"
             :second="second"
-            :empty="garment || !quick.garment ? t('quick.empty') : t('quick.loading')"
-            :tone="verdict?.tone === 'short' ? 'warning' : 'normal'"
+            :empty="emptyText"
           >
             <template #icon>
               <IconWeight class="ic" aria-hidden="true" />
             </template>
             <template #empty>
-              <p v-if="!isSample" class="sample-act">
+              <p v-if="!quick.sample" class="sample-act">
                 <button type="button" class="link" data-testid="quick-load-sample" @click="bringBack">{{ t('quick.bringBack') }}</button>
               </p>
             </template>
             <p class="cond" data-testid="quick-condition">
               {{ t('quick.condition') }}<template v-if="quantityIsDefault">{{ ' ' }}{{ t('quick.defaultPieces', { n: figure(results!.order.quantity, 0, language) }, results!.order.quantity === 1 ? 1 : 2) }}</template>
             </p>
-            <ul v-if="checks.length > 1" class="lines" data-testid="quick-lines" :aria-label="t('quick.lines')">
-              <li v-for="c in checks" :key="c.item" :data-item="c.item">
-                <span class="lname">{{ c.name }}</span>
-                <span class="num"><b>{{ c.order }}</b> {{ unit }}</span>
-                <span v-if="lineCheck(c.onHand)" class="lcheck" :class="{ short: c.onHand.kind === 'short' }">{{ lineCheck(c.onHand) }}</span>
+            <ul v-if="answer && answer.items.length > 1" class="lines" data-testid="quick-lines" :aria-label="t('quick.lines')">
+              <li v-for="item in answer.items" :key="item.item" :data-item="item.item">
+                <span class="lname">{{ item.name }}</span>
+                <span class="num"><b>{{ item.order }}</b> {{ unit }}</span>
               </li>
             </ul>
-            <p v-if="verdict" class="verdict" :class="{ short: verdict.tone === 'short' }" data-testid="quick-verdict">{{ verdict.text }}</p>
-            <SampleNote :sample="isSample" :source="sampleSource" />
+            <SampleNote :sample="quick.sample" :source="sampleSource" />
             <p class="sample-act">
-              <button v-if="isSample" type="button" class="link" data-testid="quick-start-own" @click="startOwn">{{ t('run.startOwn') }}</button>
+              <button v-if="quick.sample" type="button" class="link" data-testid="quick-start-own" @click="startOwn">{{ t('run.startOwn') }}</button>
               <button v-else type="button" class="link" data-testid="quick-load-sample" @click="bringBack">{{ t('quick.bringBack') }}</button>
             </p>
             <button
@@ -392,13 +370,13 @@ const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.ord
                   <dd>{{ u.value }}</dd>
                 </template>
               </dl>
-              <p class="note">{{ t('quick.usesNote') }}</p>
+              <p class="note">{{ quick.sample ? t('quick.usesSample') : t('quick.usesNote') }}</p>
               <h3>{{ t('quick.steps') }}</h3>
               <p class="note">{{ t('calc.mathRead') }}</p>
-              <MathStep v-for="(step, i) in view?.math ?? []" :key="`${step.key}-${i}`" :index="i + 1" :title="step.title" :result="step.result">
+              <MathStep v-for="(step, i) in math" :key="`${step.key}-${i}`" :index="i + 1" :title="step.title" :result="step.result">
                 <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
               </MathStep>
-              <MathStep v-if="totalFormula" :index="(view?.math?.length ?? 0) + 1" :title="t('quick.totalStep')" :result="`${answer!.total} ${unit}`">
+              <MathStep v-if="totalFormula" :index="math.length + 1" :title="t('quick.totalStep')" :result="`${answer!.total} ${unit}`">
                 <FormulaLine :formula="totalFormula" />
               </MathStep>
               <template v-if="results?.warnings.length">
@@ -438,18 +416,21 @@ const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.ord
 .t:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-color: var(--ring); }
 input.num { text-align: right; }
 input.t[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; gap: 8px; }
-.garments { display: flex; flex-direction: column; gap: 8px; }
-.garments button { display: grid; gap: 2px; text-align: left; border: 1px solid var(--input); background: var(--card); color: var(--foreground); border-radius: var(--radius-md); min-height: 52px; padding: 8px 14px; cursor: pointer; overflow-wrap: anywhere; }
-.garments button b { font-size: 16px; }
-.garments button span { font-size: 14px; color: var(--subtle-foreground); }
-.garments button:hover { background: var(--secondary); }
-.garments button[aria-pressed="true"] { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
-.garments button[aria-pressed="true"] span { color: var(--background); opacity: 0.85; }
-.have { display: flex; flex-direction: column; gap: 4px; }
-.have + .have { margin-top: 10px; }
-.have label { font-size: 14px; font-weight: 600; color: var(--muted-foreground); overflow-wrap: anywhere; }
-.msg { font-size: 14px; color: var(--warning); font-weight: 600; }
+.seams { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.seam { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px 8px; }
+.sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.st { font-size: 15px; font-weight: 700; color: var(--muted-foreground); }
+.ibtn { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--muted-foreground); border-radius: var(--radius-md); cursor: pointer; }
+.ibtn:hover { background: var(--secondary); color: var(--foreground); }
+.pairs { display: grid; grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr); gap: 8px; align-items: end; }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.f label { font-size: 14px; font-weight: 600; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.f label i { color: var(--warning); font-style: normal; margin-left: 2px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) 4.75rem; gap: 6px; }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 44px; min-width: 44px; border: 0; background: none; padding: 0 4px; color: var(--primary); font-weight: 600; font-size: 15px; cursor: pointer; text-align: left; }
+.more .set { color: var(--muted-foreground); font-weight: 500; }
+.morebox { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; padding-top: 4px; }
+.add { margin-top: 12px; }
 .problem { margin: 16px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .problem p { margin: 0 0 4px; font-weight: 600; }
 .problem ul { margin: 0; padding-left: 20px; }
@@ -458,10 +439,6 @@ input.t[aria-invalid="true"] { border-color: var(--warning-line); background: va
 .lines li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 15px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 4px; }
 .lines .lname { min-width: 0; overflow-wrap: anywhere; }
 .lines b { color: var(--foreground); font-weight: 700; }
-.lines .lcheck { flex-basis: 100%; font-size: 14px; font-weight: 600; color: var(--success); }
-.lines .lcheck.short { color: var(--warning); }
-.verdict { text-wrap: pretty; margin: 0 0 12px; border-radius: 12px; padding: 10px 12px; font-size: 17px; line-height: 1.35; font-weight: 600; background: var(--success-soft); color: var(--success); }
-.verdict.short { background: var(--card); color: var(--warning); border: 1px solid var(--warning-line); }
 .sample-act { margin: 0; }
 .link { border: 0; background: none; padding: 0 2px; min-height: 44px; min-width: 44px; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 15px; text-align: left; }
 .howbtn { margin-top: 10px; width: 100%; justify-content: space-between; border-color: var(--primary); color: var(--primary); white-space: normal; text-align: left; }

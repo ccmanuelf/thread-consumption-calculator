@@ -292,7 +292,7 @@ function startOwn() {
   nextTick(() => document.getElementById(fieldId(rows.value[0]!, 'length'))?.focus())
 }
 
-// The quick check's "Open this order in Calculate": its order becomes this screen's, rows, names and quantity as the
+// The quick check's "Open the full planner": its order becomes this screen's, rows, names and quantity as the
 // quick check sent them (lib/simple.ts plannerOrder), so this screen's live answer is worked out from the same request.
 // An order of the person's own that it replaces comes back with Undo.
 function fill(order: { name: string, about: About, quantity: string, rows: Row[], sample: boolean, itemMissing: boolean }) {

@@ -6,23 +6,16 @@ The calculator is built on published methods (the stitch geometry and the thread
 
 ## The quick check
 
-The app opens on **Quick check**, for every role: one question, "Do I have enough thread for this order?", and one answer. Pick the garment (the sample, or the newest saved result of each product), then type the garments in the order and, if you know it, the fabric thickness. A blank field takes the site's setting, as in **Calculate**; a seam with its own thickness keeps it. The answer is the order's thread by weight, all thread items together, waste included, with the thread per garment under it. Type the thread on hand to see whether it covers the order. **See how it's figured** lists what the run used and each step with its numbers, and opens the same order in **Calculate** for the seams, cones, saving and exports. Both screens send the same request, so they show the same figures. A Reader sees a note instead.
+The app opens on **Quick check**, for every role: "How much thread does this order need?" Type each seam as its stitch class, the ISO number such as 301 or 504, and its length; **Add a seam** adds the next. **More** holds a seam's count per garment, stitch density and material thickness: a blank one takes the site's setting, as in **Calculate**, and each seam takes the catalog's first thread items, as a new row there does. Then type the garments in the order; blank counts 1. The answer is the order's thread by weight, waste included, with the thread per garment under it, and a line per thread item when there are several. **See how it's figured** lists the values used and each step with its numbers, and opens the same seams in **Calculate**, the full planner, with the same figures. A Reader sees a note instead.
 
-The example is the sample on 1 mm fabric, for 1,200 garments, with 1 lb of thread on hand.
+The example is two seams for 500 garments, everything else at the site's settings.
 
 ```example
-Garment: Denim jeans, sample style
-Garments in the order: 1200
-Fabric thickness: 1 mm
-Thread on hand: 1 lb
-Thread: spun-polyester-63
-Operation: Over-edge, 2 threads; 503; 10 cm × 1; 4 st/cm; 1 mm
-Operation: Over-edge, 3 threads; 504; 10 cm × 1; 4 st/cm; 1 mm
-Operation: Over-edge, 4 threads; 514; 10 cm × 1; 4 st/cm; 1 mm
-Operation: Safety stitch, 5 threads; 516; 10 cm × 1; 4 st/cm; 1 mm
-Expect thread per garment by weight: 0.00094 lb
-Expect thread for the order by weight: 1.13 lb
-Expect thread to get: 0.13 lb
+Garments in the order: 500
+Seam: 301; 60 in
+Seam: 504; 25 in × 2
+Expect thread per garment by weight: 0.00119 lb
+Expect thread for the order by weight: 0.595 lb
 ```
 
 ## Run a style

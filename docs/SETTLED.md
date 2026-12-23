@@ -192,27 +192,39 @@ Dec 23, 2026.
 ## Settled Dec 23, the quick check (the owner's approval of the simple first screen)
 
 The owner's words: "Looks perfect!!!" (the cutting room's mock, the pattern for all four), "Yes, go with these." (the
-four opening questions, this one "Do I have enough thread for this order?"), "Yes, for every role". The pattern is the
-same in all four calculators: the first screen for every role, one floor question, a few inputs, one big answer worded
-as help, "See how it's figured" with the backend's own steps, and Calculate one press away with the order filled in.
-The agent's calls for this calculator (changeable):
+four opening questions), "Yes, for every role". The pattern is the same in all four calculators: the first screen for
+every role, one floor question, a few inputs, one big answer worded as help, "See how it's figured" with the backend's
+own steps, and Calculate one press away with the order filled in. The same day he corrected this calculator's first
+version: "No, no, no. Unless the app is smart enough to identify all seams for any given garment (which I doubt since
+we are not inspecting a garment), we are failing badly by providing a garment pick. The tool should be expecting the
+seam type + seam length, all other details are optional."; "thread on hand? We are not keeping inventory"; and, to the
+question "How much thread does this order need?", "Yes, change it". The calculators are open and generic, for any shop:
+no list or pick of products, garments, fabrics, threads or machines on the quick check. The agent's calls for this
+calculator (changeable):
 
 1. The tab is **Quick check** (**Revisión rápida**), first in the row; Calculate keeps its name, tab and every
-   behaviour. Its button reads "Open this order in Calculate", since Calculate is this app's name for the full planner.
-2. The garment is the sample, or the newest saved result of each product (its seams, events and thread items, read
-   back as Calculate reads them); this app keeps no garment list of its own, and a new garment is set up once in
-   Calculate. Its product and description go with it; the saved order's own name and quantity do not.
-3. Fabric maps to the existing per-seam material thickness (Dec 15, 6 and 12): a typed fabric thickness goes into each
-   seam that has no thickness of its own, with its unit; blank, every seam takes the site's setting.
-4. Garments in the order is Calculate's order quantity; blank, it takes the site's setting (1), and the answer says so.
-   The sample is Calculate's sample untouched, so it answers for 1 garment until garments are typed; no made-up
-   quantity is added.
-5. The answer is the order's thread by weight, pounds (grams under the metric switch), all thread items together, not
-   cones: cones stay in Calculate. The thread per garment by weight sits under it; with several items, one line each.
-6. Thread on hand is optional, one field per thread item the answer lists, since one item's thread cannot stand in for
-   another's. The comparison is the plain difference of the typed weight and the item's weight as shown, at its places:
-   "Enough, with 0.87 lb to spare.", "Get 0.13 lb more to cover this order.", "Just enough".
-7. A Reader runs no order, and Calculate shows a Reader no screen to borrow a note from, so the quick check carries its
+   behaviour. The button at the end of "See how it's figured" reads "Open the full planner, Calculate, with these
+   seams", since Calculate is this app's name for the full planner.
+2. Each seam is a row: its stitch class typed as its ISO number (no list; the words "Stitch class" / "Clase de
+   puntada" are Calculate's) and its length with its unit, from Calculate's own units (in, cm, mm, m, yd), the units
+   switch's entry unit to start. Both are needed before the answer is asked for; a class the engine does not work out
+   is still sent, marked, and named in the engine's own words, as Calculate shows its problems.
+3. The row's **More** (**Más datos**) holds Calculate's optional fields for a seam: count per garment, stitch density
+   and material thickness, blank with the site's setting as the hint, in the units switch's units. Blank sends nothing,
+   so the engine takes the setting and marks it, as a blank field in Calculate does. Where the ratio comes from stays
+   in Calculate, at its default.
+4. Each seam takes the thread items Calculate gives a new row: the catalog's first item for the needle, its second for
+   the looper. The sample is Calculate's sample untouched (four seams, 10 cm each at 4 st/cm, in the study's thread,
+   with its names, order name and product), expressed on the quick check as its seams and the garments; its thread,
+   names and product go with it to Calculate and are listed under "See how it's figured", and its quantity is blank,
+   so it answers for 1 garment until garments are typed.
+5. Garments in the order is Calculate's order quantity; blank, it takes the site's setting (1), and the answer says so.
+6. The answer is the order's thread by weight, pounds (grams under the metric switch), all thread items together,
+   waste included, then the thread per garment; with several items, one line each. No cones, no stock, no verdict.
+7. "See how it's figured" lists the values the run used and shows the backend's own math steps, without the cones to
+   buy and the cost, which stay in Calculate (`lib/simple.ts` quickMath drops those formulas and that step; nothing is
+   recalculated).
+8. A Reader runs no order, and Calculate shows a Reader no screen to borrow a note from, so the quick check carries its
    own: a Reader reads saved results, with a button to Saved results.
 
 ## Open, not faults yet

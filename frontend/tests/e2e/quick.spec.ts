@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -8,15 +8,50 @@ import { expect, test } from '@playwright/test'
 // quick check opens on the sample.
 
 const quickOf = (page: Page) => page.getByTestId('quick')
+const row = (quick: Locator, n: number) => quick.locator(`[data-row="${n}"]`)
+
+interface Seam { cls: string, length: string, unit?: string, count?: string, density?: string, thickness?: string }
+
+// Types an order of one's own, as a person does: Start my own order, then each seam, then the garments.
+async function typeOrder(quick: Locator, seams: Seam[], pieces: string) {
+  await quick.getByTestId('quick-start-own').click()
+  for (const [k, seam] of seams.entries()) {
+    if (k > 0)
+      await quick.getByTestId('quick-add-seam').click()
+    const r = row(quick, k + 1)
+    await r.getByTestId('quick-class').fill(seam.cls)
+    await r.getByTestId('quick-length').fill(seam.length)
+    if (seam.unit)
+      await r.getByTestId('quick-length-unit').selectOption(seam.unit)
+    if (seam.count || seam.density || seam.thickness) {
+      await r.getByTestId('quick-more').click()
+      if (seam.count)
+        await r.locator('[id$="-count"]').fill(seam.count)
+      if (seam.density)
+        await r.locator('[id$="-density"]').fill(seam.density)
+      if (seam.thickness)
+        await r.locator('[id$="-thickness"]').fill(seam.thickness)
+    }
+  }
+  if (pieces)
+    await quick.getByLabel('Garments in the order', { exact: true }).fill(pieces)
+}
 
 test('the app opens on the quick check, on the sample order with its note', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('tab', { name: 'Quick check', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('heading', { name: 'Do I have enough thread for this order?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'How much thread does this order need?' })).toBeVisible()
   const quick = quickOf(page)
   await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
-  await expect(quick.locator('[data-garment="sample"]')).toHaveAttribute('aria-pressed', 'true')
+  // The sample, as seams: each its stitch class and length.
+  await expect(quick.getByTestId('quick-class')).toHaveCount(4)
+  expect(await quick.getByTestId('quick-class').evaluateAll(els => els.map(el => (el as HTMLInputElement).value))).toEqual(['503', '504', '514', '516'])
+  await expect(row(quick, 1).getByTestId('quick-length')).toHaveValue('10')
+  await expect(row(quick, 1).getByTestId('quick-length-unit')).toHaveValue('cm')
   await expect(quick.getByTestId('sample-note')).toContainText('Based on a published study')
+  // No garment to pick, no thread on hand, no cones.
+  await expect(quick.locator('[data-garment]')).toHaveCount(0)
+  await expect(quick).not.toContainText(/on hand|cones?\b/i)
   // Calculate stays one press away, as its own tab.
   await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
   // Any change makes the order the person's own; the sample comes back with one press.
@@ -29,11 +64,17 @@ test('the app opens on the quick check, on the sample order with its note', asyn
 
 // The same order, read on the quick check and then in Calculate, opened from the quick check: the thread per garment
 // is Calculate's big number, and the order's weight is the start of Calculate's line under it.
-const orders = [
-  { name: 'the sample as it opens', units: 'us', pieces: '', fabric: '', unit: '' },
-  { name: '1,200 garments on 1 mm fabric', units: 'us', pieces: '1200', fabric: '1', unit: 'mm' },
-  { name: '350 garments on 0.05 in fabric', units: 'us', pieces: '350', fabric: '0.05', unit: 'in' },
-  { name: '40 garments on 2.5 mm fabric, in grams', units: 'metric', pieces: '40', fabric: '2.5', unit: 'mm' },
+const orders: { name: string, units: 'us' | 'metric', seams?: Seam[], pieces: string }[] = [
+  { name: 'the sample as it opens', units: 'us', pieces: '' },
+  { name: 'two seams of my own for 1,200 garments', units: 'us', pieces: '1200', seams: [
+    { cls: '301', length: '60' }, { cls: '504', length: '25', count: '2' },
+  ] },
+  { name: 'three seams with typed density and thickness, in yards and inches, 350 garments', units: 'us', pieces: '350', seams: [
+    { cls: '401', length: '1.5', unit: 'yd', density: '10' }, { cls: '516', length: '42', thickness: '0.05' }, { cls: '605', length: '30', count: '2' },
+  ] },
+  { name: 'two seams in centimeters for 40 garments, in grams', units: 'metric', pieces: '40', seams: [
+    { cls: '514', length: '72.5', thickness: '2.5' }, { cls: '301', length: '1.2', unit: 'm', density: '5' },
+  ] },
 ]
 for (const order of orders) {
   test(`the quick check and Calculate show the same figures: ${order.name}`, async ({ page }) => {
@@ -42,11 +83,9 @@ for (const order of orders) {
     const quick = quickOf(page)
     const weightUnit = order.units === 'us' ? 'lb' : 'g'
     const garments = order.pieces ? `${Number(order.pieces).toLocaleString('en-US')} garments` : '1 garment'
-    if (order.pieces) {
-      await quick.getByLabel('Fabric thickness unit').selectOption(order.unit)
-      await quick.locator('#quick-fabric').fill(order.fabric)
-      await quick.getByLabel('Garments in the order', { exact: true }).fill(order.pieces)
-    }
+    await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
+    if (order.seams)
+      await typeOrder(quick, order.seams, order.pieces)
     const second = quick.getByTestId('quick-answer-second')
     await expect(second).toContainText(` ${weightUnit} per garment · ${garments}`)
     const total = (await quick.getByTestId('quick-answer-value').innerText()).trim()
@@ -64,56 +103,70 @@ for (const order of orders) {
 // The User Guide's quick check example, read from the guide's own text and typed into the screen.
 function guideExample() {
   const guide = readFileSync(fileURLToPath(new URL('../../src/guide/en.md', import.meta.url)), 'utf8')
-  const block = [...guide.matchAll(/^```example\n([\s\S]*?)^```$/gm)].map(m => m[1]!).find(b => b.startsWith('Garment:'))!
-  const lines = Object.fromEntries(block.trim().split('\n').filter(l => !l.startsWith('Operation:')).map((l) => {
+  const block = [...guide.matchAll(/^```example\n([\s\S]*?)^```$/gm)].map(m => m[1]!).find(b => /^Seam:/m.test(b))!
+  const lines = block.trim().split('\n').map((l) => {
     const at = l.indexOf(':')
-    return [l.slice(0, at), l.slice(at + 1).trim()]
-  }))
-  return lines as Record<string, string>
+    return [l.slice(0, at), l.slice(at + 1).trim()] as const
+  })
+  const value = (key: string) => lines.find(([k]) => k === key)![1]
+  const seams = lines.filter(([k]) => k === 'Seam').map(([, v]): Seam => {
+    const [cls, size] = v.split(';').map(p => p.trim())
+    const [length, count] = size!.split('×').map(p => p.trim())
+    const [number, unit] = length!.split(' ')
+    return { cls: cls!, length: number!, unit, count }
+  })
+  return { pieces: value('Garments in the order'), seams, garment: value('Expect thread per garment by weight'), order: value('Expect thread for the order by weight') }
 }
 
 test('the guide\'s quick check example, typed into the screen, gives the guide\'s answers', async ({ page }) => {
   const example = guideExample()
-  const [fabric, fabricUnit] = example['Fabric thickness']!.split(' ')
-  const [onHand, onHandUnit] = example['Thread on hand']!.split(' ')
   await page.goto('/')
   const quick = quickOf(page)
-  // The guide's garment is the sample, by the name the screen shows it under (a saved result may share that name).
-  const sample = quick.locator('[data-garment="sample"]')
-  await expect(sample.locator('b')).toHaveText(example.Garment!)
-  await sample.click()
-  await quick.getByLabel('Garments in the order', { exact: true }).fill(example['Garments in the order']!)
-  await quick.getByLabel('Fabric thickness unit').selectOption(fabricUnit!)
-  await quick.locator('#quick-fabric').fill(fabric!)
-  await expect(quick.getByTestId('quick-answer-second')).toContainText(`${Number(example['Garments in the order']).toLocaleString('en-US')} garments`)
-  await quick.getByLabel(`Thread on hand, ${onHandUnit}`).fill(onHand!)
-
-  const [garmentWeight, garmentUnit] = example['Expect thread per garment by weight']!.split(' ')
-  const [orderWeight, orderUnit] = example['Expect thread for the order by weight']!.split(' ')
-  const [toGet, toGetUnit] = example['Expect thread to get']!.split(' ')
+  await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
+  await typeOrder(quick, example.seams, example.pieces)
+  const [garmentWeight, garmentUnit] = example.garment.split(' ')
+  const [orderWeight, orderUnit] = example.order.split(' ')
+  await expect(quick.getByTestId('quick-answer-second')).toContainText(`${Number(example.pieces).toLocaleString('en-US')} garments`)
   await expect(quick.getByTestId('quick-answer-value')).toHaveText(orderWeight!)
   await expect(quick.getByTestId('quick-answer-card')).toContainText(orderUnit!)
   await expect(quick.getByTestId('quick-answer-second')).toContainText(`${garmentWeight} ${garmentUnit} per garment`)
-  await expect(quick.getByTestId('quick-verdict')).toHaveText(`Get ${toGet} ${toGetUnit} more to cover this order.`)
+  // Two thread items (the catalog's first two, as a new seam takes): one line each, adding up to the answer.
+  await expect(quick.getByTestId('quick-lines').locator('li')).toHaveCount(2)
   // "See how it's figured" shows what the run used and the backend's own math, with this order's numbers.
   await quick.getByTestId('quick-how-toggle').click()
-  await expect(quick.getByTestId('quick-uses')).toContainText('1,200')
-  await expect(quick.getByTestId('quick-uses')).toContainText('1 mm')
+  await expect(quick.getByTestId('quick-uses')).toContainText('500')
+  await expect(quick.getByTestId('quick-uses')).toContainText('(default)')
   expect(await quick.getByTestId('math-step').count()).toBeGreaterThan(4)
+})
+
+test('a stitch class the engine does not work out is named in the engine\'s own words', async ({ page }) => {
+  await page.goto('/')
+  const quick = quickOf(page)
+  await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
+  await row(quick, 1).getByTestId('quick-class').fill('302')
+  await expect(quick.getByTestId('quick-problems')).toContainText('class 302')
+  await expect(row(quick, 1).getByTestId('quick-class')).toHaveAttribute('aria-invalid', 'true')
+  await expect(quick.getByTestId('quick-answer-value')).toHaveCount(0)
+  await row(quick, 1).getByTestId('quick-class').fill('503')
+  await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
 })
 
 test('in Spanish, the quick check asks and answers in the words of the shop floor', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.getByRole('tab', { name: 'Revisión rápida', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('heading', { name: '¿Me alcanza el hilo para esta orden?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '¿Cuánto hilo necesita esta orden?' })).toBeVisible()
   const quick = quickOf(page)
   await expect(quick.getByTestId('quick-answer-card')).toContainText('Hilo para esta orden, en peso')
   await expect(quick.getByTestId('quick-answer-second')).toContainText('por prenda · 1 prenda')
-  await quick.getByLabel('Hilo en existencia, lb').fill('2')
-  await expect(quick.getByTestId('quick-verdict')).toContainText('Alcanza, y le sobran')
+  await expect(quick).toContainText('Costuras')
+  await expect(row(quick, 1)).toContainText('Clase de puntada')
+  await expect(row(quick, 1)).toContainText('Largo de costura')
+  await expect(quick.getByTestId('quick-add-seam')).toHaveText('Agregar una costura')
+  await row(quick, 1).getByTestId('quick-more').click()
+  await expect(row(quick, 1)).toContainText('Veces por prenda')
   await quick.getByTestId('quick-how-toggle').click()
-  await expect(quick.getByTestId('quick-open-planner')).toContainText('Abrir esta orden en Calcular')
+  await expect(quick.getByTestId('quick-open-planner')).toContainText('Abrir el cálculo completo')
 })
 
 test('a Reader sees the reader note instead of a form, and Saved results one press away', async ({ page }) => {
@@ -138,6 +191,8 @@ test.describe('on a 360 px phone', () => {
         await page.getByRole('button', { name: 'Spanish' }).click()
       const quick = quickOf(page)
       await expect(quick.getByTestId('quick-answer-value')).toBeVisible()
+      // Every part open: a seam's More, and "See how it's figured".
+      await row(quick, 1).getByTestId('quick-more').click()
       await quick.getByTestId('quick-how-toggle').click()
       await expect(quick.getByTestId('quick-how')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
