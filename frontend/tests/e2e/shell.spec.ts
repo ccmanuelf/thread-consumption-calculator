@@ -361,3 +361,28 @@ test('the sign-in page shows the app\'s logo above its fields', async ({ page })
   await expect(logo).toBeVisible()
   expect(await logo.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 })
+
+// The owner's words of Dec 23: the page is signed with one short line (the font and icon credits live in the README),
+// and in Spanish the roles read Usuario avanzado and Administrador, as in the embroidery calculator.
+test('the footer is one short line and Spanish names the roles in Spanish', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('footer')).toHaveText('Made by Manuel Campos for the manufacturing industry')
+  await expect(page.getByTestId('who')).toHaveText('Solo mode: you are Admin')
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.locator('footer')).toHaveText('Hecho por Manuel Campos para la industria manufacturera')
+  await expect(page.getByTestId('who')).toHaveText('Modo solo: usted es Administrador')
+})
+
+test('the Accounts tab offers the roles by their Spanish names', async ({ page }) => {
+  await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', user: 'example-admin', role: 'admin', needs_admin: false } }))
+  await page.route('**/api/users', route => route.request().method() === 'GET'
+    ? route.fulfill({ json: [{ id: 1, username: 'example-account', role: 'poweruser', active: true }] })
+    : route.continue())
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('who')).toContainText('Administrador')
+  await page.getByRole('tab', { name: 'Cuentas', exact: true }).click()
+  const offered = page.getByTestId('accounts').locator('select').last().locator('option')
+  await expect(offered).toHaveText(['Lector', 'Creador', 'Usuario avanzado', 'Administrador'])
+  await expect(page.getByTestId('accounts')).not.toContainText('PowerUser')
+})

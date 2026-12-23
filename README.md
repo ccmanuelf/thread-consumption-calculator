@@ -160,6 +160,13 @@ uv pip compile requirements.in --python-version 3.13 --exclude-newer "$CUTOFF" -
 uv pip compile requirements-dev.in --python-version 3.13 --exclude-newer "$CUTOFF" -o requirements-dev.txt
 ```
 
+## Credits
+
+- Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1 (their licence texts are in
+  `backend/app/fonts/`).
+- Icons: Tabler Icons, MIT License (`backend/app/icons/Tabler-LICENSE.txt`), with Phosphor Icons, MIT License, where
+  Tabler has no icon.
+
 ## Author
 
 Manuel Campos.

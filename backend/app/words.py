@@ -109,7 +109,7 @@ def person(name: Any, lang: str, solo: bool) -> Any:
 
 
 # The roles, as the page names them in Spanish (frontend/src/locales/es.json › calc.role).
-ROLES_ES = {"reader": "Lector", "creator": "Creador", "poweruser": "PowerUser", "admin": "Admin"}
+ROLES_ES = {"reader": "Lector", "creator": "Creador", "poweruser": "Usuario avanzado", "admin": "Administrador"}
 
 # A request field a refusal names, in the page's Spanish (main.py's request shapes).
 REQUEST_FIELDS_ES = {"username": "usuario", "password": "contraseña", "role": "rol", "active": "activa",
@@ -184,7 +184,7 @@ FLAGS: dict[str, tuple[str, str]] = {
     "basis_mismatch": ("basis mismatch: the {table} ratio is published at {basis:g} {unit}, used here at {value:g} {unit}",
                        "base distinta: la razón de {table} se publica a {basis} {unit} y aquí se usa a {value} {unit}"),
     "measured_this_run": ("measured ratio, used for this run only until a PowerUser or Admin approves it",
-                          "razón medida, usada solo en este cálculo hasta que un PowerUser o Admin la apruebe"),
+                          "razón medida, usada solo en este cálculo hasta que el Usuario avanzado o el Administrador la apruebe"),
     "weighed_no_waste": ("measured by weighing: waste is included, so no waste % is added to it",
                          "medida pesando: el desperdicio ya va incluido, así que no se le suma % de desperdicio"),
     "event_estimated": ("{event}: thread per event is estimated until verified by an unravel test or a maker figure",
@@ -405,7 +405,7 @@ PROBLEMS: list[tuple[str, str]] = [
     # the API (main.py, auth.py)
     ("A run takes at most {max} operations", "Un cálculo admite hasta {max} operaciones"),
     ("Only a PowerUser or Admin may change a setting for one run",
-     "Solo un PowerUser o Admin puede cambiar un ajuste para un cálculo"),
+     "Solo el Usuario avanzado y el Administrador pueden cambiar un ajuste para un cálculo"),
     ("The settings changed since version {base}; version {latest} is now the latest. Reload them and make your change "
      "again.", "Los ajustes cambiaron desde la versión {base}; la versión {latest} es ahora la más reciente. Vuelva a "
      "cargarlos y haga su cambio de nuevo."),
@@ -416,7 +416,7 @@ PROBLEMS: list[tuple[str, str]] = [
     ("Too many failed sign-ins; wait 15 minutes and try again",
      "Demasiados intentos fallidos; espere 15 minutos e inténtelo de nuevo"),
     ("The user name or password is wrong", "El usuario o la contraseña son incorrectos"),
-    ("The last active Admin cannot be removed or demoted", "La última cuenta Admin activa no se puede quitar ni bajar de rol"),
+    ("The last active Admin cannot be removed or demoted", "La última cuenta de Administrador activa no se puede quitar ni bajar de rol"),
     ("No account with that number", "No hay una cuenta con ese número"),
     ("Accounts are only used in team mode", "Las cuentas solo se usan en modo equipo"),
     ("Sign-in is only used in team mode", "El inicio de sesión solo se usa en modo equipo"),

@@ -180,6 +180,15 @@ Dec 23, 2026.
    answer number and the XLSX's answer cells keep the answer's places, and the XLSX's cost cells read to the cent.
    Display only; no figure changed.
 
+## Settled Dec 23, the owner's Mac recheck
+
+1. The page's footer is one short line: "Made by Manuel Campos for the manufacturing industry" ("Hecho por Manuel
+   Campos para la industria manufacturera"). The font and icon licences are credited in the README, not on the page.
+   The PDF's running page footer keeps its short "By Manuel Campos" ("Por Manuel Campos"): it never carried the long
+   line, and the longer words would leave no room for the product each section's footer names (Dec 22, AC17).
+2. In Spanish the roles read Lector, Creador, Usuario avanzado and Administrador everywhere (page, guide, refusals,
+   flags), as in the embroidery calculator; English keeps PowerUser and Admin. No figure changed.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.

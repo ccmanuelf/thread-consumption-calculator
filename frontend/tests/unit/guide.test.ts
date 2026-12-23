@@ -39,8 +39,8 @@ describe('the guide reader', () => {
   it('keeps the PowerUser and Admin part apart, in both languages', () => {
     for (const md of [en, es]) {
       const parts = splitGuide(md)
-      expect(parts.powerUser).toMatch(/^## (For PowerUser and Admin|Para PowerUser y Admin)/)
-      expect(parts.everyone).not.toMatch(/PowerUser (and|y) Admin\n/)
+      expect(parts.powerUser).toMatch(/^## (For PowerUser and Admin|Para el Usuario avanzado y el Administrador)\n/)
+      expect(parts.everyone).not.toMatch(/(PowerUser and Admin|Usuario avanzado y el Administrador)\n/)
       expect(parts.everyone + parts.powerUser).toBe(md)
     }
     expect(splitGuide('# T\n\nNo part.').powerUser).toBe('')

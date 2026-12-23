@@ -5,8 +5,8 @@
     "signOut": "Cerrar sesión",
     "loadFailed": "La calculadora no pudo comunicarse con su backend. Revise que esté corriendo y vuelva a cargar la página.",
     "subtitle": "Hilo de coser por prenda y por orden, con métodos publicados",
-    "footer": "Por Manuel Campos · tipografías: Archivo y Source Sans 3, SIL Open Font License · iconos: Tabler Icons y Phosphor Icons, licencia MIT",
-    "solo": "Modo solo: usted es Admin",
+    "footer": "Hecho por Manuel Campos para la industria manufacturera",
+    "solo": "Modo solo: usted es Administrador",
     "soloUser": "Usuario del modo solo"
   },
   "shell": {
@@ -38,7 +38,7 @@
     "submit": "Iniciar sesión",
     "failed": "El usuario o la contraseña no son correctos.",
     "tooMany": "Demasiados intentos. Espere 15 minutos e inténtelo de nuevo.",
-    "needsAdmin": "Aún no existe una cuenta Admin. Cree la primera en la línea de comandos, como indica el README."
+    "needsAdmin": "Aún no existe una cuenta de Administrador. Cree la primera en la línea de comandos, como indica el README."
   },
   "run": {
     "orderName": "Nombre de la orden",
@@ -193,7 +193,7 @@
   },
   "settings": {
     "editable": "Versión de ajustes {version}. Guardar crea una versión nueva con su nombre y la hora.",
-    "readOnly": "Versión de ajustes {version}. Solo un PowerUser o Admin puede cambiar los ajustes.",
+    "readOnly": "Versión de ajustes {version}. Solo el Usuario avanzado y el Administrador pueden cambiar los ajustes.",
     "defaults": "Valores por defecto",
     "catalog": "Catálogo de hilos",
     "events": "Biblioteca de eventos",
@@ -284,13 +284,13 @@
       "group": "Rol de la cuenta",
       "reader": "Lector",
       "creator": "Creador",
-      "poweruser": "PowerUser",
-      "admin": "Admin",
+      "poweruser": "Usuario avanzado",
+      "admin": "Administrador",
       "short": {
         "reader": "Lector",
         "creator": "Creador",
-        "poweruser": "Power",
-        "admin": "Admin"
+        "poweruser": "Avanzado",
+        "admin": "Adm."
       }
     },
     "paste": {
