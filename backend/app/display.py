@@ -75,12 +75,23 @@ def _typed_name(inputs: dict[str, Any] | None, row: int) -> bool:
     return bool(str(ops[row - 1].get("name") or "").strip())
 
 
+def order_text(order: dict[str, Any], lang: str) -> dict[str, Any]:
+    """An order's name, product and description in the reader's language where they are the shipped sample's own
+    words (the sample fills them in the page's language); what a person typed stays as typed."""
+    out = dict(order)
+    for key in ("name", "product", "description"):
+        if isinstance(out.get(key), str):
+            out[key] = words.sample_text(out[key], lang)
+    return out
+
+
 def op_name(op: dict[str, Any], inputs: dict[str, Any] | None, lang: str) -> str:
-    """A row's name: as the person typed it, or, where they typed none, the name the run gave it (an event's shipped
-    name, "Operation 3") in the reader's language."""
+    """A row's name: as the person typed it (the shipped sample's row names, which the page fills in, in the reader's
+    language), or, where they typed none, the name the run gave it (an event's shipped name, "Operation 3") in the
+    reader's language."""
     name = str(op.get("name", ""))
     if _typed_name(inputs, int(op.get("row", 0))):
-        return name
+        return words.sample_text(name, lang)
     m = _OPERATION.match(name)
     if m:
         return OPERATION[lang].format(row=m.group(1))
@@ -90,6 +101,8 @@ def op_name(op: dict[str, Any], inputs: dict[str, Any] | None, lang: str) -> str
 def localized(results: dict[str, Any], inputs: dict[str, Any] | None, lang: str) -> dict[str, Any]:
     """A copy of a result with its stored text in the reader's language. Every figure, id and code stays as stored."""
     r = copy.deepcopy(results)
+    if isinstance(r.get("order"), dict):
+        r["order"] = order_text(r["order"], lang)
     names: dict[int, str] = {}
     for op in r.get("operations", []):
         op["name"] = names[op.get("row")] = op_name(op, inputs, lang)

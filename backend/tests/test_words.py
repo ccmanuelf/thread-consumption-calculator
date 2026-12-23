@@ -2,6 +2,7 @@
 request's problems in the page's language, and stored text (warnings, notes, shipped names) read in the reader's
 language, from its code or from a wording this app shipped."""
 
+import ast
 import copy
 import re
 import json
@@ -155,8 +156,13 @@ ENGLISH_WORDS = {"the", "is", "are", "must", "missing", "needle", "thread", "ite
 CODES = re.compile(r"'[^']*'|\S*[._]\S*|no es una de .*|Faltan ajustes: .*|\b(?:[a-z]+, )+[a-z]+(?: o [a-z]+)?\b")
 
 
+# A role by its code (the page names them Lector, Creador, PowerUser, Admin), also inside a list of codes.
+ROLE_CODES = re.compile(r"\b(?:reader|creator|poweruser|admin)\b")
+
+
 def english_left(spanish: str) -> list[str]:
-    return [w for w in re.findall(r"[A-Za-z]+", CODES.sub(" ", spanish)) if w.lower() in ENGLISH_WORDS]
+    return ROLE_CODES.findall(spanish) + [w for w in re.findall(r"[A-Za-z]+", CODES.sub(" ", spanish))
+                                          if w.lower() in ENGLISH_WORDS]
 
 
 def test_no_problem_keeps_an_english_word_in_its_spanish():
@@ -165,6 +171,8 @@ def test_no_problem_keeps_an_english_word_in_its_spanish():
     left = {p: english_left(words.problem(p, "es")) for p in all_problems()}
     assert {p: w for p, w in left.items() if w} == {}
     assert english_left("Fila 1: el hilo de needle debe ser el id de un artículo") == ["needle"]
+    assert english_left("El rol debe ser uno de reader, creator, poweruser, admin") == \
+        ["reader", "creator", "poweruser", "admin"]
 
 
 def test_an_unknown_wording_is_reported_as_untranslated_so_the_test_above_can_catch_it():
@@ -263,3 +271,104 @@ def test_an_older_settings_version_gets_missing_keys_and_no_changed_value():
     mine = copy.deepcopy(SEED)
     mine["catalog"][0]["note"] = "Our own note"
     assert upgraded(mine, SEED)["catalog"][0]["note"] == "Our own note"
+
+
+# ----- the API's own refusals, the shipped sample and the solo user (sweep, Dec 23) -----
+
+def _sample_text(node: ast.expr) -> str | None:
+    """A string the code writes, with a made-up value for each field: a role by its code, a role list as the code
+    writes it, a name quoted as !r quotes it, a number elsewhere. None for anything that is not a string."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    out = []
+    for part in node.values:
+        if isinstance(part, ast.Constant):
+            out.append(str(part.value))
+            continue
+        source = ast.unparse(part.value)
+        value = "reader, creator, poweruser, admin" if "ROLES" in source else "creator" if source == "role" else "7"
+        out.append(repr(value) if part.conversion == ord("r") else value)
+    return "".join(out)
+
+
+def api_problems():
+    """Every refusal the API and the accounts code write, read from their code (Python's own parser, so a sentence
+    split over lines reads whole): each HTTPException's text or list of texts, and each sentence a function of theirs
+    returns."""
+    found = []
+    for name in ("main.py", "auth.py"):
+        for node in ast.walk(ast.parse((ROOT / "backend" / "app" / name).read_text())):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "HTTPException" and len(node.args) > 1:
+                arg = node.args[1]
+                texts = [_sample_text(e) for e in arg.elts] if isinstance(arg, ast.List) else [_sample_text(arg)]
+            elif isinstance(node, ast.Return) and node.value is not None:
+                texts = [_sample_text(node.value)]
+            else:
+                continue
+            # A hash and an empty answer are not problems.
+            found += [t for t in texts if t and t[0].isupper() and not t.startswith("scrypt")]
+    return found
+
+
+def test_every_refusal_the_api_writes_reads_in_spanish():
+    problems = api_problems()
+    assert "The password needs at least 7 characters" in problems and len(problems) >= 14
+    # A list refusal, a sentence split over lines and a quoted name are read too.
+    assert {"A run takes at most 7 operations", "The last active Admin cannot be removed or demoted",
+            "The settings changed since version 7; version 7 is now the latest. Reload them and make your change "
+            "again.", "This measured ratio is already in the library as '7'"} <= set(problems)
+    assert [p for p in problems if not words.translate_problem(p, "es")[1]] == []
+    assert {p: english_left(words.problem(p, "es")) for p in problems if english_left(words.problem(p, "es"))} == {}
+    assert words.problem("The password needs at least 10 characters", "es") == \
+        "La contraseña necesita al menos 10 caracteres"
+    # A role reads by the page's Spanish name for it, not its code.
+    assert words.problem("This needs the creator role or above", "es") == "Esto necesita el rol Creador o uno mayor"
+    assert words.problem("Role must be one of reader, creator, poweruser, admin", "es") == \
+        "El rol debe ser uno de Lector, Creador, PowerUser, Admin"
+    page = json.loads((ROOT / "frontend" / "src" / "locales" / "es.json").read_text())
+    assert words.ROLES_ES == {k: page["calc"]["role"][k] for k in ("reader", "creator", "poweruser", "admin")}
+
+
+def test_a_refused_request_field_reads_by_its_spanish_word():
+    assert words.request_field(["password"]) == "contraseña"
+    assert words.request_field(["shares", "needle"]) == "reparto.aguja"
+    assert words.request_field(["inputs", 0]) == "datos del cálculo.0"
+    assert words.request_field([]) == "petición"
+
+
+def test_the_sample_words_and_the_solo_user_are_the_pages_own():
+    """The backend's map of the shipped sample's words, and the solo user's Spanish name, are the page's (locales)."""
+    en = json.loads((ROOT / "frontend" / "src" / "locales" / "en.json").read_text())
+    es = json.loads((ROOT / "frontend" / "src" / "locales" / "es.json").read_text())
+    pairs = {en["sample"][k]: es["sample"][k] for k in ("order", "product", "description")} | \
+        {en["sample"]["rows"][c]: es["sample"]["rows"][c] for c in en["sample"]["rows"]}
+    older = {text: es["sample"][key] for text, key in words.SAMPLE_OLDER.items()}
+    assert words.SAMPLE_ES == pairs | older
+    # The page's own copy of the older wordings (lib/shipped.ts, written out there) is the backend's.
+    page_older = re.findall(r"\['([^']+)', esPage\.sample\.(\w+)\]", (ROOT / "frontend" / "src" / "lib" / "shipped.ts").read_text())
+    assert dict(page_older) == words.SAMPLE_OLDER
+    assert words.PEOPLE_ES == {en["app"]["soloUser"]: es["app"]["soloUser"]} and words.SOLO_USER == en["app"]["soloUser"]
+    assert words.person("Solo user", "es", solo=True) == "Usuario del modo solo"
+    assert words.person("Solo user", "en", solo=True) == "Solo user"
+    assert words.person("ana", "es", solo=True) == "ana"
+    # In team mode an account a person named "Solo user" reads as named.
+    assert words.person("Solo user", "es", solo=False) == "Solo user"
+
+
+def test_a_sample_row_and_order_read_in_spanish_and_other_typed_text_stays():
+    ops = [{"kind": "seam", "name": "Over-edge, 2 threads", "stitch_class": "503", "length": {"value": 10, "unit": "cm"},
+            "needle_item": "needle-example", "looper_item": "looper-example"},
+           {"kind": "seam", "name": "Back seam", "stitch_class": "301", "length": {"value": 10, "unit": "cm"},
+            "needle_item": "needle-example", "looper_item": "looper-example"}]
+    order = {"name": "Denim test seams", "product": "Denim jeans, sample style",
+             "description": "Made-up sample: over-edge and safety stitches on denim", "quantity": 1}
+    r = calculate({"order": order, "operations": ops}, SEED)
+    es = display.localized(r, {"operations": ops}, "es")
+    assert [op["name"] for op in es["operations"]] == ["Sobrehilado, 2 hilos", "Back seam"]
+    assert (es["order"]["name"], es["order"]["product"], es["order"]["description"]) == (
+        "Costuras de prueba en mezclilla", "Pantalón de mezclilla, estilo de muestra",
+        "Muestra inventada: sobrehilado y puntada de seguridad en mezclilla")
+    assert display.localized(r, {"operations": ops}, "en")["order"]["name"] == "Denim test seams"
+    assert r["order"]["name"] == "Denim test seams" and r["operations"][0]["name"] == "Over-edge, 2 threads"

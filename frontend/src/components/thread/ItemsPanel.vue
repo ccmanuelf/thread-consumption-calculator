@@ -5,14 +5,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
-import { perGarment, perOrder, shown } from '@/lib/units'
+import { figure, perGarment, perOrder } from '@/lib/units'
 
 // Beside the answer: each thread item as a tile, with what one garment takes, what the order weighs and the whole
 // cones to buy, the exact count beside them (thread spec decision 1).
 const props = defineProps<{ view: SavedResult | null }>()
 const { t } = useI18n()
 const items = computed(() => props.view?.results.items ?? [])
-const n = (v: number, d: number) => shown(v, d, language.value)
+const n = (v: number, d: number) => figure(v, d, language.value)
 </script>
 
 <template>

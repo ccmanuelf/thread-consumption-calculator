@@ -170,3 +170,23 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     only what holds; the exports and the guide use the page's words; the old-store tests read their own results by
     id. The workbook's shown item weights keep a fixed one-unit correction, written down in `docs/SETTLED.md`
     (Dec 23, 2). Each behaviour change has a test that fails without it.
+
+- **2026-12-23 — Separate review and publication check of the sweep fixes: seven findings and five wording findings
+  fixed** (the sweep-fixes pull request)
+  - Produced: change lists on older results that drop changes nobody made, the app's words in Spanish, and tiny
+    figures in three significant figures.
+  - Wrong: a kept change on a later settings version still read from the old seed's value ("10 → 12" for a cone price
+    the store left blank), and no test ran a result on a second settings version; in team mode an account named
+    "Solo user" read "Usuario del modo solo"; the role list in a refusal stayed as role codes and the test of English
+    left did not see them; no test pinned the measured ratio's Spanish name on the Run and Settings screens or a tiny
+    per-order weight in the workbook and on the page; the answer tile's item lines still read a tiny line as zero; the
+    title, the records and a code comment claimed more than the code does (every app word, every figure, every
+    refusal string, a backend test holding the older sample wording equal).
+  - Caught by: the reviewer agent and the publication check.
+  - Decision: settled by the agent. A kept change reads from the store's first value, and a fixture made by the
+    previous version's own server holds a result on settings version 2; only the app's own solo user, in solo mode,
+    reads in Spanish; each role in a list reads by the page's name, and the test of English left flags role codes;
+    the answer tile's item lines follow the PDF's rule; the refusal test reads main.py and auth.py with Python's own
+    parser (lists and split sentences too); a test holds the page's older sample wording equal to the backend's; a
+    guardian scan fails on a figure formatted at fixed places; the title and records say only what holds. Each
+    behaviour change has a test that fails without it.

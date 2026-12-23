@@ -102,10 +102,10 @@ onMounted(load)
         />
       </TabsContent>
       <TabsContent value="saved">
-        <SavedScreen ref="savedScreen" :can-approve="canChange" @approved="loadSettings" />
+        <SavedScreen ref="savedScreen" :can-approve="canChange" :solo="me.mode === 'solo'" @approved="loadSettings" />
       </TabsContent>
       <TabsContent value="settings">
-        <div class="shell-wrap pt-5"><SettingsScreen :answer="settings" @saved="loadSettings" /></div>
+        <div class="shell-wrap pt-5"><SettingsScreen :answer="settings" :solo="me.mode === 'solo'" @saved="loadSettings" /></div>
       </TabsContent>
       <TabsContent v-if="showsAccounts" value="accounts">
         <div class="shell-wrap pt-5"><AccountsScreen /></div>

@@ -276,6 +276,14 @@ def _three_figures(value: float) -> int:
     return 2 - math.floor(math.log10(abs(value)))
 
 
+def _cell_format(value: Any, places: int, grouping: bool = True) -> str:
+    """A workbook cell's number format at its usual places; a value that is not zero but would read as zero there
+    shows in three significant figures (0.000316 cones, not 0.000), as every export shows it (_num)."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and _reads_as_zero(value, places):
+        places = _three_figures(value)
+    return ("#,##0" if grouping else "0") + ("." + "0" * places if places else "")
+
+
 def _part(shown: float, exact: float, places: int = 2) -> str:
     """A part of a total as shown (words.shown_parts); a part that is not zero but would read as zero reads in three
     significant figures instead, as every figure does (_num)."""
@@ -448,7 +456,7 @@ def header(saved: dict[str, Any], lang: str, with_costs: bool, tz: str | None = 
     """The lines above the tables: what the result is and who saved it. What the run changed closes the file, after
     the warnings, as the report's tables end (settings_table)."""
     x = WORDS[lang]
-    order = saved["results"]["order"]
+    order = display.order_text(saved["results"]["order"], lang)
     product, description = (order.get("product") or "").strip(), (order.get("description") or "").strip()
     return [(x["result"], str(saved["id"])), (x["order"], order.get("name", "")),
             (x["product"], product or ("" if description else x["not_named"])), (x["description"], description),
@@ -954,8 +962,9 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 typed(ws, row, 2, (item["name"])).font = body
                 weight_cell(ws, row, 3, k, _weight(item.get("per_garment_g"), units))
                 ws.cell(row, 4, wu_).font = muted
-                c = ws.cell(row, 5, live(f"{per}_i{k}", _length(item.get("per_garment_m"), units)))
-                c.font, c.number_format = body, "#,##0.0000"
+                length = _length(item.get("per_garment_m"), units)
+                c = ws.cell(row, 5, live(f"{per}_i{k}", length))
+                c.font, c.number_format = body, _cell_format(length, 4)
                 ws.cell(row, 6, lu).font = muted
             row += 2
             header_row(ws, row, [x["row_axis"], "", x["length_axis"].format(u=lu)], start=2)
@@ -964,7 +973,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 row += 1
                 ws.cell(row, 2, f'{x["row_axis"]} {op["row"]}').font = body
                 c = ws.cell(row, 4, row_net(op))
-                c.font, c.number_format = body, "#,##0.0000"
+                c.font, c.number_format = body, _cell_format(_length(op.get("net_m"), units), 4)
             chart = BarChart()
             chart.add_data(Reference(ws, min_col=4, min_row=first - 1, max_row=row), titles_from_data=True)
             chart.set_categories(Reference(ws, min_col=2, min_row=first, max_row=row))
@@ -980,7 +989,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 up = ws.cell(row, 3, live(f"cones_up_i{k}", item["cones_to_buy"]))
                 up.font, up.number_format = strong, "#,##0"
                 ex = ws.cell(row, 5, live(f"cones_exact_i{k}", item["cones_exact"]))
-                ex.font, ex.number_format = body, "#,##0.000"
+                ex.font, ex.number_format = body, _cell_format(item["cones_exact"], CONES_EXACT_PLACES)
                 sentence(ws, row, 6, K.live("{v} " + lu, v=(f'{"order_yd" if units == "us" else "order_m"}_i{k}', 2)),
                          f'{_num(_length(item.get("per_order_m"), units), 2)} {lu}').font = muted
             chart = BarChart()
@@ -1090,9 +1099,9 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
         tex = ws.cell(row, 3, f"=item_tex_i{k}" if f"item_tex_i{k}" in names else item.get("tex"))
         tex.font, tex.number_format = body, "General"
         weight_cell(ws, row, 4, k, _weight(item.get("per_garment_g"), units))
-        g = ws.cell(row, 5, live(f'{"garment_yd" if units == "us" else "garment_m"}_i{k}',
-                                 _length(item.get("per_garment_m"), units)))
-        g.font, g.number_format = body, "#,##0.0000"
+        length = _length(item.get("per_garment_m"), units)
+        g = ws.cell(row, 5, live(f'{"garment_yd" if units == "us" else "garment_m"}_i{k}', length))
+        g.font, g.number_format = body, _cell_format(length, 4)
     row += 2
     ws.cell(row, 1, x["defaults"]).font = heading
     row += 1
@@ -1129,12 +1138,13 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 r_ = k + 1
                 typed(sheet, r_, 1, item["name"])
                 for col, (code, fallback, fmt) in enumerate((
-                        (f"{garment_l}_i{k}", _length(item.get("per_garment_m"), units), "#,##0.0000"),
-                        (f"{order_l}_i{k}", _length(item.get("per_order_m"), units), "#,##0.00"),
-                        (f"{order_w}_i{k}", _weight(item.get("per_order_g"), units), "#,##0.0000"),
-                        (f"cones_exact_i{k}", item["cones_exact"], "#,##0.000"),
+                        (f"{garment_l}_i{k}", _length(item.get("per_garment_m"), units), None),
+                        (f"{order_l}_i{k}", _length(item.get("per_order_m"), units), None),
+                        (f"{order_w}_i{k}", _weight(item.get("per_order_g"), units), None),
+                        (f"cones_exact_i{k}", item["cones_exact"], None),
                         (f"cones_up_i{k}", item["cones_to_buy"], "#,##0"),
                         (f"waste_i{k}", item["waste_percent"], "0.##")), start=2):
+                    fmt = fmt or _cell_format(fallback, {2: 4, 3: 2, 4: 4, 5: CONES_EXACT_PLACES}[col])
                     cell = sheet.cell(r_, col, live(code, fallback) if code in codes else
                                       (f"={code}" if code in names else fallback))
                     cell.number_format = fmt
@@ -1148,7 +1158,7 @@ def to_xlsx(saved: dict[str, Any], units: str, lang: str, with_costs: bool, tz: 
                 sheet.cell(k, 4, x["path_names"].get(op["path"], op["path"]))
                 ratio = sheet.cell(k, 5, live(f'ratio_r{op["row"]}', op["ratio"]) if op.get("ratio") else None)
                 ratio.number_format = "0.0000"
-                sheet.cell(k, 6, row_net(op)).number_format = "#,##0.0000"
+                sheet.cell(k, 6, row_net(op)).number_format = _cell_format(_length(op.get("net_m"), units), 4)
         else:
             header_row(sheet, 1, table.columns)
             for values in table.rows:

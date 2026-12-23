@@ -157,8 +157,31 @@ Dec 23, 2026.
    exports, saying the math or the figure was not recorded. The tables keep version 1's columns (a test holds them).
 5. On a catalog without the sample's thread item, the sample takes the catalog's first items and its note says so.
 
+## Settled Dec 23, later (the owner's Mac sweep; "Please address all findings and fix as needed")
+
+1. A result an earlier version saved lists only the changes someone made. That version compared with the seed file it
+   shipped, so on an older store it stored changes nobody made (a cone price the seed later filled in, a reworded
+   note, a seed thread item the store never had). On reading, a stored change shows only where the settings version
+   the result used differs from the store's first version (both read as today's code reads them) or the change was
+   for that run alone, and a kept change that is not for that run alone reads from the store's first value (a cone
+   price the store left blank and version 2 set to 12 reads "blank → 12", not the old seed's "10 → 12"); the stored
+   list is not changed. No figure changed.
+2. These app-written words read in Spanish on the Spanish page and in the Spanish exports: the shipped sample's order,
+   product, description and row names (filled in the page's language when the sample is loaded; an earlier
+   description too), the app's own solo user in solo mode ("Usuario del modo solo"), an event inside a change's label,
+   an approved measured ratio's name ("Operación 3"), each account refusal (short password, user name, the role list)
+   with each role by the page's name for it (Creador, not creator), and a refused request's field by its Spanish word
+   where the app's list names that field (one it does not name reads by its code). Other text a person typed stays as
+   typed; typed text that equals a shipped sample wording reads as the sample's Spanish, and in team mode an account
+   named "Solo user" reads as named. The hand-off file stays English.
+3. A figure too small for its places reads in three significant figures, never as zero (an exact cone count of
+   0.000316, not 0.000; a length or weight): on the page in the item tiles, the full item table and the answer's item
+   lines; in the PDF and CSV; and in the XLSX's item and full tables, by each cell's number format. The page's big
+   answer number and the XLSX's answer cells keep the answer's places, and the XLSX's cost cells read to the cent.
+   Display only; no figure changed.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.
-- A weight too small for four places still reads 0.0000 in the XLSX's and the screen's per-order column; the PDF and,
-  since Dec 23, the CSV read it in three significant figures. Found in review; the owner's recheck named the PDF.
+- The hand-off file names no product (the Mac sweep's B): its fields are the conventions' shared contract, kept as the
+  committed examples; adding one is the owner's call.

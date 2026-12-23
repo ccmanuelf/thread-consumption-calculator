@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemLine } from '@/api'
-import { entryUnits, lengthOf, METERS_PER_YARD, perGarment, perOrder, rounded, shown, shownParts } from '@/lib/units'
+import { entryUnits, figure, lengthOf, METERS_PER_YARD, perGarment, perOrder, rounded, shown, shownParts } from '@/lib/units'
 
 const line = {
   per_garment_m: 9.144,
@@ -57,5 +57,15 @@ describe('one rounding rule on every surface', () => {
     // goes to the earlier part), as the backend's words.shown_parts does.
     expect(shownParts(0.0156 + 0.0156 + 0.0158, [0.0156, 0.0156, 0.0158], 2)).toEqual([0.01, 0.02, 0.02])
     expect(shownParts(1.5, [1.5], 0)).toEqual([2])
+  })
+})
+
+describe('a figure too small for its places', () => {
+  it('reads in three significant figures, never as zero; a zero and any other figure keep their places', () => {
+    expect(figure(0.000316, 3, 'en')).toBe('0.000316')
+    expect(figure(0.00031649, 3, 'es')).toBe('0.000316')
+    expect(figure(0, 3, 'en')).toBe('0.000')
+    expect(figure(0.0349, 3, 'en')).toBe('0.035')
+    expect(figure(1234.5, 2, 'en')).toBe('1,234.50')
   })
 })

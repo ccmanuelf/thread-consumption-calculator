@@ -36,6 +36,14 @@ export function shown(value: number, decimals: number, lang: string) {
   }).format(Number.isFinite(value) ? Number(value.toPrecision(15)) : value)
 }
 
+/** A figure at its decimals, as `shown`; one that is not zero but would read as zero there reads in three significant
+ * figures instead (0.000316 cones, not 0.000), as every export shows it (backend exports._num). Display only. */
+export function figure(value: number, decimals: number, lang: string) {
+  if (typeof value === 'number' && Number.isFinite(value) && value !== 0 && rounded(value, decimals) === 0)
+    return shown(value, 2 - Math.floor(Math.log10(Math.abs(value))), lang)
+  return shown(value, decimals, lang)
+}
+
 /** A value rounded to its decimals by the same rule as `shown`. */
 export function rounded(value: number, decimals: number) {
   return Number(shown(value, decimals, 'en').replace(/,/g, ''))

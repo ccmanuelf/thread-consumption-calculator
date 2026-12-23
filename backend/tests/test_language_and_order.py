@@ -8,7 +8,7 @@ import json
 from openpyxl import load_workbook
 from pdftext import pdf_text
 
-from test_api import Client, seam_run
+from test_api import Client, seam_run, signed_in
 
 
 def es(client: Client, method: str, path: str, body=None):
@@ -179,10 +179,21 @@ def test_a_request_of_the_wrong_shape_names_its_field_in_spanish(server):
     client = Client(server)
     status, answer = es(client, "POST", "/api/measured", {"name": "x", "stitch_class": "301", "ratio": -1,
                                                           "shares": {"needle": 100}})
-    assert status == 422 and answer["detail"][0]["msg"] == "ratio: valor no válido"
+    # The field by the page's Spanish word, not its English code (sweep, Dec 23).
+    assert status == 422 and answer["detail"][0]["msg"] == "razón: valor no válido"
     status, answer = client.json("POST", "/api/measured", {"name": "x", "stitch_class": "301", "ratio": -1,
                                                            "shares": {"needle": 100}})
     assert status == 422 and "greater than 0" in answer["detail"][0]["msg"]
+
+
+def test_an_account_refusal_reads_in_spanish_with_the_pages_role_names(team_server):
+    """Sweep, Dec 23: the short-password refusal read in English on the Spanish page, and a role by its code."""
+    admin = signed_in(team_server, "admin")
+    status, answer = es(admin, "POST", "/api/users", {"username": "new-one", "password": "short", "role": "reader"})
+    assert status == 422 and answer["detail"] == ["La contraseña necesita al menos 10 caracteres"]
+    reader = signed_in(team_server, "reader")
+    status, answer = es(reader, "POST", "/api/runs", seam_run())
+    assert status == 403 and answer["detail"] == "Esto necesita el rol Creador o uno mayor"
 
 
 def test_the_exports_name_the_full_tables_with_the_page_words():

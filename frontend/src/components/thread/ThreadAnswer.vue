@@ -8,7 +8,7 @@ import { motionAllowed } from '@/composables/useMotion'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { reveal } from '@/lib/folds'
-import { shown, shownParts } from '@/lib/units'
+import { figure, shown, shownParts } from '@/lib/units'
 
 // The answer card (rule 11): the thread one garment takes by weight, all items together, leads, as the BOM figure
 // (thread spec decision 1); under it, one BOM line per thread item, then the order's weight. Cones to buy stay in the
@@ -33,7 +33,8 @@ const value = computed(() => {
   const total = r.value.items.reduce((sum, line) => sum + (us.value ? line.per_garment_lb : line.per_garment_g), 0)
   return shown(total, places.value, language.value)
 })
-// Each thread item's line is shown so the lines add up to the total as shown (shownParts, the reports' rule).
+// Each thread item's line is shown so the lines add up to the total as shown (shownParts, the reports' rule); a line
+// that is not zero but would read as zero reads in three significant figures instead, as the PDF's (exports._part).
 const lines = computed(() => {
   const items = r.value?.items ?? []
   const weights = items.map(line => (us.value ? line.per_garment_lb : line.per_garment_g))
@@ -41,7 +42,7 @@ const lines = computed(() => {
   return items.map((line, k) => ({
     item: line.item,
     name: line.color ? `${line.name} (${line.color})` : line.name,
-    weight: shown(parts[k]!, places.value, language.value),
+    weight: parts[k] === 0 && weights[k] ? figure(weights[k]!, places.value, language.value) : shown(parts[k]!, places.value, language.value),
   }))
 })
 // The order's weight reads in three significant figures, never fewer places than pounds' 2 or grams' 0 and never more
