@@ -142,6 +142,79 @@ describe('the quick check and Calculate send one request for one order', () => {
     })
   }
 
+  // Calculate's own rows, typed as a person types them there (no fill()): a new row per seam, from Calculate's own
+  // "Add a seam", so its new-row thread items are the ones it picks itself.
+  const ownOrders: { what: string, es?: boolean, pieces: string, seams: { cls: string, length: string, unit?: string, count?: string, density?: string, thickness?: string }[] }[] = [
+    { what: 'two seams, one in yards with its density and thickness typed', pieces: '350', seams: [
+      { cls: '301', length: '36' },
+      { cls: '504', length: '1.5', unit: 'yd', density: '10', thickness: '0.05' },
+    ] },
+    { what: 'three seams in Spanish under the metric switch, a count and decimal commas', es: true, pieces: '40', seams: [
+      { cls: '401', length: '72,5', thickness: '2,5' },
+      { cls: '516', length: '30', count: '2' },
+      { cls: '301', length: '0,5', unit: 'm', density: '4' },
+    ] },
+  ]
+  for (const order of ownOrders) {
+    it(`matches the same seams typed into Calculate's own rows: ${order.what}`, async () => {
+      if (order.es) {
+        i18n.global.locale.value = 'es'
+        units.value = 'metric'
+      }
+      const quickHost = mountScreen(QuickScreen, { settings, canRun: true })
+      await wait()
+      press(quickHost, 'quick-start-own')
+      await nextTick()
+      for (const [k, seam] of order.seams.entries()) {
+        if (k > 0) {
+          press(quickHost, 'quick-add-seam')
+          await nextTick()
+        }
+        type(quickHost, '[data-testid="quick-class"]', seam.cls, k + 1)
+        type(quickHost, '[data-testid="quick-length"]', seam.length, k + 1)
+        if (seam.unit)
+          type(quickHost, '[data-testid="quick-length-unit"]', seam.unit, k + 1)
+        if (seam.count || seam.density || seam.thickness) {
+          press(quickHost, 'quick-more', k + 1)
+          await nextTick()
+        }
+        for (const key of ['count', 'density', 'thickness'] as const) {
+          if (seam[key])
+            type(quickHost, `[id$="-${key}"]`, seam[key], k + 1)
+        }
+      }
+      type(quickHost, '#quick-pieces', order.pieces)
+      await wait()
+      const fromQuick = sent.at(-1)!
+
+      const runHost = mountScreen(RunScreen, { settings, canChangeForOneRun: true, canApprove: true })
+      await wait()
+      press(runHost, 'start-own')
+      await nextTick()
+      for (const [k, seam] of order.seams.entries()) {
+        if (k > 0) {
+          press(runHost, 'add-seam')
+          await nextTick()
+        }
+        type(runHost, '[id$="-stitchClass"]', seam.cls, k + 1)
+        type(runHost, '[id$="-length"]', seam.length, k + 1)
+        if (seam.unit)
+          type(runHost, '.pair select', seam.unit, k + 1)
+        for (const key of ['count', 'density', 'thickness'] as const) {
+          if (seam[key])
+            type(runHost, `[id$="-${key}"]`, seam[key], k + 1)
+        }
+      }
+      type(runHost, '#run-quantity', order.pieces)
+      await wait()
+      const fromCalculate = sent.at(-1)!
+      expect(fromCalculate).not.toBe(fromQuick)
+      expect(fromCalculate.inputs.operations).toHaveLength(order.seams.length)
+      expect(fromCalculate.inputs).toEqual(fromQuick.inputs)
+      expect(fromCalculate.changes).toEqual([])
+    })
+  }
+
   it('sends what the person typed, and the site\'s settings for every blank field', async () => {
     const host = mountScreen(QuickScreen, { settings, canRun: true })
     await wait()

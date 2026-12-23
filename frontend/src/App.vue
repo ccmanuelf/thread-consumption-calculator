@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import AppShell from '@/components/shared/AppShell.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, atLeast } from '@/api'
+import { newVisit } from '@/composables/useQuickCheck'
 import { units } from '@/composables/useUnits'
 import AccountsScreen from '@/screens/AccountsScreen.vue'
 import GuideScreen from '@/screens/GuideScreen.vue'
@@ -59,6 +60,7 @@ async function openPlanner(order: Parameters<NonNullable<typeof runScreen.value>
 async function signOut() {
   await api.signOut()
   settings.value = null
+  newVisit()
   await load()
 }
 

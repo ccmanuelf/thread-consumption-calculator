@@ -6,9 +6,9 @@ La calculadora se basa en métodos publicados (la geometría de la puntada y las
 
 ## La revisión rápida
 
-La aplicación abre en **Revisión rápida**, para todos los roles: "¿Cuánto hilo necesita esta orden?" Escriba cada costura con su clase de puntada, el número ISO como 301 o 504, y su largo; **Agregar una costura** agrega la siguiente. **Más datos** tiene las veces por prenda, la densidad de puntada y el grosor del material de la costura: en blanco, cada uno toma el valor del sitio, como en **Calcular**, y cada costura toma los primeros hilos del catálogo, como una fila nueva allá. Luego escriba las prendas de la orden; en blanco cuenta 1. La respuesta es el hilo de la orden en peso, con el desperdicio incluido, y debajo el hilo por prenda, y una línea por hilo cuando hay varios. **Ver cómo se calcula** muestra los valores usados y cada paso con sus números, y abre las mismas costuras en **Calcular**, el cálculo completo, con las mismas cifras. El Lector ve una nota en su lugar.
+La aplicación abre en **Revisión rápida**, para todos los roles: "¿Cuánto hilo necesita esta orden?" Escriba la clase de puntada (número ISO, como 504) y el largo de cada costura; **Agregar una costura** agrega otra. **Más datos** tiene las veces por prenda, la densidad y el grosor. Luego escriba las prendas de la orden. En blanco, un campo toma el valor del sitio, como en **Calcular**; cada costura usa los primeros hilos del catálogo, como una fila nueva. La respuesta: el hilo de la orden en peso, desperdicio incluido; debajo, el hilo por prenda y una línea por hilo si hay varios. **Ver cómo se calcula** muestra los valores usados y cada paso con sus números, y abre la orden en **Calcular**, el cálculo completo, con las mismas cifras. El Lector ve una nota en su lugar.
 
-El ejemplo son dos costuras para 500 prendas, todo lo demás con los valores del sitio.
+El ejemplo: dos costuras, 500 prendas, lo demás con los valores del sitio.
 
 ```example
 Prendas en la orden: 500

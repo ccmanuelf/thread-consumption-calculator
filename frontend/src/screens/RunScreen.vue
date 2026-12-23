@@ -33,6 +33,7 @@ import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue,
 import { isRowPaste, readRows } from '@/lib/paste'
 import { className, pathName, settingTargets, targetOf } from '@/lib/names'
 import { shippedName } from '@/lib/shipped'
+import { firstItems } from '@/lib/simple'
 import { defaultInUnit, entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -79,8 +80,8 @@ const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.t
 let nextId = 1
 type Line = Row & { id: number }
 function blank(kind: Row['kind']): Line {
-  const items = { needle: catalog.value[0]?.id ?? '', looper: catalog.value[1]?.id ?? catalog.value[0]?.id ?? '' }
-  const row = newRow(kind, entryUnits(units.value), items)
+  // The thread items a new row gets are the ones the quick check gives a new seam (lib/simple.ts firstItems).
+  const row = newRow(kind, entryUnits(units.value), firstItems(catalog.value.map(item => item.id)))
   if (kind === 'event')
     row.event = eventOptions.value[0]?.value ?? ''
   return { ...row, id: nextId++ }

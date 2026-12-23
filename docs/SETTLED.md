@@ -203,8 +203,10 @@ no list or pick of products, garments, fabrics, threads or machines on the quick
 calculator (changeable):
 
 1. The tab is **Quick check** (**Revisión rápida**), first in the row; Calculate keeps its name, tab and every
-   behaviour. The button at the end of "See how it's figured" reads "Open the full planner, Calculate, with these
-   seams", since Calculate is this app's name for the full planner.
+   behaviour, and gains one: it takes the quick check's order when "Open the full planner" is pressed, with an Undo
+   note when that replaces an order of the person's own. The button at the end of "See how it's figured" reads "Open
+   the full planner, Calculate, with these seams" ("Abrir estas costuras en Calcular, el cálculo completo"), since
+   Calculate is this app's name for the full planner.
 2. Each seam is a row: its stitch class typed as its ISO number (no list; the words "Stitch class" / "Clase de
    puntada" are Calculate's) and its length with its unit, from Calculate's own units (in, cm, mm, m, yd), the units
    switch's entry unit to start. Both are needed before the answer is asked for; a class the engine does not work out

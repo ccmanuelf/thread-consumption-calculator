@@ -34,7 +34,7 @@
   },
   "quick": {
     "ask": "¿Cuánto hilo necesita esta orden?",
-    "reader": "Su rol lee resultados guardados; no calcula una orden nueva. Abra Resultados guardados para leer uno, o pida a un Creador, Usuario avanzado o Administrador que revise esta orden.",
+    "reader": "Su rol lee resultados guardados; no calcula una orden nueva. Abra Resultados guardados para leer uno, o pida a un Creador, Usuario avanzado o Administrador que calcule una orden.",
     "openSaved": "Abrir Resultados guardados",
     "seams": "Costuras",
     "seamsHelp": "Para cada costura, su clase de puntada (el número ISO, por ejemplo 301 o 504) y su largo. Las veces por prenda, la densidad y el grosor están en Más datos; en blanco, toman los valores del sitio.",
@@ -64,7 +64,7 @@
     "total": "Hilo para la orden en peso, todos los hilos ({unit})",
     "totalStep": "Todos los hilos juntos",
     "flags": "Marcados como estimados",
-    "openPlanner": "Abrir el cálculo completo, Calcular, con estas costuras"
+    "openPlanner": "Abrir estas costuras en Calcular, el cálculo completo"
   },
   "signIn": {
     "title": "Iniciar sesión",

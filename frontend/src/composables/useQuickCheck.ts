@@ -36,6 +36,12 @@ export function backToSample() {
   Object.assign(quick, { ...fresh(), open: quick.open })
 }
 
+/** A new visit's quick check: the sample, with "See how it's figured" closed. Signing out ends the visit, so the next
+ * person to sign in on this page meets the sample, never the last person's order. */
+export function newVisit() {
+  Object.assign(quick, fresh())
+}
+
 /** An empty order of the person's own: one blank seam, as Calculate's "Start my own order" leaves one blank row. */
 export function startOwnOrder(catalogIds: string[], system: Units = units.value) {
   Object.assign(quick, { ...fresh(), sample: false, seams: [line(newSeam(system, catalogIds))], open: quick.open })

@@ -34,7 +34,7 @@
   },
   "quick": {
     "ask": "How much thread does this order need?",
-    "reader": "Your role reads saved results; it does not work out a new order. Open Saved results to read one, or ask a Creator, PowerUser or Admin to check this order.",
+    "reader": "Your role reads saved results; it does not work out a new order. Open Saved results to read one, or ask a Creator, PowerUser or Admin to work out an order.",
     "openSaved": "Open Saved results",
     "seams": "Seams",
     "seamsHelp": "For each seam, its stitch class (the ISO number, such as 301 or 504) and its length. Count, density and thickness are under More; left blank, they take the site's settings.",

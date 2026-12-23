@@ -1,8 +1,10 @@
 // The quick check (the first screen): the seams of the order, each typed as its stitch class and its length, and the
 // garments in the order, turned into the very order the full Calculate screen would hold for them, so both screens
-// send the same request and show the same figures. Nothing here calculates a figure: the order goes to the same
-// backend route as Calculate's live answer, and the page reads the answer from it (tests/unit/simple.test.ts holds the
-// two requests equal for generated orders).
+// send the same request and show the same figures. Nothing here works out thread: the order goes to the same backend
+// route as Calculate's live answer, and the page reads the answer from it (tests/unit/simple.test.ts holds the two
+// requests equal for generated orders). The only arithmetic is on the engine's own figures, for display: the thread
+// items' weights added together (lib/units, as Calculate's answer adds them) and each item's share of the order's total
+// as shown (shownLines).
 
 import type { Inputs, ItemLine, MathStepView } from '@/api'
 import type { About, Row } from '@/lib/operations'

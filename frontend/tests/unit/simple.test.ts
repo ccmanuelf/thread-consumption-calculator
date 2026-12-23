@@ -5,7 +5,7 @@ import type { Units } from '@/lib/units'
 import { describe, expect, it } from 'vitest'
 import en from '@/locales/en.json'
 import { newRow, sampleOrder, toInputs } from '@/lib/operations'
-import { newSeam, orderAnswer, plannerOrder, quickInputs, quickMath, readyToAsk, sampleQuick, stitchClasses, unknownClass } from '@/lib/simple'
+import { firstItems, newSeam, orderAnswer, plannerOrder, quickInputs, quickMath, readyToAsk, sampleQuick, stitchClasses, unknownClass } from '@/lib/simple'
 import { entryUnits, orderPlaces, orderWeight, rounded, shown } from '@/lib/units'
 import settings from '../../../backend/app/seed_settings.json'
 
@@ -65,7 +65,7 @@ function onQuick(o: ReturnType<typeof generated>): QuickOrder {
 // Calculate: a new row for each, the same values typed into Calculate's own fields.
 function typedIntoCalculate(o: ReturnType<typeof generated>) {
   const rows = o.typed.map((typed) => {
-    const row: Row = newRow('seam', entryUnits(o.units), { needle: o.catalogIds[0] ?? '', looper: o.catalogIds[1] ?? o.catalogIds[0] ?? '' })
+    const row: Row = newRow('seam', entryUnits(o.units), firstItems(o.catalogIds))
     Object.assign(row, typed)
     return row
   })

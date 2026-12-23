@@ -6,9 +6,9 @@ The calculator is built on published methods (the stitch geometry and the thread
 
 ## The quick check
 
-The app opens on **Quick check**, for every role: "How much thread does this order need?" Type each seam as its stitch class, the ISO number such as 301 or 504, and its length; **Add a seam** adds the next. **More** holds a seam's count per garment, stitch density and material thickness: a blank one takes the site's setting, as in **Calculate**, and each seam takes the catalog's first thread items, as a new row there does. Then type the garments in the order; blank counts 1. The answer is the order's thread by weight, waste included, with the thread per garment under it, and a line per thread item when there are several. **See how it's figured** lists the values used and each step with its numbers, and opens the same seams in **Calculate**, the full planner, with the same figures. A Reader sees a note instead.
+The app opens on **Quick check**, for every role: "How much thread does this order need?" Type each seam's stitch class (its ISO number, such as 504) and length; **Add a seam** adds another. **More** holds the seam's count per garment, stitch density and material thickness. Then type the order's garments. A blank field takes the site's setting, as in **Calculate**, and each seam uses the catalog's first thread items, as a new row does. The answer is the order's thread by weight, waste included, the thread per garment under it, and a line per thread item when there are several. **See how it's figured** lists the values used and each step with its numbers, and opens the same order in **Calculate**, the full planner, with the same figures. A Reader sees a note instead.
 
-The example is two seams for 500 garments, everything else at the site's settings.
+The example: two seams for 500 garments, the rest at the site's settings.
 
 ```example
 Garments in the order: 500

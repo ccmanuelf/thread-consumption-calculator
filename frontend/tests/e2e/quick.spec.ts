@@ -166,7 +166,7 @@ test('in Spanish, the quick check asks and answers in the words of the shop floo
   await row(quick, 1).getByTestId('quick-more').click()
   await expect(row(quick, 1)).toContainText('Veces por prenda')
   await quick.getByTestId('quick-how-toggle').click()
-  await expect(quick.getByTestId('quick-open-planner')).toContainText('Abrir el cálculo completo')
+  await expect(quick.getByTestId('quick-open-planner')).toContainText('Abrir estas costuras en Calcular')
 })
 
 test('a Reader sees the reader note instead of a form, and Saved results one press away', async ({ page }) => {
