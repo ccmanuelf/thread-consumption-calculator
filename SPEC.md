@@ -64,6 +64,13 @@ no rate or cost; the hand-off file never does, whoever exports it.
 - Density or thickness outside the calibration range, a table value used away from its published density, and every
   mapped, derived or estimated value: the result is flagged.
 
+### S7 — The quick check (the first screen)
+【M】 Given anyone who opens the app, whatever their role, When the page opens, Then it asks one floor question, "Do
+I have enough thread for this order?", takes the garment, the garments in the order and the fabric thickness (and,
+optionally, the thread on hand), and answers with the order's thread by weight; everything else comes from the site's
+settings, as in Calculate, which stays one press away with the same order filled in. A Reader, who does not run
+orders, sees a note that sends them to Saved results.
+
 ## Expectations
 
 - Estimates, not measurements. Real use depends on thread type, tension, machine and operator.
@@ -195,6 +202,7 @@ drawstring exit 0.68 (all 50/50).
 | AC18 | The XLSX has the same sections, with live formulas on named cells, and a spreadsheet program recalculates them to the numbers the page shows | `backend/tests/test_report.py` (LibreOffice) |
 | AC19 | The math, the operations table and the thread-per-item table start folded on the run and saved screens; each opens and closes with its own button, by mouse or keyboard, which reports its state (`aria-expanded`) and names its section; warnings and what the run changed stay in view; a ratio waiting for approval opens the operations table; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC20 | 【M】 (Dec 22, the owner's picks) The answer leads with the thread per garment by weight, all thread items together (the BOM figure, pounds or grams), with one line per thread item and the order's weight under it; the answer card shows no cones to buy, which stay in the Thread to buy panel and the per-item table; the operations come before the order quantity; a stitch class reads by its name with its code beside it and the ratio paths in words; density, thickness and the ratio path sit under Fine-tune this seam, folded on every seam until opened, its line counting the values set; a one-run change picks its setting by its plain name (a thread item or event first, then which of its values), with any other setting still reachable by its path; no number changes | e2e `calculator.spec.ts` |
+| AC22 | 【M】 (Dec 23, the owner's approval of the simple first screen, below) The app opens on the quick check for every role, solo mode included: the question "Do I have enough thread for this order?"; the garment (the sample, or the newest saved result of each product), the garments in the order and the fabric thickness (typed into each seam that has no thickness of its own; blank takes the site's setting), and, once the answer shows, the thread on hand for each thread item, optional. The answer leads with the order's thread by weight, all thread items together with each item's waste included, the thread per garment under it, and one line per item when there are several; with the thread on hand typed, it says how much is to spare or how much more to get, as help, never as a judgment. "See how it's figured", folded at first, lists the values the run used (default ones marked) and the backend's own math with this order's numbers, and opens the same order in Calculate. The sample order loads first with its note, and "Start my own order" and "Bring the sample back" swap it. A Reader sees a note and a way to Saved results, never a form. The quick check sends the request Calculate sends for the same order, to the same route, so its answer equals Calculate's for the same order: the order's weight is Calculate's answer's second line and the thread per garment its big number, both read from one calculation (`frontend/src/lib/units.ts`); no figure changes. It works at 360 px with no sideways scroll, every tap target at least 44 px and no text under 14 px, in English and Spanish | `frontend/tests/unit/simple.test.ts` (200 generated orders), `quick-screen.test.ts`, `guide.test.ts`, `backend/tests/test_user_guide.py`, e2e `quick.spec.ts` |
 | AC21 | 【M】 (Dec 22, the owner's picks) The app shows its own logo, a thread spool beside a needle on a berry tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon), one of a family of four, one per calculator: beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend at `/logo.svg`; no number changes | e2e `shell.spec.ts` |
 
 ## Known-answer checks
@@ -282,6 +290,14 @@ Web interface: follows the visual standard; started from the web starter.
   reads them by path, runs the same tests, and is never committed. A pre-push scan with a private word list, kept
   outside the repository, blocks names that must never appear and any file from that folder.
 
+### The quick check, its approval
+
+【M】 The owner approved the simple first screen on Dec 23, 2026, for all four calculators: on the cutting room's mock,
+"Looks perfect!!!"; on the four opening questions, this calculator's "Do I have enough thread for this order?" among
+them, "Yes, go with these."; on whom it opens for, "Yes, for every role"; and, the same day, "If it is worth doing,
+let's do it right." Calculate stays exactly as it was, one tab away. 【C】 The inputs, defaults and wording come from
+the calculator's own logic and words (`docs/SETTLED.md` › *Settled Dec 23, the quick check*).
+
 ## Open questions
 
 None.
@@ -293,7 +309,8 @@ owner did not pick and values that live only in the private check. On 2026-12-22
 own face (AC17 and AC20, and `docs/SETTLED.md` › *Settled in the Dec 22 face*), and asked that page 1 name the
 product the numbers are for; no formula or known answer changed. The same day the owner asked for a logo for each calculator,
 shown "Everywhere", and approved this drawing and its color ("the other three are approved", with the harness
-calculator's pick) (AC21).
+calculator's pick) (AC21). On 2026-12-23 the owner approved the simple first screen, the quick check, for every role
+(S7, AC22, *The quick check, its approval*); no formula or known answer changed.
 
 ## Sources
 

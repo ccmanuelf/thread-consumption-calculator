@@ -189,6 +189,32 @@ Dec 23, 2026.
 2. In Spanish the roles read Lector, Creador, Usuario avanzado and Administrador everywhere (page, guide, refusals,
    flags), as in the embroidery calculator; English keeps PowerUser and Admin. No figure changed.
 
+## Settled Dec 23, the quick check (the owner's approval of the simple first screen)
+
+The owner's words: "Looks perfect!!!" (the cutting room's mock, the pattern for all four), "Yes, go with these." (the
+four opening questions, this one "Do I have enough thread for this order?"), "Yes, for every role". The pattern is the
+same in all four calculators: the first screen for every role, one floor question, a few inputs, one big answer worded
+as help, "See how it's figured" with the backend's own steps, and Calculate one press away with the order filled in.
+The agent's calls for this calculator (changeable):
+
+1. The tab is **Quick check** (**Revisión rápida**), first in the row; Calculate keeps its name, tab and every
+   behaviour. Its button reads "Open this order in Calculate", since Calculate is this app's name for the full planner.
+2. The garment is the sample, or the newest saved result of each product (its seams, events and thread items, read
+   back as Calculate reads them); this app keeps no garment list of its own, and a new garment is set up once in
+   Calculate. Its product and description go with it; the saved order's own name and quantity do not.
+3. Fabric maps to the existing per-seam material thickness (Dec 15, 6 and 12): a typed fabric thickness goes into each
+   seam that has no thickness of its own, with its unit; blank, every seam takes the site's setting.
+4. Garments in the order is Calculate's order quantity; blank, it takes the site's setting (1), and the answer says so.
+   The sample is Calculate's sample untouched, so it answers for 1 garment until garments are typed; no made-up
+   quantity is added.
+5. The answer is the order's thread by weight, pounds (grams under the metric switch), all thread items together, not
+   cones: cones stay in Calculate. The thread per garment by weight sits under it; with several items, one line each.
+6. Thread on hand is optional, one field per thread item the answer lists, since one item's thread cannot stand in for
+   another's. The comparison is the plain difference of the typed weight and the item's weight as shown, at its places:
+   "Enough, with 0.87 lb to spare.", "Get 0.13 lb more to cover this order.", "Just enough".
+7. A Reader runs no order, and Calculate shows a Reader no screen to borrow a note from, so the quick check carries its
+   own: a Reader reads saved results, with a button to Saved results.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.

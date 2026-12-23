@@ -14,7 +14,8 @@ const field = (target: Locator, key: string) => target.locator(`[data-key="${key
 async function open(page: Page, units: 'us' | 'metric' = 'metric') {
   await page.addInitScript(u => localStorage.setItem('units', u), units)
   await page.goto('/')
-  await expect(page.getByRole('tab', { name: 'Calculate', exact: true })).toBeVisible()
+  // The quick check opens first; Calculate is its own tab, one press away.
+  await page.getByRole('tab', { name: 'Calculate', exact: true }).click()
   await expect(editor(page).locator('li').first()).toBeVisible()
 }
 
@@ -373,6 +374,7 @@ test.describe('at phone width', () => {
   test('a grey default and a long choice read whole, in Spanish too', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Spanish' }).click()
+    await page.getByRole('tab', { name: 'Calcular', exact: true }).click()
     await startEmpty(page)
     const first = row(page, 1)
     await first.getByTestId('fine-tune').locator('summary').click()
@@ -424,6 +426,10 @@ test.describe('at the narrowest phone width', () => {
       await page.goto('/')
       if (language === 'Spanish')
         await page.getByRole('button', { name: 'Spanish' }).click()
+      // The quick check, which opens first, never scrolls sideways either.
+      await expect(page.getByTestId('quick-answer-value')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+      await page.getByRole('tab', { name: language === 'Spanish' ? 'Calcular' : 'Calculate', exact: true }).click()
       await expect(editor(page).locator('li').first()).toBeVisible()
       // The units switch moves from the app bar to the tab row here, and still works.
       await expect(page.getByTestId('units')).toBeHidden()

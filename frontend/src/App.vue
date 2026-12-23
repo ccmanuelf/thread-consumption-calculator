@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Me, SettingsAnswer } from '@/api'
 import { IconRuler2 } from '@tabler/icons-vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppShell from '@/components/shared/AppShell.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -9,6 +9,7 @@ import { api, atLeast } from '@/api'
 import { units } from '@/composables/useUnits'
 import AccountsScreen from '@/screens/AccountsScreen.vue'
 import GuideScreen from '@/screens/GuideScreen.vue'
+import QuickScreen from '@/screens/QuickScreen.vue'
 import RunScreen from '@/screens/RunScreen.vue'
 import SavedScreen from '@/screens/SavedScreen.vue'
 import SettingsScreen from '@/screens/SettingsScreen.vue'
@@ -25,6 +26,7 @@ const canChange = computed(() => atLeast(role.value, 'poweruser'))
 const showsAccounts = computed(() => me.value?.mode === 'team' && role.value === 'admin')
 const tab = ref('')
 const savedScreen = ref<InstanceType<typeof SavedScreen> | null>(null)
+const runScreen = ref<InstanceType<typeof RunScreen> | null>(null)
 const metric = computed(() => units.value === 'metric')
 
 async function loadSettings() {
@@ -37,12 +39,21 @@ async function load() {
     me.value = await api.me()
     if (signedIn.value) {
       await loadSettings()
-      tab.value = canRun.value ? 'run' : 'saved'
+      // The quick check is the first screen for every role (the owner's word of Dec 23, 2026: "Yes, for every role").
+      tab.value = 'quick'
     }
   }
   catch {
     failed.value = true
   }
+}
+
+// "Open this order in Calculate": Calculate takes the quick check's order as its own, then opens.
+async function openPlanner(order: Parameters<NonNullable<typeof runScreen.value>['fill']>[0]) {
+  runScreen.value?.fill(order)
+  tab.value = 'run'
+  await nextTick()
+  window.scrollTo({ top: 0 })
 }
 
 async function signOut() {
@@ -77,6 +88,7 @@ onMounted(load)
     <Tabs v-else-if="me && settings" v-model="tab" :unmount-on-hide="false">
       <div class="shell-wrap tabbar">
         <TabsList class="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="quick">{{ t('tabs.quick') }}</TabsTrigger>
           <TabsTrigger v-if="canRun" value="run">{{ t('tabs.run') }}</TabsTrigger>
           <TabsTrigger value="saved">{{ t('tabs.saved') }}</TabsTrigger>
           <TabsTrigger value="settings">{{ t('tabs.settings') }}</TabsTrigger>
@@ -92,8 +104,13 @@ onMounted(load)
         </span>
         <button v-if="me.mode === 'team'" type="button" class="obtn" @click="signOut">{{ t('app.signOut') }}</button>
       </div>
+      <TabsContent value="quick">
+        <!-- Drawn only while open: its order lives in useQuickCheck, so it comes back as it was left. -->
+        <QuickScreen v-if="tab === 'quick'" :settings="settings.settings" :can-run="canRun" @open-planner="openPlanner" @open-saved="tab = 'saved'" />
+      </TabsContent>
       <TabsContent v-if="canRun" value="run">
         <RunScreen
+          ref="runScreen"
           :settings="settings.settings"
           :can-change-for-one-run="canChange"
           :can-approve="canChange"

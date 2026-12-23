@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Lang, OneRunChange, SavedResult, Settings } from '@/api'
-import type { Row } from '@/lib/operations'
+import type { About, Row } from '@/lib/operations'
 import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
   IconClipboardList,
@@ -33,7 +33,7 @@ import { fromInputs, isBlankOrder, missingLength, newRow, numberOf, oneRunValue,
 import { isRowPaste, readRows } from '@/lib/paste'
 import { className, pathName, settingTargets, targetOf } from '@/lib/names'
 import { shippedName } from '@/lib/shipped'
-import { entryUnits } from '@/lib/units'
+import { defaultInUnit, entryUnits } from '@/lib/units'
 
 // The Run screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
 // they press Save); a seam needs only its length, and every other field falls back to a default that the result
@@ -69,19 +69,9 @@ const pathOptions = computed(() => [
   ...(['parametric', 'table', 'measured'] as const).map(p => ({ value: p, label: pathName(p, t, te) })),
 ])
 const methodOptions = computed(() => (['ratio', 'unravel', 'weighing', 'library'] as const).map(m => ({ value: m, label: t(`run.method.${m}`) })))
-// A blank density or thickness takes the default; its hint reads in the unit the row has picked, so a metric row
-// says 4.72 st/cm and 1 mm rather than 12 SPI and 0.0394 in.
-const PER = { 'SPI': 1 / 25.4, 'st/cm': 1 / 10, 'in': 25.4, 'mm': 1 } as Record<string, number>
-function defaultIn(entry: { value?: unknown, unit?: string } | undefined, unit: string) {
-  const value = Number(entry?.value)
-  if (!entry || Number.isNaN(value) || !(entry.unit! in PER) || !(unit in PER))
-    return `${entry?.value ?? ''} ${entry?.unit ?? ''}`.trim()
-  // Each unit's factor to millimetres: stitches per mm for a density, mm for a thickness.
-  // A default already in the row's unit shows as stored; a converted one shows three significant figures, so it is the
-  // one the calculation uses (1 mm reads 0.0394 in, not 0.04).
-  const shown = entry.unit === unit ? value : Number((value * PER[entry.unit!]! / PER[unit]!).toPrecision(3))
-  return `${shown.toLocaleString(language.value === 'es' ? 'es-MX' : 'en-US', { maximumFractionDigits: 6 })} ${unit}`
-}
+// A blank density or thickness takes the default; its hint reads in the unit the row has picked (lib/units.ts
+// defaultInUnit), so a metric row says 4.72 st/cm and 1 mm rather than 12 SPI and 0.0394 in.
+const defaultIn = (entry: { value?: unknown, unit?: string } | undefined, unit: string) => defaultInUnit(entry, unit, language.value)
 const densityDefault = (row: Row) => defaultIn(defaults.value.density, row.densityUnit)
 const thicknessDefault = (row: Row) => defaultIn(defaults.value.thickness, row.thicknessUnit)
 
@@ -127,8 +117,12 @@ function loadSampleInto() {
   sampleItemMissing.value = s.itemMissing
 }
 
+// Set once the quick check has filled the order in: the last saved inputs, read on mount, then no longer replace it.
+let filled = false
 onMounted(async () => {
   const { inputs } = await api.lastInputs()
+  if (filled)
+    return
   if (inputs && inputs.operations?.length) {
     const restored = fromInputs(inputs, blank('seam'))
     orderName.value = restored.name
@@ -297,6 +291,27 @@ function startOwn() {
     undoNote.show({ text: t('run.cleared'), undoLabel: t('run.undoClear'), undo: () => restore(saved), dropOnEdit: true })
   nextTick(() => document.getElementById(fieldId(rows.value[0]!, 'length'))?.focus())
 }
+
+// The quick check's "Open this order in Calculate": its order becomes this screen's, rows, names and quantity as the
+// quick check sent them (lib/simple.ts plannerOrder), so this screen's live answer is worked out from the same request.
+// An order of the person's own that it replaces comes back with Undo.
+function fill(order: { name: string, about: About, quantity: string, rows: Row[], sample: boolean, itemMissing: boolean }) {
+  filled = true
+  const saved = snapshot()
+  const hadOwn = !sample.value && !isEmpty.value
+  orderName.value = order.name
+  product.value = order.about.product
+  description.value = order.about.description
+  quantity.value = order.quantity
+  rows.value = order.rows.map(row => withId({ ...row }))
+  changes.value = []
+  sample.value = order.sample
+  sampleItemMissing.value = order.itemMissing
+  pasteProblems.value = {}
+  if (hadOwn)
+    undoNote.show({ text: t('run.quickLoaded'), undoLabel: t('run.undoQuick'), undo: () => restore(saved), dropOnEdit: true })
+}
+defineExpose({ fill })
 
 // Clearing the person's own order asks first, in the bar itself; "Keep editing" takes the focus.
 const asking = ref(false)

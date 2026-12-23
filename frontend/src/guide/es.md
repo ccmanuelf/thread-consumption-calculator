@@ -4,6 +4,27 @@ Esta calculadora estima el hilo de coser de un estilo: por operación, por prend
 
 La calculadora se basa en métodos publicados (la geometría de la puntada y las tablas de consumo de los fabricantes de hilo) y sus resultados se han comparado con estudios publicados. Cada valor por defecto es un punto de partida: el Usuario avanzado y el Administrador pueden cambiar cualquiera para que se ajuste a su taller.
 
+## La revisión rápida
+
+La aplicación abre en **Revisión rápida**, para todos los roles: una pregunta, "¿Me alcanza el hilo para esta orden?", y una respuesta. Elija la prenda (la muestra, o el resultado guardado más reciente de cada producto), luego escriba las prendas de la orden y, si lo conoce, el grosor de la tela. Un campo en blanco toma el valor del sitio, como en **Calcular**; una costura con su propio grosor lo conserva. La respuesta es el hilo de la orden en peso, todos los hilos juntos, con el desperdicio incluido, y debajo el hilo por prenda. Escriba el hilo en existencia para ver si cubre la orden. **Ver cómo se calcula** muestra lo que usó el cálculo y cada paso con sus números, y abre la misma orden en **Calcular** para las costuras, los conos, guardar y exportar. Las dos pantallas envían la misma solicitud, así que muestran las mismas cifras. El Lector ve una nota en su lugar.
+
+El ejemplo es la muestra sobre tela de 1 mm, para 1,200 prendas, con 1 lb de hilo en existencia.
+
+```example
+Prenda: Pantalón de mezclilla, estilo de muestra
+Prendas en la orden: 1200
+Grosor de la tela: 1 mm
+Hilo en existencia: 1 lb
+Hilo: spun-polyester-63
+Operación: Sobrehilado, 2 hilos; 503; 10 cm × 1; 4 st/cm; 1 mm
+Operación: Sobrehilado, 3 hilos; 504; 10 cm × 1; 4 st/cm; 1 mm
+Operación: Sobrehilado, 4 hilos; 514; 10 cm × 1; 4 st/cm; 1 mm
+Operación: Puntada de seguridad, 5 hilos; 516; 10 cm × 1; 4 st/cm; 1 mm
+Esperado hilo por prenda en peso: 0.00094 lb
+Esperado hilo para la orden en peso: 1.13 lb
+Esperado hilo a conseguir: 0.13 lb
+```
+
 ## Calcular un estilo
 
 Abra **Calcular**. La primera vez muestra una orden de muestra tomada de un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, con la guía paso a paso encendida; presione **Empezar mi propia orden** para borrarla, o **Cargar la muestra** para verla otra vez. Escriba primero las operaciones del estilo y luego la orden. Cada operación es una fila: una costura o un evento. Una costura solo necesita su largo, marcado con una estrella; cada otro campo muestra su valor por defecto en gris, y un campo vacío lo toma: la clase de puntada (con su nombre y su código al lado), las veces por prenda, y los hilos de aguja y de looper del catálogo. La densidad (puntadas por pulgada, o por cm), el grosor del material y de dónde sale la razón están en **Ajustar esta costura**, plegados en cada costura hasta que lo abra; su línea dice cuántos tienen un valor, y solo se abre sola cuando un valor pegado necesita revisión. La cantidad de la orden va al final: el hilo por prenda no la necesita. La respuesta empieza con el hilo por prenda en peso, todos los hilos juntos, la cifra para una lista de materiales, con una línea por cada artículo de hilo debajo y el peso de la orden después; se actualiza mientras escribe. Los conos a comprar están al lado, en **Hilo a comprar**. Nada se guarda hasta que presiona **Guardar**. Puede pegar filas de una hoja de cálculo en las filas (nombre, clase, largo, veces, densidad, grosor), y Enter en el último largo agrega una fila.
