@@ -23,7 +23,10 @@ const props = withDefaults(defineProps<{
   /** The heading while the answer is a minimum, e.g. "At least this many hours". */
   atLeastLabel?: string
   tone?: 'normal' | 'warning'
-}>(), { second: '', atLeast: false, atLeastLabel: '', tone: 'normal' })
+  /** Starts the card's ids and test ids, so two cards on one page (the quick check's and Calculate's) never share
+   * one: 'answer' gives answer-label, answer-card, answer-value, answer-second and answer-empty. */
+  idBase?: string
+}>(), { second: '', atLeast: false, atLeastLabel: '', tone: 'normal', idBase: 'answer' })
 
 const { t } = useI18n()
 const card = ref<HTMLElement | null>(null)
@@ -87,24 +90,24 @@ function backToCard() {
     class="answer"
     :class="{ warning: tone === 'warning', partial: atLeast }"
     tabindex="-1"
-    aria-labelledby="answer-label"
-    data-testid="answer-card"
+    :aria-labelledby="`${idBase}-label`"
+    :data-testid="`${idBase}-card`"
   >
-    <h2 id="answer-label" class="answer-label">
+    <h2 :id="`${idBase}-label`" class="answer-label">
       <slot name="icon" />
       <span>{{ atLeast && value != null && atLeastLabel ? atLeastLabel : label }}</span>
     </h2>
     <slot name="note" />
     <template v-if="value == null">
-      <p class="answer-empty" data-testid="answer-empty">{{ empty }}</p>
+      <p class="answer-empty" :data-testid="`${idBase}-empty`">{{ empty }}</p>
       <slot name="empty" />
     </template>
     <template v-else>
       <div class="answer-row">
-        <span ref="number" class="big num" :class="{ changed }" data-testid="answer-value">{{ value }}</span>
+        <span ref="number" class="big num" :class="{ changed }" :data-testid="`${idBase}-value`">{{ value }}</span>
         <span class="unit">{{ unit }}</span>
       </div>
-      <p v-if="second" class="second num" data-testid="answer-second">{{ second }}</p>
+      <p v-if="second" class="second num" :data-testid="`${idBase}-second`">{{ second }}</p>
       <slot name="meter" />
       <slot />
     </template>

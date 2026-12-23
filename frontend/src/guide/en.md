@@ -4,9 +4,23 @@ This calculator estimates sewing thread for a style: per operation, per garment 
 
 The calculator is built on published methods (the stitch geometry and the thread makers' consumption tables) and its results have been checked against published studies. Every default is a starting point: a PowerUser or Admin can change any of them to fit your shop.
 
+## The quick check
+
+The app opens on **Quick check**, for every role: "How much thread does this order need?" Type each seam's stitch class (its ISO number, such as 504) and length; **Add a seam** adds another. **More** holds the seam's count per garment, stitch density and material thickness. Then type the order's garments. A blank field takes the site's setting, as in **Calculate**, and each seam uses the catalog's first thread items, as a new row does. The answer is the order's thread by weight, waste included, the thread per garment under it, and a line per thread item when there are several. **See how it's figured** lists the values used and each step with its numbers, and opens the same order in **Calculate**, the full planner, with the same figures. A Reader sees a note instead.
+
+The example: two seams for 500 garments, the rest at the site's settings.
+
+```example
+Garments in the order: 500
+Seam: 301; 60 in
+Seam: 504; 25 in × 2
+Expect thread per garment by weight: 0.00119 lb
+Expect thread for the order by weight: 0.595 lb
+```
+
 ## Run a style
 
-Open **Run**. The first time, it shows a sample order taken from a published study of over-edge and safety stitches on denim, with the step-by-step guide on; press **Start my own order** to clear it, or **Load the sample** to see it again. Enter the style's operations first, then the order. Each operation is a row: a seam or an event. A seam needs only its length, marked with a star; every other field shows its default in grey, and a blank field takes it: the stitch class (named in words, with its code beside it), the count per garment, and the needle and looper threads from the catalog. The density (stitches per inch, or per cm), the material thickness and where the ratio comes from sit under **Fine-tune this seam**, folded on every seam until you open it; its line says how many of them hold a value, and it opens by itself only when a pasted value needs a look. The order quantity comes last: the thread per garment does not need it. The answer leads with the thread per garment by weight, all the threads together, the figure for a bill of materials, with one line per thread item under it and the order's weight after them; it updates while you type. The cones to buy sit beside it, under **Thread to buy**. Nothing is saved until you press **Save**. You can paste rows from a spreadsheet into the rows (name, class, length, count, density, thickness), and Enter in the last length adds a row.
+Open **Calculate**. The first time, it shows a sample order taken from a published study of over-edge and safety stitches on denim, with the step-by-step guide on; press **Start my own order** to clear it, or **Load the sample** to see it again. Enter the style's operations first, then the order. Each operation is a row: a seam or an event. A seam needs only its length, marked with a star; every other field shows its default in grey, and a blank field takes it: the stitch class (named in words, with its code beside it), the count per garment, and the needle and looper threads from the catalog. The density (stitches per inch, or per cm), the material thickness and where the ratio comes from sit under **Fine-tune this seam**, folded on every seam until you open it; its line says how many of them hold a value, and it opens by itself only when a pasted value needs a look. The order quantity comes last: the thread per garment does not need it. The answer leads with the thread per garment by weight, all the threads together, the figure for a bill of materials, with one line per thread item under it and the order's weight after them; it updates while you type. The cones to buy sit beside it, under **Thread to buy**. Nothing is saved until you press **Save**. You can paste rows from a spreadsheet into the rows (name, class, length, count, density, thickness), and Enter in the last length adds a row.
 
 Under the answer, the result lists the inputs that took a default and the math behind every number, then, in the same order as every report: each thread item per garment and per order, with that item's waste % added once, its weight and its cones; each operation's ratio (meters of thread per meter of seam) and its net thread split by needle, looper and cover; the warnings; and what this run changed. Every number is rounded half up wherever it shows, and the lines under the answer add up to the answer as shown (the math's last step shows how). A result saved before the app wrote out its math says so instead of showing one.
 

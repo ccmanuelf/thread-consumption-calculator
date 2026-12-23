@@ -25,11 +25,46 @@
     "noRows": "No hay filas para mostrar"
   },
   "tabs": {
+    "quick": "Revisión rápida",
     "run": "Calcular",
     "saved": "Resultados guardados",
     "settings": "Ajustes",
     "accounts": "Cuentas",
     "guide": "Guía"
+  },
+  "quick": {
+    "ask": "¿Cuánto hilo necesita esta orden?",
+    "reader": "Su rol lee resultados guardados; no calcula una orden nueva. Abra Resultados guardados para leer uno, o pida a un Creador, Usuario avanzado o Administrador que calcule una orden.",
+    "openSaved": "Abrir Resultados guardados",
+    "seams": "Costuras",
+    "seamsHelp": "Para cada costura, su clase de puntada (el número ISO, por ejemplo 301 o 504) y su largo. Las veces por prenda, la densidad y el grosor están en Más datos; en blanco, toman los valores del sitio.",
+    "classHint": "p. ej. 301",
+    "more": "Más datos",
+    "moreFor": "Más datos de la fila {row}",
+    "inUnit": "{field} ({unit})",
+    "pieces": "Prendas en la orden",
+    "label": "Hilo para esta orden, en peso",
+    "empty": "Escriba la clase de puntada y el largo de cada costura para ver el hilo de esta orden",
+    "working": "Calculando el hilo de esta orden…",
+    "fix": "Corrija lo indicado al final de los datos para ver el hilo de esta orden",
+    "second": "{weight} {unit} por prenda · {quantity}",
+    "condition": "Incluye el desperdicio de cada hilo.",
+    "defaultPieces": "Se cuenta {n} prenda, el valor del sitio, hasta que escriba las prendas. | Se cuentan {n} prendas, el valor del sitio, hasta que escriba las prendas.",
+    "lines": "Hilo para esta orden, por hilo",
+    "bringBack": "Volver a la muestra",
+    "how": "Ver cómo se calcula",
+    "hide": "Ocultar cómo se calcula",
+    "uses": "Lo que usa",
+    "usesNote": "Cada costura toma los hilos que Calcular le da a una costura nueva, los primeros del catálogo de hilos del sitio; cada otro valor es el del sitio o el que usted escribió. Calcular muestra cada valor, y ahí una costura puede tomar otro hilo.",
+    "usesSample": "Las costuras de la muestra usan el hilo del estudio; cada otro valor es el del sitio o el de la muestra. Calcular muestra cada valor.",
+    "default": "{value} (por defecto)",
+    "itemUses": "{tex} tex, desperdicio {waste}%",
+    "version": "Versión de ajustes",
+    "steps": "Cada paso, con los números de esta orden",
+    "total": "Hilo para la orden en peso, todos los hilos ({unit})",
+    "totalStep": "Todos los hilos juntos",
+    "flags": "Marcados como estimados",
+    "openPlanner": "Abrir estas costuras en Calcular, el cálculo completo"
   },
   "signIn": {
     "title": "Iniciar sesión",
@@ -135,7 +170,9 @@
     "orderTitle": "La orden",
     "orderLegend": "El hilo por prenda no necesita la orden; su cantidad da el peso de la orden y los conos a comprar. El producto, si lo nombra, le dice a quien lea el reporte a qué prenda pertenecen los números.",
     "fineTune": "Ajustar esta costura: densidad de puntada, grosor del material, de dónde sale la razón",
-    "fineSet": "1 valor fijado | {n} valores fijados"
+    "fineSet": "1 valor fijado | {n} valores fijados",
+    "quickLoaded": "La orden de la revisión rápida reemplazó su orden.",
+    "undoQuick": "Deshacer abrir la orden de la revisión rápida"
   },
   "result": {
     "meta": "Resultado {id}, {name} · versión de ajustes {version} · {by} · {at}",

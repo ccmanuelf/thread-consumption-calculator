@@ -190,3 +190,33 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     parser (lists and split sentences too); a test holds the page's older sample wording equal to the backend's; a
     guardian scan fails on a figure formatted at fixed places; the title and records say only what holds. Each
     behaviour change has a test that fails without it.
+
+- **2026-12-23 — The quick check asks for the seams, not a garment, and keeps no thread on hand** (the simple first
+  screen pull request)
+  - Produced: a first screen that asked "Do I have enough thread for this order?" and took a garment picked from the
+    sample or the saved results, the fabric thickness for every seam, the garments in the order and the thread on hand
+    for each thread item, with a verdict on whether it covered the order.
+  - Wrong: the app inspects no garment, so a pick of garments cannot stand for the seams an order needs, and a list of
+    garments goes against calculators meant to be open and generic for any shop; thread on hand turned the tool into a
+    stock check, which it is not.
+  - Caught by: the owner, reviewing the pull request.
+  - Decision: the owner's words: "No, no, no. Unless the app is smart enough to identify all seams for any given
+    garment (which I doubt since we are not inspecting a garment), we are failing badly by providing a garment pick.
+    The tool should be expecting the seam type + seam length, all other details are optional."; "thread on hand? We
+    are not keeping inventory"; and to the question "How much thread does this order need?", "Yes, change it". Each
+    seam is now its stitch class and length, with count, density and thickness optional under More, then the
+    garments; the answer is the thread by weight, with no stock or verdict.
+
+- **2026-12-23 — The quick check forgets the last person's order at sign-out, and its figures test runs Calculate's own
+  new row** (the simple first screen pull request)
+  - Produced: in team mode the quick check kept its order for the page's visit, and signing out did not end it, so the
+    next person to sign in on the same page met the last person's order. The tests that hold the quick check's request
+    equal to Calculate's built Calculate's new row by copying its thread-item pick, and never typed into Calculate's
+    own rows.
+  - Wrong: one person's order showed to another; and a change to how Calculate picks a new row's thread items would
+    have left both copies, and so the test, unchanged.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent, since neither changes a figure or what Calculate sends: signing out brings the quick
+    check back to the sample (`app-sign-out.test.ts`); Calculate's new row and the quick check's new seam share one
+    pick (`lib/simple.ts` firstItems), the 240-order test uses it, and a component test types the same seams into
+    Calculate's own rows and compares the two requests.

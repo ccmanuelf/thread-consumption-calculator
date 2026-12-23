@@ -79,6 +79,8 @@ for (const language of ['English', 'Spanish'] as const) {
       await page.goto('/')
       if (language === 'Spanish')
         await page.getByRole('button', { name: 'Spanish' }).click()
+      // The quick check opens first; the sweep starts on Calculate and reads the quick check with the other tabs.
+      await page.getByRole('tab', { name: language === 'Spanish' ? 'Calcular' : 'Calculate', exact: true }).click()
       const editor = page.getByTestId('operations-editor')
       await expect(editor.locator('li').first()).toBeVisible()
       if (await page.getByTestId('load-sample').isVisible())
@@ -112,7 +114,10 @@ for (const language of ['English', 'Spanish'] as const) {
       await page.getByTestId('save').click()
       await expect(page.getByTestId('exports')).toBeVisible()
       const tabs = page.getByRole('tab')
-      for (let k = 1; k < await tabs.count(); k++) {
+      for (let k = 0; k < await tabs.count(); k++) {
+        // Calculate was read above, before the save.
+        if (['Calculate', 'Calcular'].includes((await tabs.nth(k).innerText()).trim()))
+          continue
         await tabs.nth(k).click()
         await page.waitForTimeout(300)
         const open = page.getByRole('button', { name: /^(Open result|Abrir el resultado)/ }).first()
@@ -168,7 +173,7 @@ for (const width of [362, 361, 360, 359, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
     await page.getByRole('button', { name: 'Spanish' }).click()
-    await expect(page.getByTestId('operations-editor').locator('li').first()).toBeVisible()
+    await expect(page.getByTestId('quick-answer-value')).toBeVisible()
     const shown = await page.locator('[data-testid="units"], [data-testid="units-narrow"]').evaluateAll(els =>
       els.filter(el => el.getBoundingClientRect().width > 0 && getComputedStyle(el).display !== 'none').length)
     expect(shown).toBe(1)

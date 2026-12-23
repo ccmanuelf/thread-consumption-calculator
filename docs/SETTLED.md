@@ -189,6 +189,46 @@ Dec 23, 2026.
 2. In Spanish the roles read Lector, Creador, Usuario avanzado and Administrador everywhere (page, guide, refusals,
    flags), as in the embroidery calculator; English keeps PowerUser and Admin. No figure changed.
 
+## Settled Dec 23, the quick check (the owner's approval of the simple first screen)
+
+The owner's words: "Looks perfect!!!" (the cutting room's mock, the pattern for all four), "Yes, go with these." (the
+four opening questions), "Yes, for every role". The pattern is the same in all four calculators: the first screen for
+every role, one floor question, a few inputs, one big answer worded as help, "See how it's figured" with the backend's
+own steps, and Calculate one press away with the order filled in. The same day he corrected this calculator's first
+version: "No, no, no. Unless the app is smart enough to identify all seams for any given garment (which I doubt since
+we are not inspecting a garment), we are failing badly by providing a garment pick. The tool should be expecting the
+seam type + seam length, all other details are optional."; "thread on hand? We are not keeping inventory"; and, to the
+question "How much thread does this order need?", "Yes, change it". The calculators are open and generic, for any shop:
+no list or pick of products, garments, fabrics, threads or machines on the quick check. The agent's calls for this
+calculator (changeable):
+
+1. The tab is **Quick check** (**Revisión rápida**), first in the row; Calculate keeps its name, tab and every
+   behaviour, and gains one: it takes the quick check's order when "Open the full planner" is pressed, with an Undo
+   note when that replaces an order of the person's own. The button at the end of "See how it's figured" reads "Open
+   the full planner, Calculate, with these seams" ("Abrir estas costuras en Calcular, el cálculo completo"), since
+   Calculate is this app's name for the full planner.
+2. Each seam is a row: its stitch class typed as its ISO number (no list; the words "Stitch class" / "Clase de
+   puntada" are Calculate's) and its length with its unit, from Calculate's own units (in, cm, mm, m, yd), the units
+   switch's entry unit to start. Both are needed before the answer is asked for; a class the engine does not work out
+   is still sent, marked, and named in the engine's own words, as Calculate shows its problems.
+3. The row's **More** (**Más datos**) holds Calculate's optional fields for a seam: count per garment, stitch density
+   and material thickness, blank with the site's setting as the hint, in the units switch's units. Blank sends nothing,
+   so the engine takes the setting and marks it, as a blank field in Calculate does. Where the ratio comes from stays
+   in Calculate, at its default.
+4. Each seam takes the thread items Calculate gives a new row: the catalog's first item for the needle, its second for
+   the looper. The sample is Calculate's sample untouched (four seams, 10 cm each at 4 st/cm, in the study's thread,
+   with its names, order name and product), expressed on the quick check as its seams and the garments; its thread,
+   names and product go with it to Calculate and are listed under "See how it's figured", and its quantity is blank,
+   so it answers for 1 garment until garments are typed.
+5. Garments in the order is Calculate's order quantity; blank, it takes the site's setting (1), and the answer says so.
+6. The answer is the order's thread by weight, pounds (grams under the metric switch), all thread items together,
+   waste included, then the thread per garment; with several items, one line each. No cones, no stock, no verdict.
+7. "See how it's figured" lists the values the run used and shows the backend's own math steps, without the cones to
+   buy and the cost, which stay in Calculate (`lib/simple.ts` quickMath drops those formulas and that step; nothing is
+   recalculated).
+8. A Reader runs no order, and Calculate shows a Reader no screen to borrow a note from, so the quick check carries its
+   own: a Reader reads saved results, with a button to Saved results.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.

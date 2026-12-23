@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 import { readGuide, slug, spans, splitGuide } from '@/lib/guide'
+import { newSeam, quickInputs } from '@/lib/simple'
+import settings from '../../../backend/app/seed_settings.json'
 
 describe('the guide reader', () => {
   it('reads bold words and inline code as their own spans', () => {
@@ -31,7 +33,7 @@ describe('the guide reader', () => {
   it('both guides have the same sections and examples, and no raw HTML', () => {
     const shape = (md: string) => readGuide(md).map(b => b.kind)
     expect(shape(es)).toEqual(shape(en))
-    expect(readGuide(en).filter(b => b.kind === 'example')).toHaveLength(5)
+    expect(readGuide(en).filter(b => b.kind === 'example')).toHaveLength(6)
     expect(en).not.toMatch(/<[a-z]/i)
     expect(es).not.toMatch(/<[a-z]/i)
   })
@@ -45,4 +47,50 @@ describe('the guide reader', () => {
     }
     expect(splitGuide('# T\n\nNo part.').powerUser).toBe('')
   })
+})
+
+// The quick check's worked example is written in the screen's own inputs: the garments, and each seam as its stitch
+// class and length (and a count when it has one). The backend runs it through the engine (backend/tests/
+// test_user_guide.py) and the browser test types it into the screen (e2e quick.spec.ts). Here: the quick check, given
+// the example's seams, sends them as the guide reads them, every other value left to the site's settings and the
+// thread items a new seam takes.
+const KEY = {
+  en: { pieces: 'Garments in the order', seam: 'Seam' },
+  es: { pieces: 'Prendas en la orden', seam: 'Costura' },
+}
+
+function quickExample(md: string, lang: 'en' | 'es') {
+  const block = readGuide(md).find(b => b.kind === 'example' && b.lines.some(l => l.startsWith(`${KEY[lang].seam}:`)))
+  if (!block || block.kind !== 'example')
+    throw new Error('no quick check example')
+  const pieces = block.lines.find(l => l.startsWith(`${KEY[lang].pieces}:`))!.slice(KEY[lang].pieces.length + 1).trim()
+  const seams = block.lines.filter(l => l.startsWith(`${KEY[lang].seam}:`)).map((l) => {
+    const [cls, size] = l.slice(KEY[lang].seam.length + 1).split(';').map(p => p.trim())
+    const [length, count] = size!.split('×').map(p => p.trim())
+    const [value, unit] = length!.split(' ')
+    return { stitchClass: cls!, length: value!, lengthUnit: unit!, count: count ?? '' }
+  })
+  return { pieces, seams }
+}
+
+describe('the quick check\'s worked example', () => {
+  for (const [lang, md] of [['en', en], ['es', es]] as const) {
+    it(`sends the seams the guide lists, in ${lang}`, () => {
+      const example = quickExample(md, lang)
+      const ids = settings.catalog.map(i => i.id)
+      const seams = example.seams.map(typed => ({ ...newSeam('us', ids), ...typed }))
+      const body = quickInputs({ name: '', about: { product: '', description: '' }, pieces: example.pieces, seams }, 'us', ids)
+      expect(body.order.quantity).toBe(Number(example.pieces))
+      expect(body.operations).toEqual(example.seams.map(seam => ({
+        kind: 'seam',
+        name: undefined,
+        stitch_class: seam.stitchClass,
+        length: { value: Number(seam.length), unit: seam.lengthUnit },
+        ...(seam.count ? { count: Number(seam.count) } : {}),
+        needle_item: ids[0],
+        looper_item: ids[1],
+      })))
+      expect(example.seams.length).toBeGreaterThan(1)
+    })
+  }
 })

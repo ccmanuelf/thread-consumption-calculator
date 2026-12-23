@@ -4,6 +4,20 @@ Esta calculadora estima el hilo de coser de un estilo: por operación, por prend
 
 La calculadora se basa en métodos publicados (la geometría de la puntada y las tablas de consumo de los fabricantes de hilo) y sus resultados se han comparado con estudios publicados. Cada valor por defecto es un punto de partida: el Usuario avanzado y el Administrador pueden cambiar cualquiera para que se ajuste a su taller.
 
+## La revisión rápida
+
+La aplicación abre en **Revisión rápida**, para todos los roles: "¿Cuánto hilo necesita esta orden?" Escriba la clase de puntada (número ISO, como 504) y el largo de cada costura; **Agregar una costura** agrega otra. **Más datos** tiene las veces por prenda, la densidad y el grosor. Luego escriba las prendas de la orden. En blanco, un campo toma el valor del sitio, como en **Calcular**; cada costura usa los primeros hilos del catálogo, como una fila nueva. La respuesta: el hilo de la orden en peso, desperdicio incluido; debajo, el hilo por prenda y una línea por hilo si hay varios. **Ver cómo se calcula** muestra los valores usados y cada paso con sus números, y abre la orden en **Calcular**, el cálculo completo, con las mismas cifras. El Lector ve una nota en su lugar.
+
+El ejemplo: dos costuras, 500 prendas, lo demás con los valores del sitio.
+
+```example
+Prendas en la orden: 500
+Costura: 301; 60 in
+Costura: 504; 25 in × 2
+Esperado hilo por prenda en peso: 0.00119 lb
+Esperado hilo para la orden en peso: 0.595 lb
+```
+
 ## Calcular un estilo
 
 Abra **Calcular**. La primera vez muestra una orden de muestra tomada de un estudio publicado sobre puntadas de sobrehilado y de seguridad en mezclilla, con la guía paso a paso encendida; presione **Empezar mi propia orden** para borrarla, o **Cargar la muestra** para verla otra vez. Escriba primero las operaciones del estilo y luego la orden. Cada operación es una fila: una costura o un evento. Una costura solo necesita su largo, marcado con una estrella; cada otro campo muestra su valor por defecto en gris, y un campo vacío lo toma: la clase de puntada (con su nombre y su código al lado), las veces por prenda, y los hilos de aguja y de looper del catálogo. La densidad (puntadas por pulgada, o por cm), el grosor del material y de dónde sale la razón están en **Ajustar esta costura**, plegados en cada costura hasta que lo abra; su línea dice cuántos tienen un valor, y solo se abre sola cuando un valor pegado necesita revisión. La cantidad de la orden va al final: el hilo por prenda no la necesita. La respuesta empieza con el hilo por prenda en peso, todos los hilos juntos, la cifra para una lista de materiales, con una línea por cada artículo de hilo debajo y el peso de la orden después; se actualiza mientras escribe. Los conos a comprar están al lado, en **Hilo a comprar**. Nada se guarda hasta que presiona **Guardar**. Puede pegar filas de una hoja de cálculo en las filas (nombre, clase, largo, veces, densidad, grosor), y Enter en el último largo agrega una fila.

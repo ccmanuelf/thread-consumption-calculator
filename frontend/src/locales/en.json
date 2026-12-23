@@ -25,11 +25,46 @@
     "noRows": "No rows to show"
   },
   "tabs": {
+    "quick": "Quick check",
     "run": "Calculate",
     "saved": "Saved results",
     "settings": "Settings",
     "accounts": "Accounts",
     "guide": "Guide"
+  },
+  "quick": {
+    "ask": "How much thread does this order need?",
+    "reader": "Your role reads saved results; it does not work out a new order. Open Saved results to read one, or ask a Creator, PowerUser or Admin to work out an order.",
+    "openSaved": "Open Saved results",
+    "seams": "Seams",
+    "seamsHelp": "For each seam, its stitch class (the ISO number, such as 301 or 504) and its length. Count, density and thickness are under More; left blank, they take the site's settings.",
+    "classHint": "e.g. 301",
+    "more": "More",
+    "moreFor": "More for row {row}",
+    "inUnit": "{field} ({unit})",
+    "pieces": "Garments in the order",
+    "label": "Thread for this order, by weight",
+    "empty": "Type each seam's stitch class and length to see the thread for this order",
+    "working": "Working out the thread for this order…",
+    "fix": "Fix what is listed at the end of the inputs to see the thread for this order",
+    "second": "{weight} {unit} per garment · {quantity}",
+    "condition": "Each thread's waste allowance is included.",
+    "defaultPieces": "Counted as {n} garment, the site's setting, until you type the garments. | Counted as {n} garments, the site's setting, until you type the garments.",
+    "lines": "Thread for this order, by thread item",
+    "bringBack": "Bring the sample back",
+    "how": "See how it's figured",
+    "hide": "Hide how it's figured",
+    "uses": "What it uses",
+    "usesNote": "Each seam takes the thread items Calculate gives a new seam, the first ones in the site's thread catalog; every other value is the site's setting or what you typed. Calculate shows each value, and there a seam can take another thread.",
+    "usesSample": "The sample's seams use the study's thread; every other value is the site's setting or the sample's. Calculate shows each value.",
+    "default": "{value} (default)",
+    "itemUses": "{tex} tex, waste {waste}%",
+    "version": "Settings version",
+    "steps": "Each step, with this order's numbers",
+    "total": "Thread for the order by weight, all items ({unit})",
+    "totalStep": "All thread items together",
+    "flags": "Flagged as estimates",
+    "openPlanner": "Open the full planner, Calculate, with these seams"
   },
   "signIn": {
     "title": "Sign in",
@@ -135,7 +170,9 @@
     "orderTitle": "The order",
     "orderLegend": "The thread per garment does not need the order; its quantity sets the order's weight and the cones to buy. The product, if you name it, tells a reader of the report which garment the numbers are for.",
     "fineTune": "Fine-tune this seam: stitch density, material thickness, where the ratio comes from",
-    "fineSet": "1 value set | {n} values set"
+    "fineSet": "1 value set | {n} values set",
+    "quickLoaded": "The order from the quick check replaced your order.",
+    "undoQuick": "Undo opening the quick check's order"
   },
   "result": {
     "meta": "Result {id}, {name} · settings version {version} · {by} · {at}",

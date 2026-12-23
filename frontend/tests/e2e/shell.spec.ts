@@ -139,6 +139,7 @@ test('the language switch changes the text and survives a reload', async ({ page
 
 test('Source Sans 3 and Archivo really load, in the weights the page uses', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Calculate', exact: true }).click()
   await expect(page.getByTestId('answer-value')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   const loaded = (family: string) => page.evaluate(name => [...document.fonts]
