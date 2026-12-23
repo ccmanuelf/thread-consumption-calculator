@@ -299,11 +299,11 @@ const piecesHint = computed(() => t('run.defaultIs', { value: defaults.value.ord
             </div>
           </div>
           <div class="block">
-            <label for="quick-pieces" class="step"><span class="n" aria-hidden="true">2</span>{{ t('quick.pieces') }}</label>
+            <p class="step"><span class="n" aria-hidden="true">2</span><label for="quick-pieces">{{ t('quick.pieces') }}</label></p>
             <input id="quick-pieces" v-model="quick.pieces" class="t num" inputmode="decimal" autocomplete="off" :placeholder="piecesHint" @input="edited">
           </div>
           <div class="block">
-            <label for="quick-fabric" class="step"><span class="n" aria-hidden="true">3</span>{{ t('quick.fabric') }}</label>
+            <p class="step"><span class="n" aria-hidden="true">3</span><label for="quick-fabric">{{ t('quick.fabric') }}</label></p>
             <p class="help">{{ t('quick.fabricHelp') }}</p>
             <div class="pair">
               <input id="quick-fabric" v-model="quick.fabric" class="t num" inputmode="decimal" autocomplete="off" :placeholder="fabricHint" @input="onFabric">
