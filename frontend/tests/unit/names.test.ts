@@ -92,3 +92,17 @@ describe('stored names on the Spanish page', () => {
     expect(shippedName('Hem by weighing', 'es')).toBe('Hem by weighing')
   })
 })
+
+describe('the sample and the solo user on the Spanish page (sweep, Dec 23)', () => {
+  it('reads the shipped sample words and the solo user in Spanish, and leaves typed text and names as they are', async () => {
+    const { personName, sampleText } = await import('@/lib/shipped')
+    expect(sampleText(en.sample.rows['516'], 'es')).toBe(es.sample.rows['516'])
+    expect(sampleText(en.sample.description, 'es')).toBe(es.sample.description)
+    expect(sampleText(en.sample.description, 'en')).toBe(en.sample.description)
+    expect(sampleText('Made-up product for the sample: over-edge and safety-stitch seams on denim', 'es')).toBe(es.sample.description)
+    expect(sampleText('Back seam', 'es')).toBe('Back seam')
+    expect(personName('Solo user', 'es')).toBe('Usuario del modo solo')
+    expect(personName('Solo user', 'en')).toBe('Solo user')
+    expect(personName('ana', 'es')).toBe('ana')
+  })
+})

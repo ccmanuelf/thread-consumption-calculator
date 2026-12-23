@@ -11,7 +11,7 @@ import { api, ApiError } from '@/api'
 import { language } from '@/i18n'
 import { className, defaultName, pathName, sourceName } from '@/lib/names'
 import { numberOf } from '@/lib/operations'
-import { shippedName } from '@/lib/shipped'
+import { personName, shippedName } from '@/lib/shipped'
 
 const props = defineProps<{ answer: SettingsAnswer }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -64,7 +64,7 @@ function choicesFor(key: string, value: unknown) {
 }
 // A version's note in the page's language (the backend sends both); the version the store started from is by the seed file.
 const noteOf = (entry: SettingsAnswer['history'][number]) => entry.note_shown?.[language.value as 'en' | 'es'] ?? entry.note
-const byOf = (entry: SettingsAnswer['history'][number]) => (entry.by_seed ? t('settings.bySeed') : entry.created_by)
+const byOf = (entry: SettingsAnswer['history'][number]) => (entry.by_seed ? t('settings.bySeed') : personName(entry.created_by, language.value))
 const measuredNote = (entry: { id?: unknown, note?: unknown }) =>
   props.answer.measured_notes?.[String(entry.id)]?.[language.value as 'en' | 'es'] ?? named(entry.note)
 
@@ -210,7 +210,7 @@ async function save() {
       </h3>
       <ul class="ml-4 list-disc">
         <li v-for="entry in draft.measured_library" :key="entry.id">
-          {{ entry.name }} · {{ className(String(entry.stitch_class), t, te) }} · R {{ entry.ratio }} · {{ measuredNote(entry) }}
+          {{ named(entry.name) }} · {{ className(String(entry.stitch_class), t, te) }} · R {{ entry.ratio }} · {{ measuredNote(entry) }}
         </li>
       </ul>
     </section>

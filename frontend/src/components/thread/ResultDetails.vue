@@ -14,7 +14,7 @@ import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { useFolds } from '@/lib/folds'
 import { changeName, className, pathName, sourceName } from '@/lib/names'
-import { lengthOf, perGarment, perOrder, shown } from '@/lib/units'
+import { figure, lengthOf, perGarment, perOrder } from '@/lib/units'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), then the full tables in
 // the report's order (docs/SETTLED.md, Dec 23): the thread items, the rows they come from, the warnings, what this run
@@ -30,14 +30,19 @@ const fold = useFolds(() => Object.values(ids.value))
 
 const results = computed(() => props.view.results)
 // Thread items and events by id, so a changed setting reads by its item's or event's name.
+// An event row's event as the page reads it (its shipped name in the page's language, display.py), else its id.
+function eventName(op: SavedResult['results']['operations'][number]) {
+  const value = op.values.find(v => v.name === 'event')
+  return String(value?.shown ?? value?.value ?? op.basis!.event)
+}
 const itemNames = computed(() => Object.fromEntries([
   ...Object.entries(results.value.setting_names ?? {}),
   ...results.value.items.map(line => [line.item, line.name]),
   ...results.value.operations.filter(op => op.kind === 'event' && op.basis?.event).map(op =>
-    [String(op.basis!.event), String(op.values.find(v => v.name === 'event')?.value ?? op.basis!.event)]),
+    [String(op.basis!.event), eventName(op)]),
 ]))
 const hasCosts = computed(() => results.value.items.some(line => line.cost))
-const num = (value: number, decimals: number) => shown(value, decimals, language.value)
+const num = (value: number, decimals: number) => figure(value, decimals, language.value)
 function len(meters: number, decimals = 2) {
   const { value, unit } = lengthOf(meters, units.value)
   return `${num(value, decimals)} ${unit}`

@@ -60,7 +60,7 @@ const eventOptions = computed(() => ((props.settings.events ?? []) as { id: stri
 const machineOptions = computed(() => ((props.settings.machines ?? []) as { id: string, name: string, maps_to: string }[])
   .map(m => ({ value: m.id, label: `${named(m.name)}: ${className(m.maps_to, t, te)}` })))
 const libraryOptions = computed(() => ((props.settings.measured_library ?? []) as { id: string, name: string, stitch_class: string }[])
-  .map(m => ({ value: m.id, label: `${m.name}: ${className(m.stitch_class, t, te)}` })))
+  .map(m => ({ value: m.id, label: `${named(m.name)}: ${className(m.stitch_class, t, te)}` })))
 const lengthUnits = ['in', 'cm', 'mm', 'm', 'yd']
 const densityUnits = ['SPI', 'st/cm']
 const thicknessUnits = ['in', 'mm']

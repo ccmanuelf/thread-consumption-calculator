@@ -554,3 +554,25 @@ def test_an_item_under_half_a_unit_per_garment_never_reads_as_zero(server: tuple
     cells = [c for ws in book.worksheets for r in ws.iter_rows() for c in r
              if isinstance(c.value, str) and c.value == f"={'garment_lb' if units == 'us' else 'garment_g'}_i2"]
     assert cells and all(c.number_format.count("0") - 1 > places for c in cells)
+
+
+@pytest.mark.parametrize("units", ["us", "metric"])
+def test_an_exact_cone_count_too_small_for_its_places_never_reads_as_zero(server: tuple[str, int], units: str) -> None:
+    """Sweep, Dec 23: an exact cone count of 0.000316 read as 0.000 in the workbook. Every cell that holds a figure too
+    small for its places (cones, lengths, weights) shows it in three significant figures, as the PDF and CSV do."""
+    client = Client(server)
+    status, result = client.json("POST", "/api/runs", tiny_item_run())
+    assert status == 200
+    exact = result["results"]["items"][1]["cones_exact"]
+    assert 0 < exact < 0.0005
+    csv_text = export(client, result["id"], "csv", units=units).decode("utf-8-sig")
+    from app.exports import _plain
+    assert any(row.split(",")[6] == _plain(exact, 3) != "0.000" for row in csv_text.splitlines()
+               if row.startswith("Example looper thread,"))
+    book = load_workbook(io.BytesIO(export(client, result["id"], "xlsx", units=units)))
+    cells = [c for ws in book.worksheets for r in ws.iter_rows() for c in r
+             if c.value == "=cones_exact_i2" or (isinstance(c.value, float) and c.value == exact)]
+    assert cells
+    for c in cells:
+        places = len(c.number_format.split(".")[1]) if "." in c.number_format else 0
+        assert round(exact * 10 ** places) >= 100, (c.coordinate, c.number_format)

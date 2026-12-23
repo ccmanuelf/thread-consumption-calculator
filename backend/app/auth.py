@@ -15,13 +15,14 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
+from app import words
 from app.store import LoginSession, Store, User, now
 
 ROLES = ("reader", "creator", "poweruser", "admin")
 RANK = {role: i for i, role in enumerate(ROLES)}
 COOKIE = "thread_session"
 SESSION_HOURS = 12
-SOLO_USER = "Solo user"
+SOLO_USER = words.SOLO_USER  # read in the reader's language by words.person
 MIN_PASSWORD = 10
 # Sign-in attempts: at most this many failures per name and address in the window, then a wait.
 MAX_FAILURES = 5

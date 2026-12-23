@@ -165,6 +165,12 @@ class Store:
             row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id).limit(1)).one()
             return upgraded(json.loads(row.body), self.seed())
 
+    def settings_version(self, version: int) -> dict[str, Any] | None:
+        """One stored settings version, upgraded the way today's code reads it; None if there is no such version."""
+        with self.session() as db:
+            row = db.get(SettingsVersion, version)
+            return None if row is None else upgraded(json.loads(row.body), self.seed())
+
     def save_settings(self, body: dict[str, Any], who: str, note: str, base_version: int) -> int:
         """Saves a new settings version made from base_version. If another version was saved since, nothing is
         saved and StaleSettings names the latest one, so one person's change never silently undoes another's."""

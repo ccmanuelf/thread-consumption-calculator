@@ -6,7 +6,8 @@
     "loadFailed": "The calculator could not reach its backend. Check that it is running, then reload the page.",
     "subtitle": "Sewing thread per garment and per order, from published methods",
     "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons and Phosphor Icons, MIT License",
-    "solo": "Solo mode: you are Admin"
+    "solo": "Solo mode: you are Admin",
+    "soloUser": "Solo user"
   },
   "shell": {
     "language": "Interface language",

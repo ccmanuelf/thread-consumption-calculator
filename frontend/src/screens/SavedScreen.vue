@@ -10,6 +10,7 @@ import ThreadAnswer from '@/components/thread/ThreadAnswer.vue'
 import { api } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
+import { personName, sampleText } from '@/lib/shipped'
 import { shown } from '@/lib/units'
 
 // Saved results: the list, and one result opened as the Run screen shows it, read again in the reader's language
@@ -60,9 +61,9 @@ defineExpose({ refresh })
             <tbody>
               <tr v-for="row in list" :key="row.id" :class="{ picked: open?.id === row.id }">
                 <td class="r">{{ row.id }}</td>
-                <td>{{ row.order.name }}</td>
+                <td>{{ sampleText(row.order.name, language) }}</td>
                 <td class="r num">{{ shown(row.order.quantity, 0, language) }}</td>
-                <td class="wide">{{ row.created_by }}</td>
+                <td class="wide">{{ personName(row.created_by, language) }}</td>
                 <td class="wide">{{ new Date(row.created_at).toLocaleString(language) }}</td>
                 <td class="r wide">{{ row.settings_version }}</td>
                 <td>
@@ -79,7 +80,7 @@ defineExpose({ refresh })
     <CalcLayout v-if="open" data-testid="saved-result">
       <template #answer>
         <ThreadAnswer :view="open" :empty="''" math-id="saved-math">
-          <p class="meta">{{ t('result.meta', { id: open.id, name: open.results.order.name, version: open.settings_version, by: open.created_by, at: new Date(open.created_at ?? '').toLocaleString(language) }) }}</p>
+          <p class="meta">{{ t('result.meta', { id: open.id, name: open.results.order.name, version: open.settings_version, by: personName(open.created_by, language), at: new Date(open.created_at ?? '').toLocaleString(language) }) }}</p>
         </ThreadAnswer>
       </template>
       <template #side>

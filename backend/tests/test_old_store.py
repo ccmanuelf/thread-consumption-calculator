@@ -167,3 +167,77 @@ def test_the_stored_tables_keep_the_columns_version_1_made():
     from app.store import Base
     assert {name: [c.name for c in table.columns] for name, table in Base.metadata.tables.items()} == \
         VERSION_1_COLUMNS
+
+
+# ----- a store the previous version (commit f208382, Dec 22) wrote: its results list changes nobody made -----
+
+DEC22 = json.loads((Path(__file__).resolve().parent / "old_data" / "dec22_store.json").read_text())
+
+
+@pytest.fixture(scope="module")
+def dec22(site, tmp_path_factory):
+    path = tmp_path_factory.mktemp("dec22") / "thread.sqlite"
+    store = Store(f"sqlite:///{path}")
+    with store.session() as s:
+        s.query(SettingsVersion).delete()
+        moment = datetime(2026, 12, 22, 18, 0, tzinfo=timezone.utc)
+        for v in DEC22["settings_versions"]:
+            s.add(SettingsVersion(created_at=moment, created_by=v["created_by"], note=v["note"],
+                                  body=json.dumps(v["body"])))
+        s.flush()
+        rows = [SavedResult(created_at=moment, created_by=r["created_by"], settings_version=r["settings_version"],
+                            inputs=json.dumps(r["inputs"]), one_run_changes=json.dumps(r["one_run_changes"]),
+                            results=json.dumps(r["results"])) for r in DEC22["saved_results"]]
+        s.add_all(rows)
+        s.commit()
+        ids = [row.id for row in rows]
+    for address in serve(create_app(site, store, "solo")):
+        yield address, store, ids
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_result_the_previous_version_saved_lists_only_the_changes_someone_made(dec22, lang):
+    """The previous version compared a result's settings with the seed file it shipped, so on an older store it stored
+    five changes nobody made (two cone prices the seed later filled in, two reworded notes, a seed thread item the
+    store never had). Read today, on screen and in every export, a result lists only what someone changed (here the
+    one-run waste %, on the second result); the stored list is not changed."""
+    server, store, (plain_run, changed_run) = dec22
+    assert [len(r["results"]["settings_differences"]) for r in DEC22["saved_results"]] == [5, 6]
+    _, _, raw = call(server, "GET", f"/api/runs/{plain_run}?lang={lang}&units=metric", lang=lang)
+    assert json.loads(raw)["results"]["settings_differences"] == []
+    _, _, raw = call(server, "GET", f"/api/runs/{changed_run}?lang={lang}&units=metric", lang=lang)
+    results = json.loads(raw)["results"]
+    assert [d["path"] for d in results["settings_differences"]] == ["catalog.needle-example.waste_percent"]
+    for result_id in (plain_run, changed_run):
+        for fmt in ("csv", "pdf", "xlsx"):
+            status, _, body = call(server, "GET", f"/api/runs/{result_id}/export?format={fmt}&lang={lang}&units=us")
+            assert status == 200
+            if fmt == "csv":
+                text = body.decode("utf-8-sig")
+            elif fmt == "pdf":
+                text = pdf_text(body)
+            else:
+                book = load_workbook(io.BytesIO(body))
+                text = "\n".join(str(c.value) for ws in book for row in ws.iter_rows() for c in row if c.value)
+            for nobody in ("spun-polyester-63", "placeholder price", "precio redondo", "cone price", "precio del cono"):
+                assert nobody not in text, (result_id, fmt, nobody)
+    # Nothing stored was changed by reading it.
+    with store.session() as s:
+        for row_id, record in zip((plain_run, changed_run), DEC22["saved_results"]):
+            assert json.loads(s.get(SavedResult, row_id).results) == record["results"]
+
+
+def test_a_result_the_previous_version_saved_reads_in_spanish(dec22):
+    """Its unnamed rows, its event, its thread items and the solo user read in Spanish on the Spanish page and in the
+    Spanish exports; the change list names the event by its Spanish name."""
+    server, _, (_, changed_run) = dec22
+    _, _, raw = call(server, "GET", f"/api/runs/{changed_run}?lang=es&units=metric", lang="es")
+    results = json.loads(raw)["results"]
+    assert [op["name"] for op in results["operations"]] == ["Operación 1", "Botón", "Operación 3"]
+    event = next(op for op in results["operations"] if op["kind"] == "event")
+    assert next(v for v in event["values"] if v["name"] == "event")["shown"] == "Botón"
+    _, _, csv_body = call(server, "GET", f"/api/runs/{changed_run}/export?format=csv&lang=es&units=metric")
+    _, _, pdf_body = call(server, "GET", f"/api/runs/{changed_run}/export?format=pdf&lang=es&units=metric")
+    for text in (csv_body.decode("utf-8-sig"), pdf_text(pdf_body)):
+        assert "Usuario del modo solo" in text and "Solo user" not in text
+        assert "Operation" not in text and "Button" not in text

@@ -263,3 +263,72 @@ def test_an_older_settings_version_gets_missing_keys_and_no_changed_value():
     mine = copy.deepcopy(SEED)
     mine["catalog"][0]["note"] = "Our own note"
     assert upgraded(mine, SEED)["catalog"][0]["note"] == "Our own note"
+
+
+# ----- the API's own refusals, the shipped sample and the solo user (sweep, Dec 23) -----
+
+API_PROBLEM = re.compile(r'HTTPException\(\d+, f?"([^"]+)"|^\s+return f?"([A-Z][^"]+)"$', re.M)
+
+
+def api_problems():
+    """Every refusal the API and the accounts code write, with a made-up value for each field: a role by its code,
+    a role list as the code writes it, a number elsewhere."""
+    found = []
+    for name in ("main.py", "auth.py"):
+        for m in API_PROBLEM.finditer((ROOT / "backend" / "app" / name).read_text()):
+            text = m.group(1) or m.group(2)
+            if text.startswith("scrypt") or text.endswith(" "):
+                continue  # a hash, not a problem; a sentence split over lines (its whole is in PROBLEMS, above)
+            text = text.replace("{role}", "creator").replace("{', '.join(ROLES)}", "reader, creator, poweruser, admin")
+            found.append(re.sub(r"\{[^}]*\}", "7", text))
+    return found
+
+
+def test_every_refusal_the_api_writes_reads_in_spanish():
+    problems = api_problems()
+    assert "The password needs at least 7 characters" in problems and len(problems) >= 14
+    assert [p for p in problems if not words.translate_problem(p, "es")[1]] == []
+    assert {p: english_left(words.problem(p, "es")) for p in problems if english_left(words.problem(p, "es"))} == {}
+    assert words.problem("The password needs at least 10 characters", "es") == \
+        "La contraseña necesita al menos 10 caracteres"
+    # A role reads by the page's Spanish name for it, not its code.
+    assert words.problem("This needs the creator role or above", "es") == "Esto necesita el rol Creador o uno mayor"
+    page = json.loads((ROOT / "frontend" / "src" / "locales" / "es.json").read_text())
+    assert words.ROLES_ES == {k: page["calc"]["role"][k] for k in ("reader", "creator", "poweruser", "admin")}
+
+
+def test_a_refused_request_field_reads_by_its_spanish_word():
+    assert words.request_field(["password"]) == "contraseña"
+    assert words.request_field(["shares", "needle"]) == "reparto.aguja"
+    assert words.request_field(["inputs", 0]) == "datos del cálculo.0"
+    assert words.request_field([]) == "petición"
+
+
+def test_the_sample_words_and_the_solo_user_are_the_pages_own():
+    """The backend's map of the shipped sample's words, and the solo user's Spanish name, are the page's (locales)."""
+    en = json.loads((ROOT / "frontend" / "src" / "locales" / "en.json").read_text())
+    es = json.loads((ROOT / "frontend" / "src" / "locales" / "es.json").read_text())
+    pairs = {en["sample"][k]: es["sample"][k] for k in ("order", "product", "description")} | \
+        {en["sample"]["rows"][c]: es["sample"]["rows"][c] for c in en["sample"]["rows"]}
+    older = {text: es["sample"][key] for text, key in words.SAMPLE_OLDER.items()}
+    assert words.SAMPLE_ES == pairs | older
+    assert words.PEOPLE_ES == {en["app"]["soloUser"]: es["app"]["soloUser"]} and words.SOLO_USER == en["app"]["soloUser"]
+    assert words.person("Solo user", "es") == "Usuario del modo solo" and words.person("Solo user", "en") == "Solo user"
+    assert words.person("ana", "es") == "ana"
+
+
+def test_a_sample_row_and_order_read_in_spanish_and_other_typed_text_stays():
+    ops = [{"kind": "seam", "name": "Over-edge, 2 threads", "stitch_class": "503", "length": {"value": 10, "unit": "cm"},
+            "needle_item": "needle-example", "looper_item": "looper-example"},
+           {"kind": "seam", "name": "Back seam", "stitch_class": "301", "length": {"value": 10, "unit": "cm"},
+            "needle_item": "needle-example", "looper_item": "looper-example"}]
+    order = {"name": "Denim test seams", "product": "Denim jeans, sample style",
+             "description": "Made-up sample: over-edge and safety stitches on denim", "quantity": 1}
+    r = calculate({"order": order, "operations": ops}, SEED)
+    es = display.localized(r, {"operations": ops}, "es")
+    assert [op["name"] for op in es["operations"]] == ["Sobrehilado, 2 hilos", "Back seam"]
+    assert (es["order"]["name"], es["order"]["product"], es["order"]["description"]) == (
+        "Costuras de prueba en mezclilla", "Pantalón de mezclilla, estilo de muestra",
+        "Muestra inventada: sobrehilado y puntada de seguridad en mezclilla")
+    assert display.localized(r, {"operations": ops}, "en")["order"]["name"] == "Denim test seams"
+    assert r["order"]["name"] == "Denim test seams" and r["operations"][0]["name"] == "Over-edge, 2 threads"

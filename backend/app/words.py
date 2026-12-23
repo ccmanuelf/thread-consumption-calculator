@@ -75,6 +75,55 @@ def shipped(text: Any, lang: str) -> Any:
     return f"Operación {untitled.group(1)}" if untitled else SHIPPED_ES.get(text, text)
 
 
+# The shipped sample order's own words (frontend/src/locales/en.json and es.json › sample, held equal by a test): the
+# page fills them in its language when the sample is loaded, so a result saved from the English page reads in Spanish
+# on the Spanish page. Any other text a person typed stays as typed.
+SAMPLE_ES: dict[str, str] = {
+    "Denim test seams": "Costuras de prueba en mezclilla",
+    "Denim jeans, sample style": "Pantalón de mezclilla, estilo de muestra",
+    "Made-up sample: over-edge and safety stitches on denim":
+        "Muestra inventada: sobrehilado y puntada de seguridad en mezclilla",
+    "Over-edge, 2 threads": "Sobrehilado, 2 hilos",
+    "Over-edge, 3 threads": "Sobrehilado, 3 hilos",
+    "Over-edge, 4 threads": "Sobrehilado, 4 hilos",
+    "Safety stitch, 5 threads": "Puntada de seguridad, 5 hilos",
+}
+# The sample's description as an earlier version shipped it (git history of en.json), read as today's.
+SAMPLE_OLDER = {"Made-up product for the sample: over-edge and safety-stitch seams on denim": "description"}
+SAMPLE_ES[next(iter(SAMPLE_OLDER))] = SAMPLE_ES["Made-up sample: over-edge and safety stitches on denim"]
+
+
+def sample_text(text: Any, lang: str) -> Any:
+    return SAMPLE_ES.get(text, text) if lang == "es" and isinstance(text, str) else text
+
+
+# The one person of solo mode (auth.SOLO_USER), as a saved result or settings version names them.
+SOLO_USER = "Solo user"
+PEOPLE_ES = {SOLO_USER: "Usuario del modo solo"}
+
+
+def person(name: Any, lang: str) -> Any:
+    """Who saved something, in the reader's language: the solo user by the app's own words, a person by their name."""
+    return PEOPLE_ES.get(name, name) if lang == "es" and isinstance(name, str) else name
+
+
+# The roles, as the page names them in Spanish (frontend/src/locales/es.json › calc.role).
+ROLES_ES = {"reader": "Lector", "creator": "Creador", "poweruser": "PowerUser", "admin": "Admin"}
+
+# A request field a refusal names, in the page's Spanish (main.py's request shapes).
+REQUEST_FIELDS_ES = {"username": "usuario", "password": "contraseña", "role": "rol", "active": "activa",
+                     "inputs": "datos del cálculo", "one_run_changes": "cambios para este cálculo",
+                     "settings": "ajustes", "base_version": "versión de base", "note": "nota", "name": "nombre",
+                     "stitch_class": "clase de puntada", "ratio": "razón", "shares": "reparto",
+                     "needle": "aguja", "looper": "looper", "cover": "cubierta", "weighed": "pesada",
+                     "from_result": "resultado de origen", "from_row": "fila de origen"}
+
+
+def request_field(loc: list[Any]) -> str:
+    """A refused request field's place in the page's Spanish: each known field by its word, a list index as is."""
+    return ".".join(REQUEST_FIELDS_ES.get(str(p), str(p)) for p in loc) or "petición"
+
+
 NOT_RECORDED = {"en": "not recorded", "es": "no registrado"}
 
 
@@ -370,6 +419,11 @@ PROBLEMS: list[tuple[str, str]] = [
     ("No account with that number", "No hay una cuenta con ese número"),
     ("Accounts are only used in team mode", "Las cuentas solo se usan en modo equipo"),
     ("Sign-in is only used in team mode", "El inicio de sesión solo se usa en modo equipo"),
+    ("The password needs at least {n} characters", "La contraseña necesita al menos {n} caracteres"),
+    ("The user name needs 1 to 80 characters, with no space at either end",
+     "El usuario necesita de 1 a 80 caracteres, sin espacios al principio ni al final"),
+    ("That user name is taken", "Ese usuario ya existe"),
+    ("Role must be one of {roles}", "El rol debe ser uno de {roles}"),
     # a place inside a problem, and the generic row form, last, so the specific wordings win
     ("{where}: {sub}", "{where}: {sub}"),
 ]
@@ -448,6 +502,8 @@ def translate_problem(text: str, lang: str) -> tuple[str, bool]:
                 params[key], good = _place(value)
             elif key == "label":  # a thread position ("needle"), in the reader's words
                 params[key], good = POSITIONS_ES.get(value, value), value in POSITIONS_ES
+            elif key == "role":  # a role's code, by the page's name for it
+                params[key], good = ROLES_ES.get(value, value), value in ROLES_ES
             elif key == "sub":
                 params[key], good = translate_problem(value, lang)
             else:

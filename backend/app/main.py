@@ -18,8 +18,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import auth, display, exports, mathview, words
-from app.consumption import (RunError, apply_one_run_changes, calculate, differences, setting_at, strip_cost_changes,
-                             strip_costs)
+from app.consumption import (RunError, apply_one_run_changes, calculate, differences, made_differences, setting_at,
+                             strip_cost_changes, strip_costs)
 from app.settings_check import check_settings, strip_setting_costs
 from app.store import StaleSettings, Store, User
 
@@ -137,7 +137,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         validator's own words."""
         lang = words.language(request.headers.get("accept-language"))
         detail = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "") if lang == "en" else
-                   f"{'.'.join(str(p) for p in e.get('loc', ())[1:]) or 'petición'}: valor no válido",
+                   f"{words.request_field(list(e.get('loc', ()))[1:])}: valor no válido",
                    "type": e.get("type", "")} for e in error.errors()]
         return JSONResponse({"detail": detail}, status_code=422)
 
@@ -361,6 +361,11 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         saved = store.result(result_id)
         if saved is None:
             raise HTTPException(404, "No saved result with that number")
+        # Display only: the stored list is not changed; what reads is what someone changed (made_differences).
+        if saved["results"].get("settings_differences"):
+            saved["results"]["settings_differences"] = made_differences(
+                saved["results"]["settings_differences"], store.first_settings(),
+                store.settings_version(saved["settings_version"]), saved["one_run_changes"])
         return saved
 
     @app.get("/api/runs/{result_id}")
