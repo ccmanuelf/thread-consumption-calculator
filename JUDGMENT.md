@@ -269,3 +269,18 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     an expected answer's value after its last ": ", is kept on one line (`white-space: nowrap`), in drawing only: the
     text is unchanged and still checked byte for byte. The browser check adds that each box's last value shares one
     top at both widths in both languages; it failed first in English at 360 px, on those two answers.
+
+- **2026-12-24 — Every number in the guide's examples is checked with its unit, on every line** (the last-four pull
+  request)
+  - Produced: a browser check that measured only each example's last line, its expected answer, for a value split
+    over two lines. A number and its unit on any other line ("12 SPI", "15 cm" in an "Operation:" row) was kept
+    together by the page, but no test would have caught it coming apart.
+  - Wrong: nothing on screen; the gap was in the check, which would have let a split on a row above the answer pass.
+  - Caught by: the owner's last round of fixes ("Fix all four, then done"), which asked that no number in any guide
+    box be split from its unit or the word it counts, at 360 px and 1280 px in English and Spanish.
+  - Decision: settled by the agent, since no figure, no example text and no drawing changes: `guide-examples.spec.ts`
+    now finds, in every box and on every line, each number followed by a unit or counted word (a word starting with a
+    letter or "%", less the ";", ":" or "," after it), checks that the list matches the markdown's, and checks that
+    each pair's drawn characters share one top. It passes on main at both widths in both languages (92 pairs, 46 per
+    language); with the page's `white-space: nowrap` on number and unit removed it fails, on 360 px in both languages
+    and on 1280 px in Spanish ("15 cm" in the unravel row), so it would catch a split the old check missed.
