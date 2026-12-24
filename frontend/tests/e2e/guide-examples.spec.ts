@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
 
 // The User Guide's worked examples read whole, with no sideways swipe, on a 360 px phone and on a 1280 px desktop, in
 // English and Spanish: each example box is as wide as its text (scroll width no wider than its inside), every line of
-// the example sits inside the box, and its last line, the expected answer, shows whole. Each box still shows the
+// the example sits inside the box, and its last line, the expected answer, shows whole, with its value (the number and
+// its unit, after the line's last ": ") on one line. Each box still shows the
 // guide's example as written, byte for byte, since the same text is typed into the screens by other tests.
 
 const LANGUAGES = {
@@ -57,15 +58,38 @@ async function boxProblems(page: Page, where: string): Promise<string[]> {
       const cut = texts.flatMap(node => outside(node, 0))
       if (cut.length > 0)
         problems.push(`${name} has text past its edge (to ${Math.round(Math.max(...cut.map(r => r.right)) - left)} px of ${Math.round(right - left)} px)`)
-      const last = texts[texts.length - 1]
-      if (!last) {
+      // The last line, the expected answer: every text after the box's last line break, however the line is drawn.
+      const lastLine: { node: Text, from: number }[] = []
+      for (let n = texts.length - 1; n >= 0; n -= 1) {
+        const node = texts[n]!
+        const at = node.data.lastIndexOf('\n')
+        lastLine.unshift({ node, from: at + 1 })
+        if (at >= 0)
+          break
+      }
+      const answer = lastLine.map(({ node, from }) => node.data.slice(from)).join('').trim()
+      if (!answer) {
         problems.push(`${name} has no text`)
         return
       }
-      const from = last.data.lastIndexOf('\n') + 1
-      const answer = last.data.slice(from).trim()
-      if (!answer || outside(last, from).length > 0)
+      if (lastLine.some(({ node, from }) => outside(node, from).length > 0))
         problems.push(`${name}: its last line "${answer}" does not show whole`)
+      // The answer's value, after the line's last ": ", stays on one line, so a unit never sits alone below its number.
+      const chars = lastLine.flatMap(({ node, from }) => [...node.data.slice(from)].map((_, k) => ({ node, i: from + k })))
+      const line = chars.map(({ node, i }) => node.data[i]).join('')
+      const tops = new Set<number>()
+      for (const { node, i } of chars.slice(line.lastIndexOf(': ') + 2)) {
+        if (/\s/.test(node.data[i]!))
+          continue
+        const glyph = document.createRange()
+        glyph.setStart(node, i)
+        glyph.setEnd(node, i + 1)
+        const rect = [...glyph.getClientRects()].find(r => r.width > 0)
+        if (rect)
+          tops.add(Math.round(rect.top))
+      }
+      if (tops.size > 1)
+        problems.push(`${name}: the value "${line.slice(line.lastIndexOf(': ') + 2).trim()}" of its last line breaks over ${tops.size} lines`)
     })
     return problems
   }, where)
