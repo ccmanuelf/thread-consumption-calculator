@@ -263,3 +263,9 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     because the fault shows on a desktop too; monospace and size stay. `guide-examples.spec.ts` checks, at 360 px
     and 1280 px in both languages, that every box shows the markdown's example byte for byte, has no sideways
     scroll, keeps its text inside its edges and shows its last line whole; it failed on the old box first.
+    The pull request's review then found that a wrap could leave a unit alone on the next line ("7.2886 m",
+    "3.312 m" at 360 px) and that a wrapped row, like an "Operation:" line, read as a new row. Each line is now drawn
+    as its own block with a hanging indent (`padding-left: 2ch; text-indent: -2ch`), and a number with its unit, and
+    an expected answer's value after its last ": ", is kept on one line (`white-space: nowrap`), in drawing only: the
+    text is unchanged and still checked byte for byte. The browser check adds that each box's last value shares one
+    top at both widths in both languages; it failed first in English at 360 px, on those two answers.
