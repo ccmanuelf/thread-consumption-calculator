@@ -44,5 +44,5 @@ const blocks = computed(() => {
 .gtitle { font: 700 26px/1.2 var(--font-display); }
 .gsec { font: 700 19px/1.3 var(--font-display); margin-top: 14px; }
 .code { background: var(--secondary); border-radius: 4px; padding: 0 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ex { overflow-x: auto; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 12px; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ex { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 12px; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 </style>

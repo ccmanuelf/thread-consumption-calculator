@@ -250,3 +250,16 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     unchanged. After the review pass, the tab test reads the guide's sentence that lists the screens, since the guide
     switch's phone label also reads **Guide** and let the old test pass without the Guide tab; two Spanish wordings
     now read naturally (descarta trabajo; que no exista ya).
+
+- **2026-12-24 — The guide's worked examples wrap, so each reads whole on a phone and a desktop** (the final recheck
+  pull request)
+  - Produced: example boxes on the Guide tab that kept each line whole and scrolled sideways inside the box. On a
+    360 px phone none of the six read without a sideways swipe, and on a 1280 px desktop the measured-ratio example
+    was cut as well. The phone check allowed it, since a box that scrolls inside the screen counts as fitting there.
+  - Wrong: a line leader on a phone had to swipe each box sideways to reach its expected answer, and could miss it.
+  - Caught by: the final recheck on the owner's Mac; the owner said "Fix all four".
+  - Decision: settled by the agent, since no figure and no example text changes: the box wraps long lines at their
+    spaces (`white-space: pre-wrap`, and `overflow-wrap: anywhere` for a word wider than the box), at every width,
+    because the fault shows on a desktop too; monospace and size stay. `guide-examples.spec.ts` checks, at 360 px
+    and 1280 px in both languages, that every box shows the markdown's example byte for byte, has no sideways
+    scroll, keeps its text inside its edges and shows its last line whole; it failed on the old box first.
