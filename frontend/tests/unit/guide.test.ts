@@ -164,11 +164,26 @@ describe('the worked examples drawn on the Guide tab', () => {
     const kept = (line: string) => exampleParts(line).filter(part => part.keep).map(part => part.text)
     expect(kept('Expect per garment with waste: 7.2886 m')).toEqual(['7.2886 m'])
     expect(kept('Esperado conos de looper a comprar: 10')).toEqual(['10'])
-    expect(kept('Operation: Seam; 301; 100 in × 1; 10 SPI; 1 mm')).toEqual(['100 in', '10 SPI', '1 mm'])
+    expect(kept('Operation: Seam; 301; 100 in × 1; 10 SPI; 1 mm')).toEqual(['100 in × 1', '10 SPI', '1 mm'])
     expect(kept('Operation: Seam; 401; 100 cm × 1; 12 SPI; 1 mm; unravel 15 cm: needle 19.5 cm, looper 62 cm'))
-      .toEqual(['100 cm', '12 SPI', '1 mm', '15 cm', '19.5 cm', '62 cm'])
+      .toEqual(['100 cm × 1', '12 SPI', '1 mm', '15 cm', '19.5 cm', '62 cm'])
+    expect(kept('Operation: Bottom hem; 602; 100 cm × 1; 12 SPI; 1 mm')).toEqual(['100 cm × 1', '12 SPI', '1 mm'])
+    expect(kept('Costura: 504; 25 in × 2')).toEqual(['25 in × 2'])
+    expect(kept('Event: belt_loop_bartack × 6')).toEqual(['belt_loop_bartack × 6'])
     expect(kept('Waste: 10 %')).toEqual(['10 %'])
     for (const line of lines.filter(line => /^(?:Expect|Esperado) /.test(line)))
       expect(exampleParts(line).at(-1)).toEqual({ text: line.slice(line.lastIndexOf(': ') + 2), keep: true })
+  })
+
+  it('keeps every "×" in one part with the count after it and the length or name before it', () => {
+    const marked = lines.filter(line => line.includes('×'))
+    expect(marked).toHaveLength(18)
+    for (const line of marked) {
+      const parts = exampleParts(line)
+      for (const part of parts.filter(part => part.text.includes('×')))
+        expect(part.keep && /^(?:\d[\d.,]* )?\S+ × \d+$/.test(part.text), `${line}: "${part.text}"`).toBe(true)
+      expect(parts.map(part => part.text).join('').split('×').length - 1)
+        .toBe(parts.filter(part => part.keep).map(part => part.text).join('').split('×').length - 1)
+    }
   })
 })
