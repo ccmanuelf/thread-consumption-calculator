@@ -184,8 +184,9 @@ test.describe('on a 360 × 800 phone', () => {
     // Admin, with an account of each role.
     test(`the Accounts tab and the team app bar fit, with 44 px tap targets and no text under 14 px, in ${language}`, async ({ page }) => {
       await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', user: 'example-admin', role: 'admin', needs_admin: false } }))
+      const roles = ['admin', 'poweruser', 'creator', 'reader']
       await page.route('**/api/users', route => route.request().method() === 'GET'
-        ? route.fulfill({ json: ['admin', 'poweruser', 'creator', 'reader'].map((role, k) =>
+        ? route.fulfill({ json: roles.map((role, k) =>
           ({ id: k + 1, username: `example-${role}`, role, active: true })) })
         : route.continue())
       await page.goto('/')
@@ -193,6 +194,8 @@ test.describe('on a 360 × 800 phone', () => {
         await page.getByRole('button', { name: 'Spanish' }).click()
       await tab(page, 'accounts').click()
       await expect(page.getByTestId('accounts')).toBeVisible()
+      // The rows load after the table, so the check waits for every seeded account before it measures.
+      await expect(page.getByTestId('active-target')).toHaveCount(roles.length)
       expect(await phoneProblems(page, `${language} Accounts`)).toEqual([])
     })
   }

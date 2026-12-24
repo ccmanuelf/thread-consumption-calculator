@@ -97,16 +97,18 @@ describe('the quick check\'s worked example', () => {
 })
 
 // The Spanish guide names every source of a value in the words a Spanish page shows beside the value (es.json ›
-// sources), never by its stored English code. A published table is named by its own title (AMANN, Coats), as the page
-// shows it, so "table" is read as the table's name, not a label.
+// sources), never by its stored English code. A published table shows as "Datos publicados" in the source column and
+// by its own title (AMANN, Coats) in the trace, so the guide names both.
 describe('the sources, in the Spanish guide', () => {
   const sentence = es.split('\n').find(l => l.startsWith('Junto a cada valor el resultado muestra su fuente'))!
   it('names each source by the label a Spanish page shows', () => {
-    for (const tag of ['default', 'entered', 'measured', 'mapped', 'derived', 'estimated'] as const)
+    expect(sentence).toBeDefined()
+    for (const tag of ['default', 'entered', 'table', 'measured', 'mapped', 'derived', 'estimated'] as const)
       expect(sentence).toContain(esLocale.sources[tag])
-    expect(sentence).toContain('el nombre de una tabla')
+    expect(sentence).toContain('con el nombre de la tabla')
   })
   it('leaves no source as its English code', () => {
+    expect(sentence).toBeDefined()
     expect(sentence).not.toMatch(/\b(default|entered|table|measured|mapped|derived|estimated)\b/)
   })
 })

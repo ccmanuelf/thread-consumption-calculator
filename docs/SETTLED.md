@@ -238,7 +238,8 @@ calculator (changeable):
    result and settings tables scroll inside their own box, which fits the screen; on a phone the Accounts check box
    sits in a 44 px label. The larger sizes apply at 700 px and under; a desktop keeps its sizes.
 2. The Spanish guide names each source of a value as the Spanish page shows it beside the value (Por defecto,
-   Ingresado, Medido, Asignado a la clase más cercana, Derivado, Estimado), and a published table by its own name.
+   Ingresado, Datos publicados, Medido, Asignado a la clase más cercana, Derivado, Estimado), with a published table's
+   own name, which the trace shows beside "Datos publicados".
 
 ## Open, not faults yet
 
