@@ -7,7 +7,8 @@
     "subtitle": "Sewing thread per garment and per order, from published methods",
     "footer": "Made by Manuel Campos for the manufacturing industry",
     "solo": "Solo mode: you are Admin",
-    "soloUser": "Solo user"
+    "soloUser": "Solo user",
+    "demo": "Public demo: nothing is kept. Run and export as many times as you like."
   },
   "shell": {
     "language": "Interface language",
@@ -231,6 +232,7 @@
   "settings": {
     "editable": "Settings version {version}. Saving makes a new version with your name and the time.",
     "readOnly": "Settings version {version}. Only a PowerUser or Admin can change settings.",
+    "demoReadOnly": "Settings version {version}. In the public demo these values are shared and stay as they are; change any of them for your own run only, under Calculate.",
     "defaults": "Defaults",
     "catalog": "Thread catalog",
     "events": "Event library",

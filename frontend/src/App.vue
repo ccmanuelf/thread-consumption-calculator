@@ -24,7 +24,10 @@ const role = computed(() => me.value?.role ?? null)
 const signedIn = computed(() => me.value !== null && me.value.user !== null)
 const canRun = computed(() => atLeast(role.value, 'creator'))
 const canChange = computed(() => atLeast(role.value, 'poweruser'))
-const showsAccounts = computed(() => me.value?.mode === 'team' && role.value === 'admin')
+// The public demo: nothing is kept, nobody signs in, and the shared settings stay as shipped (README › Public demo).
+const demo = computed(() => me.value?.demo === true)
+const showsAccounts = computed(() => me.value?.mode === 'team' && role.value === 'admin' && !demo.value)
+const canApprove = computed(() => canChange.value && !demo.value)
 const tab = ref('')
 const savedScreen = ref<InstanceType<typeof SavedScreen> | null>(null)
 const runScreen = ref<InstanceType<typeof RunScreen> | null>(null)
@@ -81,6 +84,9 @@ onMounted(load)
       </div>
     </template>
 
+    <p v-if="demo" class="shell-wrap pt-3 text-body font-medium" data-testid="demo-line">
+      {{ t('app.demo') }}
+    </p>
     <p v-if="failed" role="alert" class="shell-wrap pt-5 text-destructive">
       {{ t('app.loadFailed') }}
     </p>
@@ -101,7 +107,7 @@ onMounted(load)
           <button type="button" :aria-pressed="!metric" :aria-label="t('shell.us')" @click="units = 'us'">yd · lb</button>
           <button type="button" :aria-pressed="metric" :aria-label="t('shell.metric')" @click="units = 'metric'">m · g</button>
         </div>
-        <span class="who" data-testid="who">
+        <span v-if="!demo" class="who" data-testid="who">
           {{ me.mode === 'solo' ? t('app.solo') : t('app.signedInAs', { user: me.user, role: t(`calc.role.${me.role}`) }) }}
         </span>
         <button v-if="me.mode === 'team'" type="button" class="obtn" @click="signOut">{{ t('app.signOut') }}</button>
@@ -115,16 +121,16 @@ onMounted(load)
           ref="runScreen"
           :settings="settings.settings"
           :can-change-for-one-run="canChange"
-          :can-approve="canChange"
+          :can-approve="canApprove"
           @saved="savedScreen?.refresh()"
           @approved="loadSettings"
         />
       </TabsContent>
       <TabsContent value="saved">
-        <SavedScreen ref="savedScreen" :can-approve="canChange" :solo="me.mode === 'solo'" @approved="loadSettings" />
+        <SavedScreen ref="savedScreen" :can-approve="canApprove" :solo="me.mode === 'solo'" @approved="loadSettings" />
       </TabsContent>
       <TabsContent value="settings">
-        <div class="shell-wrap pt-5"><SettingsScreen :answer="settings" :solo="me.mode === 'solo'" @saved="loadSettings" /></div>
+        <div class="shell-wrap pt-5"><SettingsScreen :answer="settings" :solo="me.mode === 'solo'" :demo="demo" @saved="loadSettings" /></div>
       </TabsContent>
       <TabsContent v-if="showsAccounts" value="accounts">
         <div class="shell-wrap pt-5"><AccountsScreen /></div>

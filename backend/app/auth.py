@@ -7,6 +7,7 @@ Passwords are hashed with scrypt; a sign-in token lives only in an HttpOnly cook
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import threading
 import time
@@ -29,12 +30,22 @@ MAX_FAILURES = 5
 # And at most this many from one address across all names, so one address cannot try many names.
 MAX_ADDRESS_FAILURES = 20
 FAILURE_WINDOW_SECONDS = 15 * 60
+# The public demo (THREAD_DEMO=1): each browser is its own anonymous visitor, named by a random id in this cookie.
+VISITOR_COOKIE = "thread_visitor"
+VISITOR_ROLE = "poweruser"
+_VISITOR_ID = re.compile(r"[A-Za-z0-9_-]{32}")
 
 
 @dataclass(frozen=True)
 class Who:
     username: str
     role: str
+    # Who the saved results and last inputs belong to, when that is not the user name: a demo visitor.
+    owner: str | None = None
+
+    @property
+    def key(self) -> str:
+        return self.owner or self.username
 
     def at_least(self, role: str) -> bool:
         return RANK[self.role] >= RANK[role]
@@ -50,6 +61,27 @@ def allowed_hosts() -> set[str]:
     hosts = {"localhost", "127.0.0.1", "::1"}
     extra = os.environ.get("THREAD_ALLOWED_HOSTS", "")
     return hosts | {h.strip().lower() for h in extra.split(",") if h.strip()}
+
+
+def demo() -> bool:
+    """The public-demo switch: THREAD_DEMO=1 turns it on; unset, empty or 0 leaves the app as it is."""
+    value = os.environ.get("THREAD_DEMO", "")
+    if value not in ("", "0", "1"):
+        raise RuntimeError(f"THREAD_DEMO must be 1 or 0, not {value!r}")
+    return value == "1"
+
+
+def new_visitor() -> str:
+    return secrets.token_urlsafe(24)
+
+
+def is_visitor(value: str | None) -> bool:
+    return value is not None and _VISITOR_ID.fullmatch(value) is not None
+
+
+def visitor_owner(visitor: str) -> str:
+    """What a visitor's saved results and last inputs are stored under (their created_by); never shown."""
+    return f"visitor:{visitor}"
 
 
 def mode() -> str:

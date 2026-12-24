@@ -13,7 +13,7 @@ import { className, defaultName, pathName, sourceName } from '@/lib/names'
 import { numberOf } from '@/lib/operations'
 import { personName, shippedName } from '@/lib/shipped'
 
-const props = defineProps<{ answer: SettingsAnswer, solo: boolean }>()
+const props = withDefaults(defineProps<{ answer: SettingsAnswer, solo: boolean, demo?: boolean }>(), { demo: false })
 const emit = defineEmits<{ saved: [] }>()
 
 const { t, te } = useI18n()
@@ -115,7 +115,7 @@ async function save() {
 <template>
   <div class="flex flex-col gap-6" data-testid="settings">
     <p class="text-muted-foreground">
-      {{ t(editable ? 'settings.editable' : 'settings.readOnly', { version: answer.version }) }}
+      {{ t(editable ? 'settings.editable' : demo ? 'settings.demoReadOnly' : 'settings.readOnly', { version: answer.version }) }}
     </p>
 
     <section>

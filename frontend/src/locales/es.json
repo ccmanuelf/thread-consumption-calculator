@@ -7,7 +7,8 @@
     "subtitle": "Hilo de coser por prenda y por orden, con métodos publicados",
     "footer": "Hecho por Manuel Campos para la industria manufacturera",
     "solo": "Modo solo: usted es Administrador",
-    "soloUser": "Usuario del modo solo"
+    "soloUser": "Usuario del modo solo",
+    "demo": "Demostración pública: no se guarda nada. Calcula y exporta cuantas veces quieras."
   },
   "shell": {
     "language": "Idioma de la interfaz",
@@ -231,6 +232,7 @@
   "settings": {
     "editable": "Versión de ajustes {version}. Guardar crea una versión nueva con su nombre y la hora.",
     "readOnly": "Versión de ajustes {version}. Solo el Usuario avanzado y el Administrador pueden cambiar los ajustes.",
+    "demoReadOnly": "Versión de ajustes {version}. En la demostración pública estos valores son compartidos y se quedan como están; cambie cualquiera solo para su propio cálculo, en Calcular.",
     "defaults": "Valores por defecto",
     "catalog": "Catálogo de hilos",
     "events": "Biblioteca de eventos",

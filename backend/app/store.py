@@ -219,9 +219,13 @@ class Store:
             row = db.get(SavedResult, result_id)
             return None if row is None else self._result(row)
 
-    def results(self) -> list[dict[str, Any]]:
+    def results(self, created_by: str | None = None) -> list[dict[str, Any]]:
+        """Every saved result, newest first; with created_by, only the ones saved by that name (a demo visitor's)."""
         with self.session() as db:
-            rows = db.scalars(select(SavedResult).order_by(SavedResult.id.desc())).all()
+            query = select(SavedResult).order_by(SavedResult.id.desc())
+            if created_by is not None:
+                query = query.where(SavedResult.created_by == created_by)
+            rows = db.scalars(query).all()
             return [{"id": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
                      "settings_version": r.settings_version,
                      "order": json.loads(r.results)["order"]} for r in rows]
