@@ -218,7 +218,7 @@
     "mathMissing": "El cálculo detrás de cada número no quedó registrado para este resultado: se guardó antes de que la app lo escribiera. Sus cifras se muestran como se guardaron."
   },
   "saved": {
-    "none": "Aún no hay resultados guardados. Cada cálculo se guarda aquí.",
+    "none": "Aún no hay resultados guardados. Un resultado aparece aquí cuando alguien presiona Guardar en Calcular.",
     "order": "Orden",
     "quantity": "Cantidad",
     "by": "Por",

@@ -220,3 +220,24 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     check back to the sample (`app-sign-out.test.ts`); Calculate's new row and the quick check's new seam share one
     pick (`lib/simple.ts` firstItems), the 240-order test uses it, and a component test types the same seams into
     Calculate's own rows and compares the two requests.
+
+- **2026-12-24 — The User Guide covers every part of the app, in English and Spanish** (the guide coverage pull
+  request)
+  - Produced: a guide that explained the math well but left out much of the screens: the app bar and its switches,
+    the quick check's sample, links and flags, Clear and its question, the undo notes, the order name, the special
+    machine and unit pickers, the paste rules, the step-by-step guide switch, the Settings form and its JSON box, the
+    sign-in and the Accounts rules. Four lines were wrong: the quick check's "See how it's figured" was said to open
+    Calculate (a separate button does), every run was said to be saved (only Save saves, and the empty Saved results
+    list said the same), the event row was "a row of kind Event" (the button is "Add an event"), and the English
+    sources were stored codes. English also said "Run screen" twice, and that the last Admin "cannot be removed".
+  - Wrong: a line leader reading the guide could not find half of what the screens offer, and read four things the
+    app does not do.
+  - Caught by: the owner's ask of Dec 24 that the guide "properly reflect each and every portion of the app", checked
+    three times; an inventory made from the code, one row per item (130 items: 43 covered, 33 partly, 46 missing, 8
+    wrong before; all covered after).
+  - Decision: settled by the agent as wording, since no figure and no behaviour changes: both guides now carry three
+    new short sections (paste, the step-by-step guide, undo) and the missing controls in the sections they belong to,
+    with on-screen names in bold; the weight and ratio formulas now bracket every group; the empty Saved results text
+    says a result shows once someone presses Save, in both locales. Two tests guard it: each tab App.vue draws is named
+    in bold in both guides, and the English sources read as an English page shows them. The six worked examples are
+    unchanged.
