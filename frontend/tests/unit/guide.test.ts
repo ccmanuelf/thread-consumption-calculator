@@ -3,7 +3,9 @@ import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 import { readGuide, slug, spans, splitGuide } from '@/lib/guide'
 import { newSeam, quickInputs } from '@/lib/simple'
+import enLocale from '@/locales/en.json'
 import esLocale from '@/locales/es.json'
+import appSource from '@/App.vue?raw'
 import settings from '../../../backend/app/seed_settings.json'
 
 describe('the guide reader', () => {
@@ -111,4 +113,40 @@ describe('the sources, in the Spanish guide', () => {
     expect(sentence).toBeDefined()
     expect(sentence).not.toMatch(/\b(default|entered|table|measured|mapped|derived|estimated)\b/)
   })
+})
+
+// The English guide names every source of a value in the words an English page shows beside the value (en.json ›
+// sources), as the Spanish guide does, never by its stored code.
+describe('the sources, in the English guide', () => {
+  const sentence = en.split('\n').find(l => l.startsWith('Next to every value the result shows its source'))!
+  it('names each source by the label an English page shows', () => {
+    expect(sentence).toBeDefined()
+    for (const tag of ['default', 'entered', 'table', 'measured', 'mapped', 'derived', 'estimated'] as const)
+      expect(sentence).toContain(enLocale.sources[tag])
+    expect(sentence).toContain('with the table\'s name')
+  })
+})
+
+// Every screen the app offers has its place in the guide, in both languages: each tab App.vue draws is named in bold
+// by the label the page shows for it, in the guide's own sentence that lists the screens, in the part every role
+// reads. A new tab without guide text fails, and so does a tab whose name only shows in bold elsewhere (the guide
+// switch's phone label is also "**Guide**").
+const TABS_SENTENCE = {
+  en: 'The tabs under the app bar are the screens: ',
+  es: 'Las pestañas bajo la barra superior son las pantallas: ',
+}
+describe('every screen is in the guide', () => {
+  const tabs = [...appSource.matchAll(/<TabsTrigger[^>]*value="(\w+)"/g)].map(m => m[1]!)
+  it('reads the tabs from the app', () => {
+    expect(tabs).toEqual(['quick', 'run', 'saved', 'settings', 'accounts', 'guide'])
+  })
+  for (const [lang, md, locale] of [['en', en, enLocale], ['es', es, esLocale]] as const) {
+    it(`names each tab in bold in the sentence that lists the screens, in ${lang}`, () => {
+      const line = splitGuide(md).everyone.split('\n').find(l => l.startsWith(TABS_SENTENCE[lang]))
+      expect(line).toBeDefined()
+      const sentence = line!.slice(0, line!.indexOf('. ') + 1)
+      for (const key of tabs)
+        expect(sentence, key).toContain(`**${(locale.tabs as Record<string, string>)[key]}**`)
+    })
+  }
 })

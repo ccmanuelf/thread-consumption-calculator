@@ -218,7 +218,7 @@
     "mathMissing": "The math behind every number was not recorded for this result: it was saved before the app wrote it out. Its figures show as they were saved."
   },
   "saved": {
-    "none": "No saved results yet. Every run you calculate is saved here.",
+    "none": "No saved results yet. A result shows here once someone presses Save on Calculate.",
     "order": "Order",
     "quantity": "Quantity",
     "by": "By",
