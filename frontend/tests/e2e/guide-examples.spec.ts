@@ -1,0 +1,84 @@
+import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+
+// The User Guide's worked examples read whole, with no sideways swipe, on a 360 px phone and on a 1280 px desktop, in
+// English and Spanish: each example box is as wide as its text (scroll width no wider than its inside), every line of
+// the example sits inside the box, and its last line, the expected answer, shows whole. Each box still shows the
+// guide's example as written, byte for byte, since the same text is typed into the screens by other tests.
+
+const LANGUAGES = {
+  English: { file: 'en', guide: 'Guide' },
+  Spanish: { file: 'es', guide: 'Guía' },
+} as const
+
+function examples(file: string) {
+  const guide = readFileSync(fileURLToPath(new URL(`../../src/guide/${file}.md`, import.meta.url)), 'utf8')
+  return [...guide.matchAll(/^```example\n([\s\S]*?)^```$/gm)].map(m => m[1]!.trimEnd())
+}
+
+// What is wrong with each example box, named by its number and first line, so a failure says what to fix.
+async function boxProblems(page: Page, where: string): Promise<string[]> {
+  return page.getByTestId('guide').locator('pre').evaluateAll((boxes, where) => {
+    const problems: string[] = []
+    const screen = document.documentElement.clientWidth
+    boxes.forEach((box, k) => {
+      const name = `${where}: example ${k + 1} "${(box.textContent ?? '').split('\n')[0]}"`
+      if (box.scrollWidth > box.clientWidth)
+        problems.push(`${name} scrolls sideways (${box.scrollWidth} px of text in ${box.clientWidth} px)`)
+      const outer = box.getBoundingClientRect()
+      const style = getComputedStyle(box)
+      // The inside of the box, where its text is seen: the border box less its borders and padding.
+      const left = outer.left + box.clientLeft + Number.parseFloat(style.paddingLeft)
+      const right = outer.left + box.clientLeft + box.clientWidth - Number.parseFloat(style.paddingRight)
+      const bottom = outer.top + box.clientTop + box.clientHeight
+      if (outer.right > screen + 0.5 || outer.left < -0.5)
+        problems.push(`${name} runs off the screen (${Math.round(outer.left)} to ${Math.round(outer.right)} of ${screen} px)`)
+      const texts: Text[] = []
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        texts.push(node as Text)
+      const outside = (range: Range) => [...range.getClientRects()].filter(r => r.width > 0
+        && (r.right > right + 0.5 || r.left < left - 0.5 || r.bottom > bottom + 0.5))
+      const all = document.createRange()
+      all.selectNodeContents(box)
+      const cut = outside(all)
+      if (cut.length > 0)
+        problems.push(`${name} has text past its edge (to ${Math.round(Math.max(...cut.map(r => r.right)) - left)} px of ${Math.round(right - left)} px)`)
+      const last = texts[texts.length - 1]
+      if (!last) {
+        problems.push(`${name} has no text`)
+        return
+      }
+      const lastLine = document.createRange()
+      lastLine.setStart(last, last.data.lastIndexOf('\n') + 1)
+      lastLine.setEnd(last, last.data.length)
+      const answer = lastLine.toString().trim()
+      if (!answer || outside(lastLine).length > 0)
+        problems.push(`${name}: its last line "${answer}" does not show whole`)
+    })
+    return problems
+  }, where)
+}
+
+for (const [width, height] of [[360, 800], [1280, 800]] as const) {
+  test.describe(`at ${width} px`, () => {
+    test.use({ viewport: { width, height } })
+
+    for (const [language, { file, guide }] of Object.entries(LANGUAGES)) {
+      test(`every worked example in the guide reads whole, with its expected answer, in ${language}`, async ({ page }) => {
+        await page.goto('/')
+        if (language === 'Spanish')
+          await page.getByRole('button', { name: 'Spanish' }).click()
+        await page.getByRole('tab', { name: guide, exact: true }).click()
+        const boxes = page.getByTestId('guide').locator('pre')
+        const written = examples(file)
+        expect(written).toHaveLength(6)
+        await expect(boxes).toHaveCount(written.length)
+        expect(await boxes.allTextContents()).toEqual(written)
+        expect(await boxProblems(page, `${language} at ${width} px`)).toEqual([])
+      })
+    }
+  })
+}
