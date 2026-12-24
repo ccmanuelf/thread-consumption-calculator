@@ -74,3 +74,31 @@ export function splitGuide(markdown: string): { everyone: string, powerUser: str
     return { everyone: markdown, powerUser: '' }
   return { everyone: markdown.slice(0, match.index), powerUser: markdown.slice(match.index) }
 }
+
+// One line of a worked example, cut into parts for drawing only: a part marked keep is a number and its unit (e.g.
+// "7.2886 m", "12 SPI", "10 %") or an expected answer's value after the line's last ": ", which the page keeps on one
+// line so a unit never wraps away from its number. Joined, the parts give the line back unchanged.
+export type ExamplePart = { text: string, keep: boolean }
+
+const NUMBER_AND_UNIT = /\d[\d.,]* [^\s\d;:,×]+/g
+
+export function exampleParts(line: string): ExamplePart[] {
+  const at = line.lastIndexOf(': ')
+  const value = at >= 0 ? line.slice(at + 2) : ''
+  // An answer's value: one number, with at most one unit word after it.
+  const answer = /^\S+(?: \S+)?$/.test(value) && /\d/.test(value)
+  const head = answer ? line.slice(0, at + 2) : line
+  const parts: ExamplePart[] = []
+  let last = 0
+  for (const match of head.matchAll(NUMBER_AND_UNIT)) {
+    if (match.index! > last)
+      parts.push({ text: head.slice(last, match.index), keep: false })
+    parts.push({ text: match[0], keep: true })
+    last = match.index! + match[0].length
+  }
+  if (last < head.length)
+    parts.push({ text: head.slice(last), keep: false })
+  if (answer)
+    parts.push({ text: value, keep: true })
+  return parts
+}

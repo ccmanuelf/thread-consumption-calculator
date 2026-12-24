@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
-import { readGuide, slug, spans, splitGuide } from '@/lib/guide'
+import { exampleParts, readGuide, slug, spans, splitGuide } from '@/lib/guide'
 import { newSeam, quickInputs } from '@/lib/simple'
 import enLocale from '@/locales/en.json'
 import esLocale from '@/locales/es.json'
@@ -149,4 +149,26 @@ describe('every screen is in the guide', () => {
         expect(sentence, key).toContain(`**${(locale.tabs as Record<string, string>)[key]}**`)
     })
   }
+})
+
+describe('the worked examples drawn on the Guide tab', () => {
+  const lines = [en, es].flatMap(guide => readGuide(guide).flatMap(block => block.kind === 'example' ? block.lines : []))
+
+  it('gives every example line back unchanged when its parts are joined', () => {
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines)
+      expect(exampleParts(line).map(part => part.text).join('')).toBe(line)
+  })
+
+  it('keeps each expected answer\'s value, and each number with its unit, in one part', () => {
+    const kept = (line: string) => exampleParts(line).filter(part => part.keep).map(part => part.text)
+    expect(kept('Expect per garment with waste: 7.2886 m')).toEqual(['7.2886 m'])
+    expect(kept('Esperado conos de looper a comprar: 10')).toEqual(['10'])
+    expect(kept('Operation: Seam; 301; 100 in × 1; 10 SPI; 1 mm')).toEqual(['100 in', '10 SPI', '1 mm'])
+    expect(kept('Operation: Seam; 401; 100 cm × 1; 12 SPI; 1 mm; unravel 15 cm: needle 19.5 cm, looper 62 cm'))
+      .toEqual(['100 cm', '12 SPI', '1 mm', '15 cm', '19.5 cm', '62 cm'])
+    expect(kept('Waste: 10 %')).toEqual(['10 %'])
+    for (const line of lines.filter(line => /^(?:Expect|Esperado) /.test(line)))
+      expect(exampleParts(line).at(-1)).toEqual({ text: line.slice(line.lastIndexOf(': ') + 2), keep: true })
+  })
 })

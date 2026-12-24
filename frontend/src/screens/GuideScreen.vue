@@ -3,7 +3,7 @@ import type { Role } from '@/api'
 import { computed } from 'vue'
 import { atLeast } from '@/api'
 import { language } from '@/i18n'
-import { readGuide, splitGuide } from '@/lib/guide'
+import { exampleParts, readGuide, splitGuide } from '@/lib/guide'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 
@@ -34,7 +34,9 @@ const blocks = computed(() => {
           </template>
         </template>
       </p>
-      <pre v-else class="ex">{{ block.lines.join('\n') }}</pre>
+      <!-- Each line is its own block with a hanging indent, so a wrapped line reads as one row; a number and its unit
+        stay together. Written on one line, since a <pre> keeps every space in it; the text is the example unchanged. -->
+      <pre v-else class="ex"><span v-for="(line, l) in block.lines" :key="l" class="exl"><template v-for="(part, p) in exampleParts(line)" :key="p"><span v-if="part.keep" class="keep">{{ part.text }}</span><template v-else>{{ part.text }}</template></template><template v-if="l < block.lines.length - 1">{{ '\n' }}</template></span></pre>
     </template>
   </article>
 </template>
@@ -44,5 +46,7 @@ const blocks = computed(() => {
 .gtitle { font: 700 26px/1.2 var(--font-display); }
 .gsec { font: 700 19px/1.3 var(--font-display); margin-top: 14px; }
 .code { background: var(--secondary); border-radius: 4px; padding: 0 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ex { overflow-x: auto; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 12px; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ex { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); background: var(--card); border-radius: 10px; padding: 12px; font-size: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.exl { display: block; padding-left: 2ch; text-indent: -2ch; }
+.keep { white-space: nowrap; }
 </style>
