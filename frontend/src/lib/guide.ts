@@ -76,11 +76,12 @@ export function splitGuide(markdown: string): { everyone: string, powerUser: str
 }
 
 // One line of a worked example, cut into parts for drawing only: a part marked keep is a number and its unit (e.g.
-// "7.2886 m", "12 SPI", "10 %") or an expected answer's value after the line's last ": ", which the page keeps on one
-// line so a unit never wraps away from its number. Joined, the parts give the line back unchanged.
+// "7.2886 m", "12 SPI", "10 %"), a length or a name with the count after its "×" ("12 cm × 2", "belt_loop_bartack
+// × 6"), or an expected answer's value after the line's last ": ", which the page keeps on one line so a unit or a
+// count never wraps away from what it belongs to. Joined, the parts give the line back unchanged.
 export type ExamplePart = { text: string, keep: boolean }
 
-const NUMBER_AND_UNIT = /\d[\d.,]* [^\s\d;:,×]+/g
+const NUMBER_AND_UNIT = /(?:\d[\d.,]* )?[^\s\d;:,×]+ × \d+|\d[\d.,]* [^\s\d;:,×]+/g
 
 export function exampleParts(line: string): ExamplePart[] {
   const at = line.lastIndexOf(': ')

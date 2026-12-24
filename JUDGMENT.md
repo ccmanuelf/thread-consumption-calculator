@@ -284,3 +284,8 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     each pair's drawn characters share one top. It passes on main at both widths in both languages (92 pairs, 46 per
     language); with the page's `white-space: nowrap` on number and unit removed it fails, on 360 px in both languages
     and on 1280 px in Spanish ("15 cm" in the unravel row), so it would catch a split the old check missed.
+    The pull request's review then found, at 360 px in English, a count left alone after its "×" ("100 cm ×" over
+    "1", "8 cm ×" over "1", "12 cm" over "× 2"), which neither check measured. The page now keeps a length or a name
+    with the count after its "×" ("12 cm × 2", "belt_loop_bartack × 6") in one nowrap run, in drawing only, and the
+    browser check measures each such group (nine per language, every drawn "×" counted on its own); it failed first in
+    CI at 360 px, on those three in English and "8 cm × 1" in Spanish.
