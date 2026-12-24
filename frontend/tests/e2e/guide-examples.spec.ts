@@ -6,9 +6,9 @@ import { expect, test } from '@playwright/test'
 // The User Guide's worked examples read whole, with no sideways swipe, on a 360 px phone and on a 1280 px desktop, in
 // English and Spanish: each example box is as wide as its text (scroll width no wider than its inside), every line of
 // the example sits inside the box, and its last line, the expected answer, shows whole, with its value (the number and
-// its unit, after the line's last ": ") on one line, and every number on every line keeps the unit or word it counts on
-// its line. Each box still shows the guide's example as written, byte for byte, since the same text is typed into the
-// screens by other tests.
+// its unit, after the line's last ": ") on one line, every number on every line keeps the unit or word it counts on its
+// line, and every count after a "×" keeps the length or name it counts on its line. Each box still shows the guide's
+// example as written, byte for byte, since the same text is typed into the screens by other tests.
 
 const LANGUAGES = {
   English: { file: 'en', guide: 'Guide' },
@@ -143,6 +143,54 @@ async function splitPairs(page: Page, where: string): Promise<{ checked: string[
   }, [where, PAIR.source] as const)
 }
 
+// Every count after a "×" in a box with what it counts, read from the markdown: a length and its unit ("12 cm × 2",
+// "25 in × 2") or a name ("belt_loop_bartack × 6"), so the count never sits alone on the next line.
+const TIMES = /(?<!\S)(?:\d[\d.,]* )?[^\s;:,×]+ × \d+/gu
+
+function timesGroups(text: string) {
+  return text.split('\n').flatMap(line => [...line.matchAll(TIMES)].map(m => m[0]))
+}
+
+// Each "<…> × N" group in every box, and those whose drawn characters do not share one top. Every "×" in a box is
+// counted on its own as well, so a group the pattern misses is named rather than skipped.
+async function splitTimes(page: Page, where: string): Promise<{ checked: string[], marks: number, problems: string[] }> {
+  return page.getByTestId('guide').locator('pre').evaluateAll((boxes, [where, source]) => {
+    const pattern = new RegExp(source, 'gu')
+    const checked: string[] = []
+    const problems: string[] = []
+    let marks = 0
+    boxes.forEach((box, k) => {
+      const chars: { node: Text, i: number }[] = []
+      const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        [...(node as Text).data].forEach((_, i) => chars.push({ node: node as Text, i }))
+      const text = chars.map(({ node, i }) => node.data[i]).join('')
+      marks += [...text].filter(c => c === '×').length
+      let start = 0
+      for (const line of text.split('\n')) {
+        for (const match of line.matchAll(pattern)) {
+          checked.push(match[0])
+          const tops = new Set<number>()
+          for (const { node, i } of chars.slice(start + match.index!, start + match.index! + match[0].length)) {
+            if (/\s/.test(node.data[i]!))
+              continue
+            const glyph = document.createRange()
+            glyph.setStart(node, i)
+            glyph.setEnd(node, i + 1)
+            const rect = [...glyph.getClientRects()].find(r => r.width > 0)
+            if (rect)
+              tops.add(Math.round(rect.top))
+          }
+          if (tops.size !== 1)
+            problems.push(`${where}: example ${k + 1}, line "${line}": "${match[0]}" is drawn over ${tops.size} lines`)
+        }
+        start += line.length + 1
+      }
+    })
+    return { checked, marks, problems }
+  }, [where, TIMES.source] as const)
+}
+
 for (const [width, height] of [[360, 800], [1280, 800]] as const) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height } })
@@ -171,6 +219,22 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
         // Every pair the markdown holds is measured, in every box and on every line, not only the last.
         expect(checked).toEqual(examples(file).flatMap(pairs))
         expect(checked).toHaveLength(46)
+        expect(problems).toEqual([])
+      })
+
+      test(`every count after a "×" in every worked example stays on one line with what it counts, in ${language}`, async ({ page }) => {
+        await page.goto('/')
+        if (language === 'Spanish')
+          await page.getByRole('button', { name: 'Spanish' }).click()
+        await page.getByRole('tab', { name: guide, exact: true }).click()
+        await expect(page.getByTestId('guide').locator('pre')).toHaveCount(examples(file).length)
+        const { checked, marks, problems } = await splitTimes(page, `${language} at ${width} px`)
+        // Every group the markdown holds is measured, and every "×" drawn in a box belongs to one of them: eight
+        // lengths and one named event per language.
+        expect(checked).toEqual(examples(file).flatMap(timesGroups))
+        expect(checked).toHaveLength(9)
+        expect(marks).toBe(9)
+        expect(checked.filter(group => /^\d/.test(group))).toHaveLength(8)
         expect(problems).toEqual([])
       })
     }
