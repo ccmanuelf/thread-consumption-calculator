@@ -39,11 +39,22 @@ async function boxProblems(page: Page, where: string): Promise<string[]> {
       const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node; node = walker.nextNode())
         texts.push(node as Text)
-      const outside = (range: Range) => [...range.getClientRects()].filter(r => r.width > 0
-        && (r.right > right + 0.5 || r.left < left - 0.5 || r.bottom > bottom + 0.5))
-      const all = document.createRange()
-      all.selectNodeContents(box)
-      const cut = outside(all)
+      // Each character that draws something, in place: a space where a line wraps may hang past the edge unseen, so
+      // only the letters, digits and marks are measured.
+      const outside = (node: Text, from: number) => {
+        const cut: DOMRect[] = []
+        for (let i = from; i < node.data.length; i += 1) {
+          if (/\s/.test(node.data[i]!))
+            continue
+          const glyph = document.createRange()
+          glyph.setStart(node, i)
+          glyph.setEnd(node, i + 1)
+          cut.push(...[...glyph.getClientRects()].filter(r => r.width > 0
+            && (r.right > right + 0.5 || r.left < left - 0.5 || r.bottom > bottom + 0.5)))
+        }
+        return cut
+      }
+      const cut = texts.flatMap(node => outside(node, 0))
       if (cut.length > 0)
         problems.push(`${name} has text past its edge (to ${Math.round(Math.max(...cut.map(r => r.right)) - left)} px of ${Math.round(right - left)} px)`)
       const last = texts[texts.length - 1]
@@ -51,11 +62,9 @@ async function boxProblems(page: Page, where: string): Promise<string[]> {
         problems.push(`${name} has no text`)
         return
       }
-      const lastLine = document.createRange()
-      lastLine.setStart(last, last.data.lastIndexOf('\n') + 1)
-      lastLine.setEnd(last, last.data.length)
-      const answer = lastLine.toString().trim()
-      if (!answer || outside(lastLine).length > 0)
+      const from = last.data.lastIndexOf('\n') + 1
+      const answer = last.data.slice(from).trim()
+      if (!answer || outside(last, from).length > 0)
         problems.push(`${name}: its last line "${answer}" does not show whole`)
     })
     return problems
