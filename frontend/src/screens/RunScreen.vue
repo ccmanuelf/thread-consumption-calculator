@@ -835,6 +835,11 @@ function pasteMessage(row: Line, key: string) {
 @container (max-width: 700px) {
   .panel { padding: 14px; border-radius: var(--radius); }
   .gbar { gap: 8px; padding-block: 8px 0; }
+  /* Every field, choice and fold a full tap target, and no text under 14 px. */
+  .f input, .f select { height: 44px; }
+  .fine summary { min-height: 44px; }
+  .conf .obtn { min-height: 44px; }
+  .f .msg { font-size: 14px; }
 }
 /* On a phone each field takes the row, so a default in grey and a long stitch class or ratio choice read whole. */
 @container (max-width: 480px) {

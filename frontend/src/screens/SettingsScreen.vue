@@ -217,7 +217,7 @@ async function save() {
 
     <section>
       <details>
-        <summary class="cursor-pointer text-heading-2">
+        <summary class="cursor-pointer text-heading-2 @max-[700px]:py-2.5">
           {{ t('settings.advanced') }}
         </summary>
         <p class="my-2 text-muted-foreground">

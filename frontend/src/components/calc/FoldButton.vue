@@ -32,6 +32,7 @@ const spoken = computed(() => (props.name ? `${label.value} ${props.name}` : und
 
 <style scoped>
 .fold-btn { margin-left: auto; min-height: 40px; }
+@container (max-width: 700px) { .fold-btn { min-height: 44px; } }
 .chev { transition: transform var(--duration-fast); }
 .chev.up { transform: rotate(180deg); }
 </style>

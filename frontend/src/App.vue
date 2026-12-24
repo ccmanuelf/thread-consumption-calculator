@@ -142,4 +142,6 @@ onMounted(load)
 <style scoped>
 .tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 14px; }
 .who { margin-left: auto; font-size: 14px; color: var(--muted-foreground); }
+/* On a phone each tab is a full tap target. */
+@container (max-width: 700px) { .tabbar :deep([data-slot="tabs-trigger"]) { min-height: 44px; padding-inline: 10px; } }
 </style>

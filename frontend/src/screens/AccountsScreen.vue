@@ -84,12 +84,16 @@ onMounted(refresh)
               />
             </td>
             <td class="px-3 py-1">
-              <input
-                type="checkbox"
-                :checked="account.active"
-                :aria-label="t('accounts.activeOf', { name: account.username })"
-                @change="setActive(account, ($event.target as HTMLInputElement).checked)"
-              >
+              <!-- On a phone the box sits in a 44 px label, so a tap anywhere on it ticks the box. -->
+              <label class="inline-grid cursor-pointer place-items-center @max-[700px]:size-11" data-testid="active-target">
+                <input
+                  type="checkbox"
+                  class="@max-[700px]:size-5"
+                  :checked="account.active"
+                  :aria-label="t('accounts.activeOf', { name: account.username })"
+                  @change="setActive(account, ($event.target as HTMLInputElement).checked)"
+                >
+              </label>
             </td>
             <td class="px-3 py-1">
               <div class="flex gap-1">

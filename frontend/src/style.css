@@ -8,3 +8,8 @@
 
 /* Tailwind would otherwise read test files as a source of class names, so their words would reach production CSS. */
 @source not "../tests";
+
+/* On a phone a toast reads at the page's smallest size, 14 px, not the 13 px of Sonner's own style sheet above. */
+@container (max-width: 700px) {
+  [data-sonner-toast][data-styled="true"] { font-size: 14px; }
+}

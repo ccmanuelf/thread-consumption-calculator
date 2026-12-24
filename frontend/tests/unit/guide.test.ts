@@ -3,6 +3,7 @@ import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
 import { readGuide, slug, spans, splitGuide } from '@/lib/guide'
 import { newSeam, quickInputs } from '@/lib/simple'
+import esLocale from '@/locales/es.json'
 import settings from '../../../backend/app/seed_settings.json'
 
 describe('the guide reader', () => {
@@ -93,4 +94,21 @@ describe('the quick check\'s worked example', () => {
       expect(example.seams.length).toBeGreaterThan(1)
     })
   }
+})
+
+// The Spanish guide names every source of a value in the words a Spanish page shows beside the value (es.json ›
+// sources), never by its stored English code. A published table shows as "Datos publicados" in the source column and
+// by its own title (AMANN, Coats) in the trace, so the guide names both.
+describe('the sources, in the Spanish guide', () => {
+  const sentence = es.split('\n').find(l => l.startsWith('Junto a cada valor el resultado muestra su fuente'))!
+  it('names each source by the label a Spanish page shows', () => {
+    expect(sentence).toBeDefined()
+    for (const tag of ['default', 'entered', 'table', 'measured', 'mapped', 'derived', 'estimated'] as const)
+      expect(sentence).toContain(esLocale.sources[tag])
+    expect(sentence).toContain('con el nombre de la tabla')
+  })
+  it('leaves no source as its English code', () => {
+    expect(sentence).toBeDefined()
+    expect(sentence).not.toMatch(/\b(default|entered|table|measured|mapped|derived|estimated)\b/)
+  })
 })
