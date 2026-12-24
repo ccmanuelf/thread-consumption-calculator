@@ -89,7 +89,7 @@ Esperado por prenda con desperdicio: 3.312 m
 
 ## Marcas, fuentes y el rastro
 
-Junto a cada valor el resultado muestra su fuente: default, entered, el nombre de una tabla, measured, mapped, derived o estimated. Aparece una marca cuando una densidad o un grosor quedan fuera del rango para el que se calibró la fórmula (4 a 6 puntadas por cm, y 1 mm, o 0.0394 in), cuando un valor de tabla se usa a otra densidad, cuando un valor es mapeado, derivado o estimado, y para un valor medido aún sin aprobar. Las marcas se listan por fila bajo el resultado y en cada exportación. Abra el rastro de una operación para seguir sus números paso a paso, del largo de puntada al hilo neto.
+Junto a cada valor el resultado muestra su fuente: Por defecto, Ingresado, el nombre de una tabla, Medido, Asignado a la clase más cercana, Derivado o Estimado. Aparece una marca cuando una densidad o un grosor quedan fuera del rango para el que se calibró la fórmula (4 a 6 puntadas por cm, y 1 mm, o 0.0394 in), cuando un valor de tabla se usa a otra densidad, cuando un valor se asigna a la clase más cercana, es derivado o estimado, y para un valor medido aún sin aprobar. Las marcas se listan por fila bajo el resultado y en cada exportación. Abra el rastro de una operación para seguir sus números paso a paso, del largo de puntada al hilo neto.
 
 ## El cálculo detrás de cada número
 

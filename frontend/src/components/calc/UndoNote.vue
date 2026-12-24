@@ -57,4 +57,5 @@ function focusLeft(event: FocusEvent) {
 .toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform var(--duration-base) var(--ease-out), opacity var(--duration-base); }
 .toast button { display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap; border: 0; background: var(--background); color: var(--foreground); border-radius: 8px; min-height: 40px; padding: 0 16px; font-weight: 700; font-size: 15px; cursor: pointer; }
 .toast button:hover { background: var(--secondary); }
+@container (max-width: 700px) { .toast button { min-height: 44px; } }
 </style>

@@ -229,6 +229,17 @@ calculator (changeable):
 8. A Reader runs no order, and Calculate shows a Reader no screen to borrow a note from, so the quick check carries its
    own: a Reader reads saved results, with a button to Saved results.
 
+## Settled Dec 24, the final Mac sweep (the owner's "Yes, send the fixes")
+
+1. The phone bar the quick check meets holds on every other screen too: at 360 px the full planner, Saved results,
+   Settings, the Guide, Accounts and the app bar and tabs over them never scroll sideways, every button, link, field,
+   choice, fold and tab is at least 44 px tall (44 px wide too when it shows only an icon), no text is under 14 px, no
+   word breaks one letter per line and the title reads whole, in English and Spanish (e2e `phone.spec.ts`). The
+   result and settings tables scroll inside their own box, which fits the screen; on a phone the Accounts check box
+   sits in a 44 px label. The larger sizes apply at 700 px and under; a desktop keeps its sizes.
+2. The Spanish guide names each source of a value as the Spanish page shows it beside the value (Por defecto,
+   Ingresado, Medido, Asignado a la clase más cercana, Derivado, Estimado), and a published table by its own name.
+
 ## Open, not faults yet
 
 - How the thickness term grows for heavy materials: noted for a later look, not decided.

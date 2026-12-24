@@ -30,6 +30,12 @@
   .ibtn { border: 0; background: none; color: var(--subtle-foreground); border-radius: 8px; width: 40px; height: 40px; display: inline-grid; place-items: center; cursor: pointer; }
   .ibtn:hover { background: var(--secondary); color: var(--foreground); }
 
+  /* On a phone every one of these is a full tap target: 44 px tall, and an icon-only button 44 px wide too. */
+  @container (max-width: 700px) {
+    .seg button, .tbtn, .hbtn { min-height: 44px; }
+    .ibtn { width: 44px; height: 44px; }
+  }
+
   .seg button, .tbtn, .obtn, .hbtn, .ibtn { transition: background-color var(--duration-fast), color var(--duration-fast); }
   .obtn:not(:disabled):active, .tbtn:not(:disabled):active, .hbtn:not(:disabled):active, .ibtn:not(:disabled):active, .seg button[aria-pressed="false"]:active { background: var(--border-strong); }
   button:not(:disabled):active { transform: translateY(calc(1px * var(--motion-scale))); }

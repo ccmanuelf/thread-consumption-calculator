@@ -324,5 +324,9 @@ tr.sub td { border-bottom: 1px solid var(--border-strong); padding-top: 0; }
 .flags { margin: 0 0 4px; padding-left: 18px; color: var(--warning); font-size: 13px; }
 details summary { cursor: pointer; color: var(--muted-foreground); min-height: 32px; display: flex; align-items: center; }
 .vals { margin: 0 0 8px; padding-left: 18px; font-size: 13px; color: var(--muted-foreground); }
-@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+@container (max-width: 700px) {
+  .panel { padding: 14px; border-radius: var(--radius); }
+  details summary { min-height: 44px; }
+  .flags, .vals { font-size: 14px; }
+}
 </style>

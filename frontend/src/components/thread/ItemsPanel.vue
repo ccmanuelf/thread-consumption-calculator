@@ -54,5 +54,5 @@ const n = (v: number, d: number) => figure(v, d, language.value)
 .buy { font-size: 15px; color: var(--muted-foreground); }
 .buy b { font: 800 30px/1.05 var(--font-display); color: var(--foreground); letter-spacing: -0.02em; }
 .detail { font-size: 14px; color: var(--muted-foreground); }
-@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } .meta { font-size: 14px; } }
 </style>
