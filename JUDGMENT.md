@@ -234,10 +234,19 @@ What reviews changed in this repository. Format: `CLAUDE.md` › *Judgment log*.
     app does not do.
   - Caught by: the owner's ask of Dec 24 that the guide "properly reflect each and every portion of the app", checked
     three times; an inventory made from the code, one row per item (130 items: 43 covered, 33 partly, 46 missing, 8
-    wrong before; all covered after).
+    wrong before; all covered after). A separate review pass then read the code against the guide on its own (141
+    items: 125 covered, 12 partly, 3 missing, 1 wrong): the paste section said any unit after a number is dropped,
+    when only inch and yard marks (and pcs, pieces, min, %) are, and cm, mm, SPI or st/cm are flagged; the sign-in
+    limit is 5 tries per name from one computer, or 20 from one computer for every name; the page drops spaces at the
+    ends of a new user name rather than refusing them; and the guide left out the sample notes, the machine's lock on
+    the stitch class, which fields take a paste of rows, the quick check's steps stopping at the weight, and a few
+    on-screen texts. All fixed in both languages; the table now has 139 rows (nine of the review's items added), all
+    covered, and the review's 141 rows are all covered.
   - Decision: settled by the agent as wording, since no figure and no behaviour changes: both guides now carry three
     new short sections (paste, the step-by-step guide, undo) and the missing controls in the sections they belong to,
     with on-screen names in bold; the weight and ratio formulas now bracket every group; the empty Saved results text
     says a result shows once someone presses Save, in both locales. Two tests guard it: each tab App.vue draws is named
     in bold in both guides, and the English sources read as an English page shows them. The six worked examples are
-    unchanged.
+    unchanged. After the review pass, the tab test reads the guide's sentence that lists the screens, since the guide
+    switch's phone label also reads **Guide** and let the old test pass without the Guide tab; two Spanish wordings
+    now read naturally (descarta trabajo; que no exista ya).

@@ -128,17 +128,25 @@ describe('the sources, in the English guide', () => {
 })
 
 // Every screen the app offers has its place in the guide, in both languages: each tab App.vue draws is named in bold
-// by the label the page shows for it, in the part of the guide every role reads. A new tab without guide text fails.
+// by the label the page shows for it, in the guide's own sentence that lists the screens, in the part every role
+// reads. A new tab without guide text fails, and so does a tab whose name only shows in bold elsewhere (the guide
+// switch's phone label is also "**Guide**").
+const TABS_SENTENCE = {
+  en: 'The tabs under the app bar are the screens: ',
+  es: 'Las pestañas bajo la barra superior son las pantallas: ',
+}
 describe('every screen is in the guide', () => {
   const tabs = [...appSource.matchAll(/<TabsTrigger[^>]*value="(\w+)"/g)].map(m => m[1]!)
   it('reads the tabs from the app', () => {
     expect(tabs).toEqual(['quick', 'run', 'saved', 'settings', 'accounts', 'guide'])
   })
   for (const [lang, md, locale] of [['en', en, enLocale], ['es', es, esLocale]] as const) {
-    it(`names each tab in bold, in ${lang}`, () => {
-      const everyone = splitGuide(md).everyone
+    it(`names each tab in bold in the sentence that lists the screens, in ${lang}`, () => {
+      const line = splitGuide(md).everyone.split('\n').find(l => l.startsWith(TABS_SENTENCE[lang]))
+      expect(line).toBeDefined()
+      const sentence = line!.slice(0, line!.indexOf('. ') + 1)
       for (const key of tabs)
-        expect(everyone, key).toContain(`**${(locale.tabs as Record<string, string>)[key]}**`)
+        expect(sentence, key).toContain(`**${(locale.tabs as Record<string, string>)[key]}**`)
     })
   }
 })
