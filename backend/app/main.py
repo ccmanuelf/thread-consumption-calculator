@@ -7,6 +7,8 @@ import base64
 import hashlib
 import json
 import re
+import threading
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import SplitResult, urlsplit
@@ -26,6 +28,14 @@ from app.store import StaleSettings, Store, User
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 MAX_BODY_BYTES = 256_000
 MAX_OPERATIONS = 200
+# The public demo's limits (README › Public demo), so one visitor cannot fill its disk, memory or CPU: each visitor
+# keeps their newest runs and everyone together at most a total, oldest out; each client makes at most so many
+# requests a minute that calculate, save or export; and at most so many PDF or XLSX exports run at once, the rest wait.
+DEMO_KEEP_PER_VISITOR = 50
+DEMO_KEEP_TOTAL = 5000
+DEMO_REQUESTS_PER_MINUTE = 60
+DEMO_HEAVY_JOBS = 2
+HSTS = "max-age=31536000"
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -122,6 +132,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     scripts = "".join(f" {h}" for h in inline_script_hashes(frontend_dist))
     headers = {**SECURITY_HEADERS,
                "Content-Security-Policy": SECURITY_HEADERS["Content-Security-Policy"].format(scripts=scripts)}
+    keep_own, keep_all = (DEMO_KEEP_PER_VISITOR, DEMO_KEEP_TOTAL) if demo else (None, None)
+    pacer = auth.RequestPacer(DEMO_REQUESTS_PER_MINUTE)
+    heavy = threading.BoundedSemaphore(DEMO_HEAVY_JOBS)
     if run_mode not in ("solo", "team"):
         raise ValueError("The mode is solo or team")
 
@@ -148,6 +161,14 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Any) -> Response:
+        response = await checked(request, call_next)
+        if demo:
+            # The demo is reached over HTTPS only (README › Public demo): every answer, a refusal too, tells the
+            # browser to keep to it.
+            response.headers["Strict-Transport-Security"] = HSTS
+        return response
+
+    async def checked(request: Request, call_next: Any) -> Response:
         if host_name(request.headers.get("host", "")) not in hosts:
             return JSONResponse({"detail": "Unknown host; see THREAD_ALLOWED_HOSTS in the README"}, status_code=400)
         length = request.headers.get("content-length")
@@ -167,9 +188,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         request.state.visitor = visitor
         response = await call_next(request)
         if fresh:
-            # HttpOnly, so the page's code never reads it; Secure behind the HTTPS proxy (X-Forwarded-Proto).
-            response.set_cookie(auth.VISITOR_COOKIE, str(visitor), httponly=True, samesite="lax",
-                                secure=request.url.scheme == "https", path="/")
+            # HttpOnly, so the page's code never reads it; always Secure, since the demo is reached over HTTPS only
+            # (not read from X-Forwarded-Proto, which a proxy might not send).
+            response.set_cookie(auth.VISITOR_COOKIE, str(visitor), httponly=True, samesite="lax", secure=True,
+                                path="/")
         for name, value in headers.items():
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/api/"):
@@ -192,6 +214,13 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                 raise HTTPException(403, f"This needs the {role} role or above")
             return user
         return check
+
+    def paced(request: Request) -> None:
+        """The public demo's pace on the routes that calculate, save or export: each client (auth.client_address) at
+        most DEMO_REQUESTS_PER_MINUTE requests in any minute."""
+        if demo and not pacer.allow(auth.client_address(request.headers.getlist("x-forwarded-for"),
+                                                        request.client.host if request.client else None)):
+            raise HTTPException(429, "Too many requests; wait a minute and try again", headers={"Retry-After": "60"})
 
     def shared_kept() -> None:
         """The public demo's shared rows stay as shipped: a visitor changes a value for one run only."""
@@ -376,7 +405,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     # ----- runs and saved results -----
 
     @app.post("/api/preview")
-    def preview(body: RunRequest, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
+    def preview(*, _paced: None = Depends(paced), body: RunRequest, lang: Literal["en", "es"] = "en",
+                units: Literal["us", "metric"] = "us",
                 user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
         """The live answer while the person types: calculated, never saved."""
         version, results = calculated(body, user)
@@ -385,17 +415,21 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                           user, lang, units)
 
     @app.post("/api/runs")
-    def run(body: RunRequest, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
+    def run(*, _paced: None = Depends(paced), body: RunRequest, lang: Literal["en", "es"] = "en",
+            units: Literal["us", "metric"] = "us",
             user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
         version, results = calculated(body, user)
         store.keep_last_inputs(user.key, body.inputs)
-        saved = store.save_result(user.key, version, body.inputs, body.one_run_changes, results)
+        saved = store.save_result(user.key, version, body.inputs, body.one_run_changes, results, keep_own, keep_all)
+        if keep_all is not None:
+            store.keep_last_inputs_newest(keep_all)
         return for_viewer(shown(saved), user, lang, units)
 
     @app.get("/api/runs")
-    def list_runs(user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
-        # In the demo each visitor lists only their own results.
-        return [shown(r) for r in store.results(user.key if demo else None)]
+    def list_runs(before: int | None = Query(None, ge=1), user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
+        # One page, newest first; `before` (the last id the page holds) asks for the next. In the demo each visitor
+        # lists only their own results.
+        return [shown(r) for r in store.results(user.key if demo else None, before)]
 
     def find(result_id: int, user: auth.Who) -> dict[str, Any]:
         saved = store.result(result_id)
@@ -414,7 +448,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return for_viewer(find(result_id, user), user, lang, units)
 
     @app.get("/api/runs/{result_id}/export")
-    def export(result_id: int, format: Literal["csv", "xlsx", "pdf", "json"],
+    def export(*, _paced: None = Depends(paced), result_id: int, format: Literal["csv", "xlsx", "pdf", "json"],
                purpose: Literal["bom", "crp"] = "bom", units: Literal["us", "metric"] = "us",
                lang: Literal["en", "es"] = "en", tz: str | None = Query(None, max_length=64),
                user: auth.Who = Depends(who)) -> Response:
@@ -426,7 +460,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             content = json.dumps(exports.to_handoff(saved, purpose, units), indent=2).encode()
         else:
             make = {"csv": exports.to_csv, "xlsx": exports.to_xlsx, "pdf": exports.to_pdf}[format]
-            content = make(saved, units, lang, costs, tz)
+            # In the demo at most DEMO_HEAVY_JOBS PDF or XLSX files are made at once; the rest wait their turn.
+            with heavy if demo and format in ("pdf", "xlsx") else nullcontext():
+                content = make(saved, units, lang, costs, tz)
         # Every export but the hand-off file shows every section; only the hand-off file has a purpose. The file is
         # named in the reader's language; the hand-off file is English by design (docs/CONVENTIONS.md).
         stem = "resultado-hilo" if lang == "es" and format != "json" else "thread-result"

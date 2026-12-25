@@ -7,7 +7,7 @@ import CalcLayout from '@/components/calc/CalcLayout.vue'
 import ItemsPanel from '@/components/thread/ItemsPanel.vue'
 import ResultDetails from '@/components/thread/ResultDetails.vue'
 import ThreadAnswer from '@/components/thread/ThreadAnswer.vue'
-import { api } from '@/api'
+import { api, SAVED_PAGE } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { personName, sampleText } from '@/lib/shipped'
@@ -21,9 +21,18 @@ const emit = defineEmits<{ approved: [] }>()
 const { t } = useI18n()
 const list = ref<SavedSummary[]>([])
 const open = ref<SavedResult | null>(null)
+// A full page may have more below it: the button asks for the next page.
+const more = ref(false)
 
 async function refresh() {
   list.value = await api.results()
+  more.value = list.value.length === SAVED_PAGE
+}
+
+async function older() {
+  const page = await api.results(list.value[list.value.length - 1].id)
+  list.value = [...list.value, ...page]
+  more.value = page.length === SAVED_PAGE
 }
 
 async function show(id: number) {
@@ -74,6 +83,9 @@ defineExpose({ refresh })
               </tr>
             </tbody>
           </table>
+          <button v-if="more" type="button" class="obtn older" data-testid="saved-older" @click="older">
+            {{ t('saved.older') }}
+          </button>
         </div>
       </section>
     </div>
@@ -106,6 +118,7 @@ th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding
 td { padding: 4px 10px; border-bottom: 1px solid var(--border); }
 tr.picked td { background: var(--secondary); }
 .r { text-align: right; }
+.older { margin-top: 10px; }
 /* On a phone the list keeps the number, the order, its quantity and Open in view; who saved it and when show once
    it is opened. */
 @container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } .wide { display: none; } }

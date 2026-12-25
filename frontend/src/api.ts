@@ -125,6 +125,9 @@ export interface SavedResult {
   math: MathStepView[]
 }
 
+// The saved list comes in pages of this many (backend/app/store.py RESULTS_PAGE; a unit test holds the two equal).
+export const SAVED_PAGE = 50
+
 export interface SavedSummary {
   id: number
   created_at: string
@@ -196,7 +199,9 @@ export const api = {
     call<SavedResult>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
   run: (inputs: Inputs, oneRunChanges: OneRunChange[], lang: Lang, units: Units) =>
     call<SavedResult>('POST', `/api/runs?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
-  results: () => call<SavedSummary[]>('GET', '/api/runs'),
+  // One page of the saved list, newest first; `before` (the last id shown) asks for the next page.
+  results: (before?: number) =>
+    call<SavedSummary[]>('GET', '/api/runs' + (before === undefined ? '' : `?${new URLSearchParams({ before: String(before) })}`)),
   result: (id: number, lang: Lang, units: Units) => call<SavedResult>('GET', `/api/runs/${id}?${new URLSearchParams({ lang, units })}`),
   // The purpose (BOM or capacity planning) is a field of the JSON hand-off file only; the CSV, XLSX and PDF carry
   // every answer.

@@ -27,6 +27,7 @@ MAX_NUMBER = 1e9
 MAX_ORDER_NAME = 120  # a guard against absurd input, not a spec value
 MAX_PRODUCT = 120  # the product or style the order is for, same guard
 MAX_DESCRIPTION = 240  # a line describing the garment, same guard
+MAX_OPERATION_NAME = 120  # an operation's name, the same guard as the order name
 
 
 class RunError(Exception):
@@ -84,6 +85,14 @@ def _number(problems: list[str], where: str, value: Any, *, positive: bool = Tru
         problems.append(f"{where} cannot be negative, not {value}")
         return None
     return float(value)
+
+
+def _operation_name(problems: list[str], where: str, name: Any) -> str:
+    """An operation's name as the result keeps it, refused past MAX_OPERATION_NAME characters as the order name is."""
+    text = str(name)
+    if len(text) > MAX_OPERATION_NAME:
+        problems.append(f"{where}: operation name must be text of at most {MAX_OPERATION_NAME} characters")
+    return text
 
 
 def _length_m(problems: list[str], where: str, length: Any) -> float | None:
@@ -346,7 +355,7 @@ class Calculator:
 
     def _seam(self, row: int, raw: dict[str, Any], problems: list[str]) -> OpResult | None:
         where = f"Row {row}"
-        name = str(raw.get("name") or f"Operation {row}")
+        name = _operation_name(problems, where, raw.get("name") or f"Operation {row}")
         op = OpResult(row=row, name=name, kind="seam", stitch_class=None, path="", ratio=None, net_m=0.0,
                       positions={p: 0.0 for p in POSITIONS}, items={}, weighed=False)
         start = len(problems)
@@ -587,7 +596,7 @@ class Calculator:
         if event is None:
             problems.append(f"{where}: event type {event_id!r} is not in the event library")
             return None
-        name = str(raw.get("name") or event["name"])
+        name = _operation_name(problems, where, raw.get("name") or event["name"])
         op = OpResult(row=row, name=name, kind="event", stitch_class=None, path="event", ratio=None, net_m=0.0,
                       positions={p: 0.0 for p in POSITIONS}, items={}, weighed=False)
         count_raw = raw.get("count")

@@ -1,7 +1,8 @@
 """Storage: one SQLite file through SQLAlchemy, using nothing SQLite-only, so another database is a connection string.
 
 Settings are versioned: a saved change is a new version, with who and when. Results are add-only: a rerun is a new
-result. Nothing here is ever updated in place except a user's last inputs and an account's role or password.
+result. Nothing here is ever updated in place except a user's last inputs and an account's role or password. Only the
+public demo deletes: a saved result and its last inputs go once they are past its caps (README › Public demo).
 """
 
 import json
@@ -11,7 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, select
+from sqlalchemy import (JSON, Boolean, ColumnElement, DateTime, ForeignKey, Index, Integer, String, Text, cast,
+                        create_engine, delete, func, select, type_coerce)
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
@@ -20,6 +22,8 @@ from app import words
 
 SEED_FILE = Path(__file__).resolve().parent / "seed_settings.json"
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "thread.sqlite"
+# The saved-results list comes in pages of this many, newest first (GET /api/runs?before=<id> for the next page).
+RESULTS_PAGE = 50
 
 
 def now() -> datetime:
@@ -72,6 +76,10 @@ class SavedResult(Base):
     inputs: Mapped[str] = mapped_column(Text)
     one_run_changes: Mapped[str] = mapped_column(Text)
     results: Mapped[str] = mapped_column(Text)
+
+
+# Who saved a result: the list of one demo visitor, and the caps that keep each visitor's newest, read by it.
+BY_WHO = Index("ix_saved_results_created_by", SavedResult.created_by)
 
 
 class LastInputs(Base):
@@ -138,6 +146,8 @@ class Store:
             url = f"sqlite:///{path}"
         self.engine = create_engine(url)
         Base.metadata.create_all(self.engine)
+        # A file made before the index gets it here; create_all adds an index only with its table.
+        BY_WHO.create(self.engine, checkfirst=True)
         self.session = sessionmaker(self.engine, expire_on_commit=False)
         with self.session() as db:
             if db.scalar(select(SettingsVersion.id).limit(1)) is None:
@@ -200,13 +210,28 @@ class Store:
     # ----- results -----
 
     def save_result(self, who: str, version: int, inputs: dict[str, Any], changes: list[dict[str, Any]],
-                    results: dict[str, Any]) -> dict[str, Any]:
+                    results: dict[str, Any], keep_own: int | None = None,
+                    keep_all: int | None = None) -> dict[str, Any]:
+        """Saves a result. With keep_own, only that many of this person's newest stay; with keep_all, only that many
+        newest of everyone's: the oldest go in the same step (the public demo's caps, README › Public demo)."""
         with self.session() as db:
             row = SavedResult(created_at=now(), created_by=who, settings_version=version, inputs=json.dumps(inputs),
                               one_run_changes=json.dumps(changes), results=json.dumps(results))
             db.add(row)
+            db.flush()
+            if keep_own is not None:
+                self._keep_newest(db, keep_own, SavedResult.created_by == who)
+            if keep_all is not None:
+                self._keep_newest(db, keep_all)
             db.commit()
             return self._result(row)
+
+    @staticmethod
+    def _keep_newest(db: Session, keep: int, *where: ColumnElement[bool]) -> None:
+        """Deletes all but the newest `keep` saved results matching `where`: the first one past them marks the cut."""
+        cut = db.scalar(select(SavedResult.id).where(*where).order_by(SavedResult.id.desc()).offset(keep).limit(1))
+        if cut is not None:
+            db.execute(delete(SavedResult).where(*where, SavedResult.id <= cut))
 
     @staticmethod
     def _result(row: SavedResult) -> dict[str, Any]:
@@ -219,16 +244,27 @@ class Store:
             row = db.get(SavedResult, result_id)
             return None if row is None else self._result(row)
 
-    def results(self, created_by: str | None = None) -> list[dict[str, Any]]:
-        """Every saved result, newest first; with created_by, only the ones saved by that name (a demo visitor's)."""
+    def results(self, created_by: str | None = None, before: int | None = None) -> list[dict[str, Any]]:
+        """One page of saved results, newest first: RESULTS_PAGE of them, below the id `before` when given; with
+        created_by, only the ones saved by that name (a demo visitor's). The database hands back the list's columns
+        and each result's order only, never the stored inputs or the rest of the results."""
+        order = self._order_of(SavedResult.results).label("order")
         with self.session() as db:
-            query = select(SavedResult).order_by(SavedResult.id.desc())
+            query = select(SavedResult.id, SavedResult.created_at, SavedResult.created_by,
+                           SavedResult.settings_version, order).order_by(SavedResult.id.desc()).limit(RESULTS_PAGE)
             if created_by is not None:
                 query = query.where(SavedResult.created_by == created_by)
-            rows = db.scalars(query).all()
+            if before is not None:
+                query = query.where(SavedResult.id < before)
             return [{"id": r.id, "created_at": stamp(r.created_at), "created_by": r.created_by,
-                     "settings_version": r.settings_version,
-                     "order": json.loads(r.results)["order"]} for r in rows]
+                     "settings_version": r.settings_version, "order": r.order} for r in db.execute(query)]
+
+    def _order_of(self, column: Any) -> Any:
+        """The stored results' "order" entry, read by the database (SQLAlchemy writes each database's own JSON path;
+        PostgreSQL needs the text cast to JSON first, the others read JSON text as it is)."""
+        if self.engine.dialect.name == "postgresql":
+            return cast(column, JSON)["order"]
+        return type_coerce(column, JSON)["order"]
 
     # ----- last inputs -----
 
@@ -262,6 +298,22 @@ class Store:
                 except IntegrityError:
                     db.rollback()
         raise RuntimeError("the last inputs could not be kept")
+
+    def keep_last_inputs_newest(self, keep: int) -> None:
+        """At most `keep` people's last inputs: past that, the ones that go are those who ran longest ago (their newest
+        saved result is the oldest; one with no saved result left goes first). The public demo's cap."""
+        with self.session() as db:
+            count = db.scalar(select(func.count()).select_from(LastInputs)) or 0
+            if count <= keep:
+                return
+            newest = (select(SavedResult.created_by, func.max(SavedResult.id).label("last"))
+                      .group_by(SavedResult.created_by).subquery())
+            gone = db.scalars(select(LastInputs.username)
+                              .outerjoin(newest, newest.c.created_by == LastInputs.username)
+                              .order_by(func.coalesce(newest.c.last, 0), LastInputs.username)
+                              .limit(count - keep)).all()
+            db.execute(delete(LastInputs).where(LastInputs.username.in_(gone)))
+            db.commit()
 
     def db(self) -> Session:
         return self.session()

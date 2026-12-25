@@ -73,12 +73,12 @@ def test_the_demo_is_solo_with_a_poweruser_visitor_and_says_so(demo_server: tupl
     assert me == {"mode": "solo", "user": "Solo user", "role": "poweruser", "needs_admin": False, "demo": True}
 
 
-def test_the_visitor_cookie_is_http_only_lax_and_secure_behind_https(demo_server: tuple[str, int]) -> None:
-    _, headers, _ = Client(demo_server).call("GET", "/api/me")
-    cookie = headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=lax" in cookie and "secure" not in cookie
-    _, headers, _ = Client(demo_server).call("GET", "/api/me", headers={"X-Forwarded-Proto": "https"})
-    assert "secure" in headers["set-cookie"].lower()
+def test_the_visitor_cookie_is_http_only_lax_and_always_secure(demo_server: tuple[str, int]) -> None:
+    # Secure whether or not the proxy says HTTPS: the demo is reached over HTTPS only (test_limits.py, HSTS).
+    for sent in ({}, {"X-Forwarded-Proto": "https"}):
+        _, headers, _ = Client(demo_server).call("GET", "/api/me", headers=sent)
+        cookie = headers["set-cookie"].lower()
+        assert "httponly" in cookie and "samesite=lax" in cookie and "secure" in cookie
     # A browser that already has an id keeps it: no new cookie is sent.
     client = visitor(demo_server)
     _, headers, _ = client.call("GET", "/api/me")
