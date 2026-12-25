@@ -228,6 +228,7 @@
     "version": "Ajustes",
     "open": "Abrir",
     "openOne": "Abrir el resultado {id}",
+    "older": "Mostrar resultados anteriores",
     "title": "Resultados guardados"
   },
   "settings": {

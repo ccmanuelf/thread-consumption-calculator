@@ -125,6 +125,11 @@ export interface SavedResult {
   math: MathStepView[]
 }
 
+// The saved list comes in pages of this many (backend/app/store.py RESULTS_PAGE; a unit test holds the two equal).
+export const SAVED_PAGE = 50
+
+export interface SavedPage { rows: SavedSummary[], more: boolean }
+
 export interface SavedSummary {
   id: number
   created_at: string
@@ -153,6 +158,11 @@ export class ApiError extends Error {
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return (await exchange<T>(method, path, body)).data
+}
+
+// The answer's data with its headers, for a route that says something in a header (the saved list's X-More-Results).
+async function exchange<T>(method: string, path: string, body?: unknown): Promise<{ data: T, headers: Headers }> {
   // The page's language goes with every request, so a refusal names its problem in that language.
   const lang = { 'Accept-Language': String(i18n.global.locale.value) }
   const response = await fetch(path, {
@@ -176,7 +186,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       : [typeof detail === 'string' ? detail : `The request failed (${response.status})`]
     throw new ApiError(response.status, problems)
   }
-  return data as T
+  return { data: data as T, headers: response.headers }
 }
 
 export const api = {
@@ -196,7 +206,12 @@ export const api = {
     call<SavedResult>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
   run: (inputs: Inputs, oneRunChanges: OneRunChange[], lang: Lang, units: Units) =>
     call<SavedResult>('POST', `/api/runs?${new URLSearchParams({ lang, units })}`, { inputs, one_run_changes: oneRunChanges }),
-  results: () => call<SavedSummary[]>('GET', '/api/runs'),
+  // One page of the saved list, newest first; `before` (the last id shown) asks for the next page, and `more` is the
+  // server's word that one follows (X-More-Results), so a list of exactly one page offers no empty page.
+  results: async (before?: number): Promise<SavedPage> => {
+    const { data, headers } = await exchange<SavedSummary[]>('GET', '/api/runs' + (before === undefined ? '' : `?${new URLSearchParams({ before: String(before) })}`))
+    return { rows: data, more: headers.get('X-More-Results') === '1' }
+  },
   result: (id: number, lang: Lang, units: Units) => call<SavedResult>('GET', `/api/runs/${id}?${new URLSearchParams({ lang, units })}`),
   // The purpose (BOM or capacity planning) is a field of the JSON hand-off file only; the CSV, XLSX and PDF carry
   // every answer.

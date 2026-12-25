@@ -18,6 +18,8 @@ It will open on a sample order. The first open after a quiet spell can take abou
 up. Each browser sees only its own runs, and they are lost when the free host, whose disk is wiped, sleeps, restarts or
 is redeployed. Every page of the app shows the line "Public demo: nothing is kept. Run and export as many times as
 you like.", with a second line under it: "What you type goes to this demo's server; other visitors don't see it."
+The demo keeps up to your last 50 runs; past 60 saves or exports, or 300 live answers while you type, in a minute it
+asks you to wait a minute.
 
 ### What you get
 
@@ -115,7 +117,7 @@ restarts or is redeployed. Off (unset or `0`), the app behaves exactly as above.
 
 - It runs solo whatever `THREAD_MODE` says, and answers the host names listed in `THREAD_ALLOWED_HOSTS`.
 - Each browser is its own anonymous visitor, with no sign-in: a random id in an HttpOnly cookie
-  (`thread_visitor`, SameSite=Lax, Secure on https). A visitor is PowerUser, so every setting and the cost section
+  (`thread_visitor`, SameSite=Lax, always Secure). A visitor is PowerUser, so every setting and the cost section
   show; their saved results, exports and last inputs are theirs alone, and a new visitor opens on the sample.
 - Shared settings are read-only: saving settings or a measured ratio, sign-in and accounts answer 403. Any value can
   still be changed for one run, marked as such in the result.
@@ -123,6 +125,10 @@ restarts or is redeployed. Off (unset or `0`), the app behaves exactly as above.
   line under it: "What you type goes to this demo's server; other visitors don't see it." What a visitor types goes to
   the demo's server, is lost when the demo's free host, whose disk is wiped, sleeps, restarts or is redeployed, and is
   not shown to other visitors.
+- Limits, so one visitor cannot take the demo down: it keeps up to each visitor's last 50 runs and 5,000 in all, with
+  their last inputs, the oldest deleted first; each client (the last `X-Forwarded-For` entry) makes at most 60
+  requests a minute that save or export, and on a budget of its own 300 live previews, then gets 429; at most 2 PDF or
+  XLSX exports are made at once, the rest wait; every answer sends `Strict-Transport-Security: max-age=31536000`.
 
 Build, then start, each from the repository's top, on a host that gives the port in `$PORT` and sits behind an HTTPS
 proxy:
@@ -241,6 +247,8 @@ mientras el servidor gratuito despierta. Cada navegador ve solo sus propios cál
 gratuito, cuyo disco se borra, se duerme, se reinicia o se vuelve a publicar. Cada página de la app muestra la
 línea "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.", con una segunda línea
 debajo: "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
+La demostración guarda hasta sus últimos 50 cálculos; pasados 60 guardados o exportaciones, o 300 respuestas en vivo
+mientras escribe, en un minuto, le pide esperar un minuto.
 
 ### Qué ofrece
 

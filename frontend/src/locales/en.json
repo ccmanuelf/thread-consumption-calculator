@@ -228,6 +228,7 @@
     "version": "Settings",
     "open": "Open",
     "openOne": "Open result {id}",
+    "older": "Show older results",
     "title": "Saved results"
   },
   "settings": {

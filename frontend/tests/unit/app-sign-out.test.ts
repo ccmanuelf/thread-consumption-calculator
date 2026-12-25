@@ -32,7 +32,7 @@ vi.mock('@/api', async (original) => {
           operations: [], items: [], warnings: [], positions_total_m: {}, net_per_garment_m: 0, per_garment_m: 0, settings_differences: [], one_run_changes: [] },
       }) as unknown as SavedResult),
       lastInputs: vi.fn(async () => ({ inputs: null })),
-      results: vi.fn(async () => []),
+      results: vi.fn(async () => ({ rows: [], more: false })),
     },
   }
 })

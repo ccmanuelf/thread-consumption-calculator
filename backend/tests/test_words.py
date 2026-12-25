@@ -300,8 +300,10 @@ def api_problems():
     found = []
     for name in ("main.py", "auth.py"):
         for node in ast.walk(ast.parse((ROOT / "backend" / "app" / name).read_text())):
-            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "HTTPException" and len(node.args) > 1:
-                arg = node.args[1]
+            # An HTTPException's text, or the text of a refusal the server's own guard makes (refused, in main.py).
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) in ("HTTPException", "refused") \
+                    and len(node.args) > 1:
+                arg = node.args[-1]
                 texts = [_sample_text(e) for e in arg.elts] if isinstance(arg, ast.List) else [_sample_text(arg)]
             elif isinstance(node, ast.Return) and node.value is not None:
                 texts = [_sample_text(node.value)]
@@ -315,6 +317,7 @@ def api_problems():
 def test_every_refusal_the_api_writes_reads_in_spanish():
     problems = api_problems()
     assert "The password needs at least 7 characters" in problems and len(problems) >= 14
+    assert {"The request is too large", "Cross-site requests are refused"} <= set(problems)
     # A list refusal, a sentence split over lines and a quoted name are read too.
     assert {"A run takes at most 7 operations", "The last active Admin cannot be removed or demoted",
             "The settings changed since version 7; version 7 is now the latest. Reload them and make your change "

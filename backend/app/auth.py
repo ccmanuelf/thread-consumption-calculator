@@ -11,6 +11,8 @@ import re
 import secrets
 import threading
 import time
+from collections import OrderedDict, deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -144,6 +146,51 @@ class RateLimiter:
     def clear(self, key: str) -> None:
         with self._lock:
             self._failures.pop(key, None)
+
+
+class RequestPacer:
+    """At most `limit` requests per client in any `window` seconds (the public demo's pace). The table keeps only
+    clients seen within the window, at most `max_clients` of them, the longest idle dropped first, so a flood of
+    addresses cannot grow it without bound."""
+
+    def __init__(self, limit: int, window: float = 60, max_clients: int = 10_000,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.limit, self.window, self.max_clients, self._clock = limit, window, max_clients, clock
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()  # least recently seen first
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        with self._lock:
+            moment = self._clock()
+            cutoff = moment - self.window
+            while self._hits:
+                oldest = next(iter(self._hits.values()))
+                if oldest[-1] > cutoff:
+                    break
+                self._hits.popitem(last=False)
+            hits = self._hits.pop(key, deque())
+            while hits and hits[0] <= cutoff:
+                hits.popleft()
+            allowed = len(hits) < self.limit
+            if allowed:
+                hits.append(moment)
+            if hits:
+                self._hits[key] = hits
+            while len(self._hits) > self.max_clients:
+                self._hits.popitem(last=False)
+            return allowed
+
+    def size(self) -> int:
+        with self._lock:
+            return len(self._hits)
+
+
+def client_address(forwarded: list[str], socket_host: str | None) -> str:
+    """Who is asking, for the pace: the last X-Forwarded-For entry, which the hosting proxy appends with the address it
+    saw (the entries before it are whatever the sender wrote), else the socket's address."""
+    entries = [e.strip() for header in forwarded for e in header.split(",")]
+    last = entries[-1] if entries else ""
+    return (last or socket_host or "")[:100]
 
 
 def check_new_password(password: str) -> str | None:
