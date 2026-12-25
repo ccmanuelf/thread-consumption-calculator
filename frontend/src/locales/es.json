@@ -8,7 +8,8 @@
     "footer": "Hecho por Manuel Campos para la industria manufacturera",
     "solo": "Modo solo: usted es Administrador",
     "soloUser": "Usuario del modo solo",
-    "demo": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera."
+    "demo": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.",
+    "demoServer": "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
   },
   "shell": {
     "language": "Idioma de la interfaz",

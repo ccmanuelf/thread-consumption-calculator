@@ -16,7 +16,8 @@ The public demo: https://thread-consumption-calculator.onrender.com
 
 It opens on a sample order. The first open after a quiet spell can take about a minute while the free host wakes up.
 Nothing is kept: each browser sees only its own runs, and they are cleared when the free host sleeps, restarts or is
-redeployed.
+redeployed. Every screen of the demo says so, with a second line under it: "What you type goes to this demo's server;
+other visitors don't see it."
 
 ### What you get
 
@@ -117,8 +118,9 @@ restarts. Off (unset or `0`), the app behaves exactly as above. On:
   show; their saved results, exports and last inputs are theirs alone, and a new visitor opens on the sample.
 - Shared settings are read-only: saving settings or a measured ratio, sign-in and accounts answer 403. Any value can
   still be changed for one run, marked as such in the result.
-- Every screen says "Public demo: nothing is kept. Run and export as many times as you like." What a visitor types
-  goes to the demo's server, is kept only until it sleeps, restarts or is redeployed (on the demo's free host, which
+- Every screen says "Public demo: nothing is kept. Run and export as many times as you like.", with a second line
+  under it: "What you type goes to this demo's server; other visitors don't see it." What a visitor types goes to
+  the demo's server, is kept only until it sleeps, restarts or is redeployed (on the demo's free host, which
   loses its disk then), and is not shown to other visitors.
 
 Build, then start, each from the repository's top, on a host that gives the port in `$PORT` and sits behind an HTTPS
@@ -235,7 +237,8 @@ La demostración pública: https://thread-consumption-calculator.onrender.com
 
 Abre con una orden de muestra. La primera apertura después de un rato sin uso puede tardar cerca de un minuto
 mientras el servidor gratuito despierta. No se guarda nada: cada navegador ve solo sus propios cálculos, y se borran
-cuando el servidor gratuito se duerme, se reinicia o se vuelve a publicar.
+cuando el servidor gratuito se duerme, se reinicia o se vuelve a publicar. Cada pantalla de la demostración lo dice,
+con una segunda línea debajo: "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
 
 ### Qué ofrece
 

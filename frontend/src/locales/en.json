@@ -8,7 +8,8 @@
     "footer": "Made by Manuel Campos for the manufacturing industry",
     "solo": "Solo mode: you are Admin",
     "soloUser": "Solo user",
-    "demo": "Public demo: nothing is kept. Run and export as many times as you like."
+    "demo": "Public demo: nothing is kept. Run and export as many times as you like.",
+    "demoServer": "What you type goes to this demo's server; other visitors don't see it."
   },
   "shell": {
     "language": "Interface language",

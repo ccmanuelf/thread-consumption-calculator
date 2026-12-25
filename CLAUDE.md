@@ -11,8 +11,10 @@ buying. It serves BOM usage and capacity planning at once: every result and ever
 a per-run switch. Every number comes with its math (named formulas, every group in parentheses, with the run's
 numbers; `backend/app/mathview.py`). Every value shows its source, every estimate is flagged, results are saved
 add-only and export as a PDF report and XLSX workbook in the shared report layout (`backend/app/report_kit.py`), CSV
-and a JSON hand-off file. It runs solo (no sign-in, the one person is
-Admin) or in team mode with four roles; only PowerUser and Admin see cone prices and costs. `SPEC.md` holds the
+and a JSON hand-off file. It runs locally by default, solo (no sign-in, the one person is
+Admin) or in team mode with four roles; only PowerUser and Admin see cone prices and costs. A third way, off by
+default: a public demo build (`THREAD_DEMO=1`, README › *Public demo*) runs on a free hosted web service and keeps
+nothing past a sleep or restart. `SPEC.md` holds the
 approved scope, formulas and known answers; `docs/SETTLED.md` holds the settled decisions, read before changing or
 ranking anything. The calculator conventions note v1.3 governs the stack, roles, saved results, exports, the hand-off
 file, units and ports; its public copy is `docs/CONVENTIONS.md`.

@@ -88,6 +88,9 @@ onMounted(load)
     <p v-if="demo" class="shell-wrap pt-3 text-body font-medium" data-testid="demo-line">
       {{ t('app.demo') }}
     </p>
+    <p v-if="demo" class="shell-wrap pt-1 text-body" data-testid="demo-line-2">
+      {{ t('app.demoServer') }}
+    </p>
     <p v-if="failed" role="alert" class="shell-wrap pt-5 text-destructive">
       {{ t('app.loadFailed') }}
     </p>
