@@ -213,6 +213,7 @@ drawstring exit 0.68 (all 50/50).
 | AC20 | 【M】 (Dec 22, the owner's picks) The answer leads with the thread per garment by weight, all thread items together (the BOM figure, pounds or grams), with one line per thread item and the order's weight under it; the answer card shows no cones to buy, which stay in the Thread to buy panel and the per-item table; the operations come before the order quantity; a stitch class reads by its name with its code beside it and the ratio paths in words; density, thickness and the ratio path sit under Fine-tune this seam, folded on every seam until opened, its line counting the values set; a one-run change picks its setting by its plain name (a thread item or event first, then which of its values), with any other setting still reachable by its path; no number changes | e2e `calculator.spec.ts` |
 | AC22 | 【M】 (Dec 23, the owner's approval of the simple first screen and his corrections the same day, S7) The app opens on the quick check for every role, solo mode included: the question "How much thread does this order need?"; the seams, each a row with its stitch class typed as its ISO number (no list to pick from; a class the engine does not work out is marked and named in the engine's own words) and its length with its unit (in, cm, mm, m or yd; inches, or centimeters under the metric switch, to start), and under the row's More its count per garment, stitch density and material thickness, blank for the site's setting with that setting as the hint; Add a seam, and Remove with Undo; and the garments in the order, blank for the site's setting (1), said in the answer. Each seam takes the thread items Calculate gives a new row (the catalog's first two); the sample's seams keep the sample's. No garment, fabric, thread or machine is picked, and nothing about thread on hand, cones or whether the thread is enough shows. The answer leads with the order's thread by weight, all thread items together with each item's waste included, the thread per garment under it, and one line per item when there are several, worded as help. "See how it's figured", folded at first, lists the values the run used (default ones marked: garments, count, density, thickness, where the ratio comes from, each thread item's tex and waste %, the settings version) and the backend's own math steps with this order's numbers, the cones and costs left to Calculate, and opens the same seams in Calculate ("Open the full planner"). The sample order (Calculate's sample: four seams, 10 cm each at 4 st/cm, in the study's thread) loads first with its note, and "Start my own order" and "Bring the sample back" swap it. A Reader sees a note and a way to Saved results, never a form. In team mode, signing out brings the quick check back to the sample, so the next person never meets the last one's order. The quick check sends the request Calculate sends for the same seams and garments, to the same route, so its answer equals Calculate's: the order's weight is Calculate's answer's second line and the thread per garment its big number, both read from one calculation (`frontend/src/lib/units.ts`); no figure changes. It works at 360 px with no sideways scroll, every tap target at least 44 px and no text under 14 px, in English and Spanish | `frontend/tests/unit/simple.test.ts` (240 generated orders), `quick-screen.test.ts` (with the same seams typed into Calculate's own rows), `app-sign-out.test.ts`, `guide.test.ts`, `backend/tests/test_user_guide.py`, e2e `quick.spec.ts` |
 | AC21 | 【M】 (Dec 22, the owner's picks) The app shows its own logo, a thread spool beside a needle on a berry tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon), one of a family of four, one per calculator: beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend at `/logo.svg`; no number changes | e2e `shell.spec.ts` |
+| AC23 | 【M】 (Dec 23, the owner's public-demo decisions) With `THREAD_DEMO=1` the app runs solo whatever `THREAD_MODE` says and answers the names in `THREAD_ALLOWED_HOSTS`; each browser is its own anonymous visitor (a random id in an HttpOnly, SameSite=Lax cookie, Secure on https) with the PowerUser role; its saved results, their exports and its last inputs are its own, and another visitor's result answers 404; saving settings or a measured ratio, sign-in and accounts answer 403 in the page's language; one-run changes work and stay marked; the page shows "Public demo: nothing is kept. Run and export as many times as you like." ("Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera." when the page is in Spanish) on every screen; the tabs are Quick check, Calculate, Saved results, Settings and Guide (no Accounts); the who-you-are label ("Solo mode: you are Admin") is hidden; a saved result's By, on screen and in the exports, reads "Solo user" ("Usuario del modo solo"), so the visitor id is not shown on screen or in an export (checked in the list, the result, and the CSV, XLSX, PDF and JSON exports); Settings hides its saves and reads "Settings version N. In the public demo these values are shared and stay as they are; change any of them for your own run only, under Calculate."; no figure changes; with the switch off the app is unchanged | `backend/tests/test_demo.py`, `frontend/tests/unit/demo.test.ts`, e2e `demo.spec.ts` |
 
 ## Known-answer checks
 
@@ -264,9 +265,15 @@ repository (*Stack and deployment*).
 
 ## Where data goes
 
-Nothing leaves the machine, as far as the app's code paths and its dependencies show: the backend listens on
-127.0.0.1, keeps settings and results in one local SQLite file (`backend/data/`, or the file `THREAD_DB` names), and
-makes no outgoing call. Exports are files the user downloads.
+Nothing leaves the machine, as far as the app's code paths and its dependencies show: the backend listens on 127.0.0.1
+(the public demo's start command binds 0.0.0.0 behind the host's HTTPS proxy, README › *Public demo*), keeps settings
+and results in one local SQLite file (`backend/data/`, or the file `THREAD_DB` names), and makes no outgoing call.
+Exports are files the user downloads.
+
+On the public demo (`THREAD_DEMO=1`, README › *Public demo*, scope approved by the owner on 2026-12-23), what a
+visitor types goes to the demo's server, is kept only until that server sleeps, restarts or is redeployed (on the
+demo's free host, which loses its disk then), and is not shown to other visitors: each browser is its own anonymous
+visitor (a random id in an HttpOnly cookie), and the shared settings are read-only.
 
 ## Out of scope
 
@@ -291,6 +298,8 @@ Web interface: follows the visual standard; started from the web starter.
 
 - Local kind: a FastAPI backend and one SQLite file through SQLAlchemy, with no SQLite-only features.
 - Two ways to run: solo (no sign-in; the one person is Admin) and team (sign-in; Creator, Reader, PowerUser, Admin).
+  A third, on a hosted platform: the public demo (`THREAD_DEMO=1`, AC23, README › *Public demo*), solo with each
+  browser its own anonymous PowerUser.
 - Ports: backend 8711, page 5711.
 - Units: yards, inches and pounds by default, with a metric switch (meters, mm and grams).
 - Defaults ship as `backend/app/seed_settings.json`: published figures and placeholders (example thread items with a
@@ -324,6 +333,11 @@ shown "Everywhere", and approved this drawing and its color ("the other three ar
 calculator's pick) (AC21). On 2026-12-23 the owner approved the simple first screen, the quick check, for every role,
 and the same day corrected its inputs to the seams and the garments (S7, AC22, *The quick check, its approval*); no
 formula or known answer changed.
+On 2026-12-23 the owner decided the public demo (AC23): four demo services with nothing kept, a visitor's settings
+changes for their own run only, the demo line in his words, and visitors as PowerUser; no formula or known answer
+changed. The agent's own choices, open to his word: the usted form of the Spanish line (he gave the Spanish as an
+example), the visitor cookie lasting a browser session, its name `thread_visitor`, the Settings line and the 403
+wordings.
 
 ## Sources
 

@@ -16,7 +16,10 @@ from app.store import Store
 
 # No test touches the real database: anything that opens the default store gets a throwaway file instead.
 os.environ["THREAD_DB"] = str(Path(tempfile.mkdtemp(prefix="thread-tests-")) / "default.sqlite")
+# Nor does a mode or the public demo exported in the shell: each server below names its own mode, with the demo off
+# unless the test asks for it.
 os.environ.pop("THREAD_MODE", None)
+os.environ.pop("THREAD_DEMO", None)
 
 
 @pytest.fixture(scope="module")

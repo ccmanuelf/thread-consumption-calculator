@@ -106,7 +106,7 @@ def host_name(host: str) -> str:
 
 
 def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
-               run_mode: str | None = None) -> FastAPI:
+               run_mode: str | None = None, demo: bool | None = None) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing in the page calls them (no orphans).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     store = store or Store()
@@ -114,6 +114,11 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     address_limiter = auth.RateLimiter(auth.MAX_ADDRESS_FAILURES)
     hosts = auth.allowed_hosts()
     run_mode = run_mode or auth.mode()
+    # The public demo (THREAD_DEMO=1, README › Public demo): solo whatever the stored mode, every browser its own
+    # anonymous PowerUser, and the shared settings read-only.
+    demo = auth.demo() if demo is None else demo
+    if demo:
+        run_mode = "solo"
     scripts = "".join(f" {h}" for h in inline_script_hashes(frontend_dist))
     headers = {**SECURITY_HEADERS,
                "Content-Security-Policy": SECURITY_HEADERS["Content-Security-Policy"].format(scripts=scripts)}
@@ -155,7 +160,16 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
                 return JSONResponse({"detail": "Cross-site requests are refused"}, status_code=403)
+        visitor = request.cookies.get(auth.VISITOR_COOKIE) if demo else None
+        fresh = demo and not auth.is_visitor(visitor)
+        if fresh:
+            visitor = auth.new_visitor()
+        request.state.visitor = visitor
         response = await call_next(request)
+        if fresh:
+            # HttpOnly, so the page's code never reads it; Secure behind the HTTPS proxy (X-Forwarded-Proto).
+            response.set_cookie(auth.VISITOR_COOKIE, str(visitor), httponly=True, samesite="lax",
+                                secure=request.url.scheme == "https", path="/")
         for name, value in headers.items():
             response.headers.setdefault(name, value)
         if request.url.path.startswith("/api/"):
@@ -163,6 +177,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return response
 
     def who(request: Request) -> auth.Who:
+        if demo:
+            return auth.Who(auth.SOLO_USER, auth.VISITOR_ROLE, owner=auth.visitor_owner(request.state.visitor))
         if run_mode == "solo":
             return auth.Who(auth.SOLO_USER, "admin")
         found = auth.who_from_token(store, request.cookies.get(auth.COOKIE))
@@ -176,6 +192,23 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                 raise HTTPException(403, f"This needs the {role} role or above")
             return user
         return check
+
+    def shared_kept() -> None:
+        """The public demo's shared rows stay as shipped: a visitor changes a value for one run only."""
+        if demo:
+            raise HTTPException(403, "The public demo keeps the shared settings as they are; change a value for one "
+                                     "run only")
+
+    def no_accounts() -> None:
+        if demo:
+            raise HTTPException(403, "The public demo has no sign-in and no accounts")
+
+    def shown(saved: dict[str, Any]) -> dict[str, Any]:
+        """In the demo a result reads as the solo user's, so the visitor id it is stored under is not shown on screen or
+        in an export (test_demo.py checks the list, the result, and the CSV, XLSX, PDF and JSON exports)."""
+        if demo:
+            saved["created_by"] = auth.SOLO_USER
+        return saved
 
     def for_viewer(saved: dict[str, Any], user: auth.Who, lang: str = "en", units: str = "us") -> dict[str, Any]:
         """A result as this person may see it, with the math behind every number in their language and units."""
@@ -230,6 +263,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     @app.get("/api/me")
     def me(request: Request) -> dict[str, Any]:
+        if demo:
+            return {"mode": "solo", "user": auth.SOLO_USER, "role": auth.VISITOR_ROLE, "needs_admin": False,
+                    "demo": True}
         if run_mode == "solo":
             return {"mode": "solo", "user": auth.SOLO_USER, "role": "admin", "needs_admin": False}
         found = auth.who_from_token(store, request.cookies.get(auth.COOKIE))
@@ -237,7 +273,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                 "needs_admin": auth.count_admins(store) == 0}
 
     @app.post("/api/session")
-    def sign_in(body: SignIn, request: Request, response: Response) -> dict[str, Any]:
+    def sign_in(*, _demo: None = Depends(no_accounts),
+                body: SignIn, request: Request, response: Response) -> dict[str, Any]:
         if run_mode == "solo":
             raise HTTPException(404, "Sign-in is only used in team mode")
         address = request.client.host if request.client else ""
@@ -256,7 +293,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return {"user": user.username, "role": user.role}
 
     @app.delete("/api/session")
-    def sign_out(request: Request, response: Response) -> dict[str, str]:
+    def sign_out(*, _demo: None = Depends(no_accounts), request: Request, response: Response) -> dict[str, str]:
         auth.sign_out(store, request.cookies.get(auth.COOKIE))
         response.delete_cookie(auth.COOKIE, path="/")
         return {"status": "signed out"}
@@ -281,12 +318,13 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         notes = {str(m.get("id")): {lang: words.note_text(m.get("note", ""), lang, m.get("note_code"))
                                     for lang in ("en", "es")}
                  for m in body.get("measured_library", []) if isinstance(m, dict)}
-        return {"version": version, "editable": user.at_least("poweruser"),
+        return {"version": version, "editable": user.at_least("poweruser") and not demo,
                 "settings": body if user.sees_costs else strip_setting_costs(body),
                 "history": history, "measured_notes": notes}
 
     @app.put("/api/settings")
-    def put_settings(request: SettingsRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
+    def put_settings(*, _demo: None = Depends(shared_kept),
+                     request: SettingsRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
         problems = check_settings(request.settings)
         if problems:
             raise HTTPException(422, problems)
@@ -295,7 +333,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return {"version": version}
 
     @app.post("/api/measured")
-    def approve_measured(body: MeasuredRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
+    def approve_measured(*, _demo: None = Depends(shared_kept),
+                         body: MeasuredRequest, user: auth.Who = Depends(needs("poweruser"))) -> dict[str, Any]:
         base, settings = store.latest_settings()
         shares = {p: body.shares.get(p, 0) for p in ("needle", "looper", "cover")}
         # The name is the one the saved result stores for its row ("Operation 3", or what the person typed), not the
@@ -349,36 +388,37 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     def run(body: RunRequest, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
             user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
         version, results = calculated(body, user)
-        store.keep_last_inputs(user.username, body.inputs)
-        saved = store.save_result(user.username, version, body.inputs, body.one_run_changes, results)
-        return for_viewer(saved, user, lang, units)
+        store.keep_last_inputs(user.key, body.inputs)
+        saved = store.save_result(user.key, version, body.inputs, body.one_run_changes, results)
+        return for_viewer(shown(saved), user, lang, units)
 
     @app.get("/api/runs")
     def list_runs(user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
-        return store.results()
+        # In the demo each visitor lists only their own results.
+        return [shown(r) for r in store.results(user.key if demo else None)]
 
-    def find(result_id: int) -> dict[str, Any]:
+    def find(result_id: int, user: auth.Who) -> dict[str, Any]:
         saved = store.result(result_id)
-        if saved is None:
+        if saved is None or (demo and saved["created_by"] != user.key):
             raise HTTPException(404, "No saved result with that number")
         # Display only: the stored list is not changed; what reads is what someone changed (made_differences).
         if saved["results"].get("settings_differences"):
             saved["results"]["settings_differences"] = made_differences(
                 saved["results"]["settings_differences"], store.first_settings(),
                 store.settings_version(saved["settings_version"]), saved["one_run_changes"])
-        return saved
+        return shown(saved)
 
     @app.get("/api/runs/{result_id}")
     def get_run(result_id: int, lang: Literal["en", "es"] = "en", units: Literal["us", "metric"] = "us",
                 user: auth.Who = Depends(who)) -> dict[str, Any]:
-        return for_viewer(find(result_id), user, lang, units)
+        return for_viewer(find(result_id, user), user, lang, units)
 
     @app.get("/api/runs/{result_id}/export")
     def export(result_id: int, format: Literal["csv", "xlsx", "pdf", "json"],
                purpose: Literal["bom", "crp"] = "bom", units: Literal["us", "metric"] = "us",
                lang: Literal["en", "es"] = "en", tz: str | None = Query(None, max_length=64),
                user: auth.Who = Depends(who)) -> Response:
-        saved = find(result_id)
+        saved = find(result_id, user)
         costs = user.sees_costs
         if format != "json":  # who saved it, as the page names them (the hand-off file is English by design)
             saved["created_by"] = words.person(saved["created_by"], lang, run_mode == "solo")
@@ -396,7 +436,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
 
     @app.get("/api/last-inputs")
     def last_inputs(user: auth.Who = Depends(who)) -> dict[str, Any]:
-        return {"inputs": store.last_inputs(user.username)}
+        return {"inputs": store.last_inputs(user.key)}
 
     # ----- accounts (team mode) -----
 
@@ -405,12 +445,14 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             raise HTTPException(404, "Accounts are only used in team mode")
 
     @app.get("/api/users")
-    def users(user: auth.Who = Depends(needs("admin"))) -> list[dict[str, object]]:
+    def users(*, _demo: None = Depends(no_accounts),
+              user: auth.Who = Depends(needs("admin"))) -> list[dict[str, object]]:
         team_only()
         return auth.list_users(store)
 
     @app.post("/api/users")
-    def add_user(body: NewUser, user: auth.Who = Depends(needs("admin"))) -> dict[str, str]:
+    def add_user(*, _demo: None = Depends(no_accounts),
+                 body: NewUser, user: auth.Who = Depends(needs("admin"))) -> dict[str, str]:
         team_only()
         problem = auth.create_user(store, body.username, body.password, body.role)
         if problem:
@@ -418,7 +460,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return {"status": "created"}
 
     @app.patch("/api/users/{user_id}")
-    def change_user(user_id: int, body: UserChange, user: auth.Who = Depends(needs("admin"))) -> dict[str, str]:
+    def change_user(*, _demo: None = Depends(no_accounts),
+                    user_id: int, body: UserChange, user: auth.Who = Depends(needs("admin"))) -> dict[str, str]:
         team_only()
         with store.db() as db:
             target = db.get(User, user_id)

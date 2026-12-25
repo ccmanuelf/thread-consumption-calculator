@@ -8,7 +8,8 @@ import viteConfig from '../../vite.config'
 const ports = readPorts()
 
 it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, started the way the README starts it', () => {
-  const { url, command, reuseExistingServer } = playwrightConfig.webServer as { url: string, command: string, reuseExistingServer: boolean }
+  type Server = { url: string, command: string, reuseExistingServer: boolean, env: Record<string, string> }
+  const [{ url, command, reuseExistingServer, env }, demo] = playwrightConfig.webServer as Server[]
   const addresses = {
     proxy: new URL(viteConfig.server?.proxy?.['/api'] as string),
     waitedOn: new URL(url),
@@ -20,6 +21,15 @@ it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, start
   expect(reuseExistingServer).toBe(false)
   for (const [name, address] of Object.entries(addresses))
     expect(`${address.hostname}:${address.port}`, name).toBe(`127.0.0.1:${ports.backend}`)
+  // The demo is off for every spec but demo.spec.ts, whatever the shell exports.
+  expect(env.THREAD_DEMO).toBe('0')
+
+  // The public demo's backend (demo.spec.ts): the same build, the next port up, the demo on, a database of its own.
+  expect(demo!.command).toBe('npm run backend')
+  expect(demo!.reuseExistingServer).toBe(false)
+  expect(new URL(demo!.url).port).toBe(String(ports.backend + 1))
+  expect(demo!.env).toMatchObject({ THREAD_DEMO: '1', BACKEND_PORT: String(ports.backend + 1) })
+  expect(demo!.env.THREAD_DB).not.toBe(env.THREAD_DB)
 })
 
 it('npm run dev serves the page on FRONTEND_PORT, and stops rather than move to another port', () => {

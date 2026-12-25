@@ -9,7 +9,8 @@ export type Lang = 'en' | 'es'
 export type Purpose = 'bom' | 'crp'
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf' | 'json'
 
-export interface Me { mode: 'solo' | 'team', user: string | null, role: Role | null, needs_admin: boolean }
+// demo: the public demo (THREAD_DEMO=1, README › Public demo); the backend sends it only there.
+export interface Me { mode: 'solo' | 'team', user: string | null, role: Role | null, needs_admin: boolean, demo?: boolean }
 
 export interface Measure { value: number | null, unit: string }
 

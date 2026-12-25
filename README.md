@@ -75,7 +75,35 @@ Settings, the thread catalog, the event library and every saved result are in on
 `backend/data/thread.sqlite`, made on first run and never committed. Set `THREAD_DB` to a file path to use another
 one. On first run the settings load from `backend/app/seed_settings.json`, which holds published figures and three
 example thread items with a flat placeholder price: replace them with your own in the Settings tab. As far as the app's code shows,
-nothing leaves the machine: the backend listens on 127.0.0.1 and makes no outgoing call.
+nothing leaves the machine: the backend listens on 127.0.0.1 and makes no outgoing call. The public demo's start command
+(*Public demo*, below) binds 0.0.0.0 instead, behind the host's HTTPS proxy.
+
+## Public demo
+
+`THREAD_DEMO=1` turns the app into a public demo, as on a free web host whose disk is wiped when it sleeps or
+restarts. Off (unset or `0`), the app behaves exactly as above. On:
+
+- It runs solo whatever `THREAD_MODE` says, and answers the host names listed in `THREAD_ALLOWED_HOSTS`.
+- Each browser is its own anonymous visitor, with no sign-in: a random id in an HttpOnly cookie
+  (`thread_visitor`, SameSite=Lax, Secure on https). A visitor is PowerUser, so every setting and the cost section
+  show; their saved results, exports and last inputs are theirs alone, and a new visitor opens on the sample.
+- Shared settings are read-only: saving settings or a measured ratio, sign-in and accounts answer 403. Any value can
+  still be changed for one run, marked as such in the result.
+- Every screen says "Public demo: nothing is kept. Run and export as many times as you like." What a visitor types
+  goes to the demo's server, is kept only until it sleeps, restarts or is redeployed (on the demo's free host, which
+  loses its disk then), and is not shown to other visitors.
+
+Build, then start, each from the repository's top, on a host that gives the port in `$PORT` and sits behind an HTTPS
+proxy:
+
+```sh
+cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt
+cd backend && python -m uvicorn --factory app.main:create_app --host 0.0.0.0 --port $PORT --forwarded-allow-ips '*'
+```
+
+Environment: `THREAD_DEMO=1`, `THREAD_ALLOWED_HOSTS=<the demo's host name>`, `PYTHON_VERSION=3.13.17` and a
+`NODE_VERSION` that `frontend/package.json` allows. `THREAD_DB` may name the database file; by default it is
+`backend/data/thread.sqlite`.
 
 ## Ports
 
