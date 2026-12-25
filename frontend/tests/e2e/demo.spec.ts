@@ -6,6 +6,7 @@ import { demoBackend } from './demo-server'
 // the engine and the SQLite file. Each browser context is its own visitor, with its own cookie.
 
 const line = 'Public demo: nothing is kept. Run and export as many times as you like.'
+const second = 'What you type goes to this demo\'s server; other visitors don\'t see it.'
 
 async function visitor(browser: Browser) {
   const context = await browser.newContext({ baseURL: demoBackend, viewport: { width: 1280, height: 800 } })
@@ -15,12 +16,13 @@ async function visitor(browser: Browser) {
   return { context, page }
 }
 
-test('two visitors: one saves a run, the other never sees it; the demo line shows, with no Accounts and no settings save', async ({ browser }) => {
+test('two visitors: one saves a run, the other never sees it; the demo line and its second line show, with no Accounts and no settings save', async ({ browser }) => {
   const a = await visitor(browser)
   const b = await visitor(browser)
 
   for (const { page } of [a, b]) {
     await expect(page.getByTestId('demo-line')).toHaveText(line)
+    await expect(page.getByTestId('demo-line-2')).toHaveText(second)
     await expect(page.getByRole('tab', { name: 'Accounts', exact: true })).toHaveCount(0)
     await expect(page.getByTestId('who')).toHaveCount(0)
   }
@@ -28,6 +30,7 @@ test('two visitors: one saves a run, the other never sees it; the demo line show
   // A runs the sample on Calculate (a new visitor opens on it) and saves it.
   await a.page.getByRole('tab', { name: 'Calculate', exact: true }).click()
   await expect(a.page.getByTestId('demo-line')).toHaveText(line)
+  await expect(a.page.getByTestId('demo-line-2')).toHaveText(second)
   await expect(a.page.getByTestId('start-own')).toBeVisible()
   await a.page.getByTestId('save').click()
   await expect(a.page.getByTestId('save')).toHaveText('Saved')
@@ -53,6 +56,7 @@ test('two visitors: one saves a run, the other never sees it; the demo line show
   await expect(a.page.getByTestId('settings')).toContainText('In the public demo these values are shared and stay as they are')
   await expect(a.page.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
   await expect(a.page.getByTestId('demo-line')).toHaveText(line)
+  await expect(a.page.getByTestId('demo-line-2')).toHaveText(second)
 
   await a.context.close()
   await b.context.close()
