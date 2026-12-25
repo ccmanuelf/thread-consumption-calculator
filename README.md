@@ -12,14 +12,16 @@ It is generic: any sewing shop can set it up for its own work.
 
 ### Try it online
 
-The public demo will be at https://thread-consumption-calculator.onrender.com once it is online.
+The public demo is live at https://thread-consumption-calculator.onrender.com.
 
-It will open on a sample order. The first open after a quiet spell can take about a minute while the free host wakes
+It opens on a sample order. The first open after a quiet spell can take about a minute while the free host wakes
 up. Each browser sees only its own runs, and they are lost when the free host, whose disk is wiped, sleeps, restarts or
 is redeployed. Every page of the app shows the line "Public demo: nothing is kept. Run and export as many times as
 you like.", with a second line under it: "What you type goes to this demo's server; other visitors don't see it."
 The demo keeps up to your last 50 runs; past 60 saves or exports, or 300 live answers while you type, in a minute it
 asks you to wait a minute.
+
+![The "Quick check" screen of the public demo, with its sample order](docs/screenshots/demo-quick-check-en.png)
 
 ### What you get
 
@@ -240,15 +242,17 @@ comprar y, donde se permite, el costo. Es genérica: cualquier taller de costura
 
 ### Pruébela en línea
 
-La demostración pública estará en https://thread-consumption-calculator.onrender.com cuando esté en línea.
+La demostración pública está en línea en https://thread-consumption-calculator.onrender.com.
 
-Abrirá con una orden de muestra. La primera apertura después de un rato sin uso puede tardar cerca de un minuto
+Abre con una orden de muestra. La primera apertura después de un rato sin uso puede tardar cerca de un minuto
 mientras el servidor gratuito despierta. Cada navegador ve solo sus propios cálculos, y se pierden cuando el servidor
 gratuito, cuyo disco se borra, se duerme, se reinicia o se vuelve a publicar. Cada página de la app muestra la
 línea "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.", con una segunda línea
 debajo: "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
 La demostración guarda hasta sus últimos 50 cálculos; pasados 60 guardados o exportaciones, o 300 respuestas en vivo
 mientras escribe, en un minuto, le pide esperar un minuto.
+
+![La pantalla "Revisión rápida" de la demostración pública, con su orden de muestra](docs/screenshots/demo-quick-check-es.png)
 
 ### Qué ofrece
 
