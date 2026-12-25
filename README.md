@@ -12,19 +12,20 @@ It is generic: any sewing shop can set it up for its own work.
 
 ### Try it online
 
-The public demo: https://thread-consumption-calculator.onrender.com
+The public demo will be at https://thread-consumption-calculator.onrender.com once it is online.
 
-It opens on a sample order. The first open after a quiet spell can take about a minute while the free host wakes up.
-Nothing is kept: each browser sees only its own runs, and they are cleared when the free host sleeps, restarts or is
-redeployed. Every screen of the demo says so, with a second line under it: "What you type goes to this demo's server;
-other visitors don't see it."
+It will open on a sample order. The first open after a quiet spell can take about a minute while the free host wakes
+up. Each browser sees only its own runs, and they are lost when the free host, whose disk is wiped, sleeps, restarts or
+is redeployed. Every page of the app shows the line "Public demo: nothing is kept. Run and export as many times as
+you like.", with a second line under it: "What you type goes to this demo's server; other visitors don't see it."
 
 ### What you get
 
 - **A quick first screen:** one question, one answer, the order's thread by weight with the thread per garment under it.
 - **The full planner, one tap away:** Calculate adds events (buttons, bartacks), measured ratios, cones, saved results.
 - **Exports:** a PDF report, an XLSX workbook with live formulas, CSV, and a JSON hand-off file for other apps.
-- **English and Spanish:** screens, results, the in-app User Guide and exports; yards and pounds, or meters and grams.
+- **English and Spanish:** screens, results, the in-app Step-by-step guide (the Guide tab) and exports; yards and
+  pounds, or meters and grams.
 - **Solo or team:** solo needs no sign-in; team mode has four roles, and only PowerUser and Admin see prices and costs.
 
 ### How it works
@@ -33,8 +34,8 @@ other visitors don't see it."
 - **Every value shows its source** (default, entered, published data, measured, mapped, derived or estimated), and
   estimates are flagged.
 - **Built on published methods** (stitch geometry and the thread makers' consumption tables), with results checked
-  against published studies and long shop-floor experience. The in-app User Guide explains the method, with worked
-  examples that run as tests; [SPEC.md](SPEC.md) holds the formulas and defaults.
+  against published studies; defaults come from long shop-floor experience. The in-app Step-by-step guide explains
+  the method, with worked examples that run as tests; [SPEC.md](SPEC.md) holds the formulas and defaults.
 - **Defaults are a starting point**, not "the right" values: each shop tunes them in Settings.
 - **Fair, directionally correct estimates**, not measurements: real use depends on thread type, tension, machine and
   operator.
@@ -109,8 +110,8 @@ demo's start command (*Public demo*, below) binds 0.0.0.0 instead, behind the ho
 
 #### Public demo
 
-`THREAD_DEMO=1` turns the app into a public demo, as on a free web host whose disk is wiped when it sleeps or
-restarts. Off (unset or `0`), the app behaves exactly as above. On:
+`THREAD_DEMO=1` turns the app into a public demo, as on a free web host whose disk is wiped when it sleeps,
+restarts or is redeployed. Off (unset or `0`), the app behaves exactly as above. On:
 
 - It runs solo whatever `THREAD_MODE` says, and answers the host names listed in `THREAD_ALLOWED_HOSTS`.
 - Each browser is its own anonymous visitor, with no sign-in: a random id in an HttpOnly cookie
@@ -118,10 +119,10 @@ restarts. Off (unset or `0`), the app behaves exactly as above. On:
   show; their saved results, exports and last inputs are theirs alone, and a new visitor opens on the sample.
 - Shared settings are read-only: saving settings or a measured ratio, sign-in and accounts answer 403. Any value can
   still be changed for one run, marked as such in the result.
-- Every screen says "Public demo: nothing is kept. Run and export as many times as you like.", with a second line
-  under it: "What you type goes to this demo's server; other visitors don't see it." What a visitor types goes to
-  the demo's server, is kept only until it sleeps, restarts or is redeployed (on the demo's free host, which
-  loses its disk then), and is not shown to other visitors.
+- Every page of the app says "Public demo: nothing is kept. Run and export as many times as you like.", with a second
+  line under it: "What you type goes to this demo's server; other visitors don't see it." What a visitor types goes to
+  the demo's server, is lost when the demo's free host, whose disk is wiped, sleeps, restarts or is redeployed, and is
+  not shown to other visitors.
 
 Build, then start, each from the repository's top, on a host that gives the port in `$PORT` and sits behind an HTTPS
 proxy:
@@ -153,9 +154,9 @@ npm test
 npm run test:e2e
 ```
 
-The backend tests include every known answer in SPEC.md and the User Guide's worked examples, read from the guide's
-own text. `npm run test:e2e` builds the page, starts the real backend with an empty database of its own and drives the
-page in a browser; it needs the backend's port free, so stop your own backend first.
+The backend tests include every known answer in SPEC.md and the Step-by-step guide's worked examples, read from the
+guide's own text. `npm run test:e2e` builds the page, starts the real backend with an empty database of its own and
+drives the page in a browser; it needs the backend's port free, so stop your own backend first.
 
 #### The pre-push scan
 
@@ -192,8 +193,8 @@ can read it later; this app calls no other app while it runs. Its fields:
   switch), `pounds` (or `grams`), `waste_percent` and `source`.
 - `flags`: the result's warnings, by row.
 
-An example: [examples/handoff-example-order-1.json](examples/handoff-example-order-1.json), the User Guide's first
-example as a BOM export.
+An example: [examples/handoff-example-order-1.json](examples/handoff-example-order-1.json), the Step-by-step guide's
+first example as a BOM export.
 
 #### Adding or changing a dependency
 
@@ -233,12 +234,13 @@ comprar y, donde se permite, el costo. Es genérica: cualquier taller de costura
 
 ### Pruébela en línea
 
-La demostración pública: https://thread-consumption-calculator.onrender.com
+La demostración pública estará en https://thread-consumption-calculator.onrender.com cuando esté en línea.
 
-Abre con una orden de muestra. La primera apertura después de un rato sin uso puede tardar cerca de un minuto
-mientras el servidor gratuito despierta. No se guarda nada: cada navegador ve solo sus propios cálculos, y se borran
-cuando el servidor gratuito se duerme, se reinicia o se vuelve a publicar. Cada pantalla de la demostración lo dice,
-con una segunda línea debajo: "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
+Abrirá con una orden de muestra. La primera apertura después de un rato sin uso puede tardar cerca de un minuto
+mientras el servidor gratuito despierta. Cada navegador ve solo sus propios cálculos, y se pierden cuando el servidor
+gratuito, cuyo disco se borra, se duerme, se reinicia o se vuelve a publicar. Cada página de la app muestra la
+línea "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.", con una segunda línea
+debajo: "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
 
 ### Qué ofrece
 
@@ -246,7 +248,8 @@ con una segunda línea debajo: "Lo que escriba se envía al servidor de esta dem
 - **El cálculo completo, a un toque:** Calcular suma eventos (botones, presillas), razones medidas, conos, resultados
   guardados.
 - **Exportaciones:** un reporte PDF, un libro XLSX con fórmulas vivas, CSV y un archivo JSON de entrega para otras apps.
-- **Inglés y español:** pantallas, resultados, la Guía de uso y exportaciones; yardas y libras, o metros y gramos.
+- **Inglés y español:** pantallas, resultados, la Guía paso a paso (pestaña Guía) y exportaciones; yardas y libras, o
+  metros y gramos.
 - **Solo o en equipo:** el modo solo no pide inicio de sesión; el modo equipo tiene cuatro roles, y en él solo el
   Usuario avanzado y el Administrador ven precios y costos.
 
@@ -257,9 +260,9 @@ con una segunda línea debajo: "Lo que escriba se envía al servidor de esta dem
 - **Cada valor muestra su fuente** (por defecto, ingresado, datos publicados, medido, asignado, derivado o estimado), y
   las estimaciones quedan marcadas.
 - **Se basa en métodos publicados** (la geometría de la puntada y las tablas de consumo de los fabricantes de hilo),
-  y sus resultados se comparan con estudios publicados y con larga experiencia en el piso de producción. La Guía de
-  uso dentro de la app explica el método, con ejemplos resueltos que corren como pruebas; [SPEC.md](SPEC.md) tiene
-  las fórmulas y los valores por defecto (en inglés).
+  y sus resultados se comparan con estudios publicados; los valores por defecto vienen de larga experiencia en el
+  piso de producción. La Guía paso a paso dentro de la app explica el método, con ejemplos resueltos que corren como
+  pruebas; [SPEC.md](SPEC.md) tiene las fórmulas y los valores por defecto (en inglés).
 - **Los valores por defecto son un punto de partida**, no "los correctos": cada taller los ajusta en Ajustes.
 - **Estimaciones razonables y en la dirección correcta**, no mediciones: el consumo real depende del tipo de hilo, la
   tensión, la máquina y el operador.

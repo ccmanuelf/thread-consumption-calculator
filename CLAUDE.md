@@ -13,8 +13,8 @@ numbers; `backend/app/mathview.py`). Every value shows its source, every estimat
 add-only and export as a PDF report and XLSX workbook in the shared report layout (`backend/app/report_kit.py`), CSV
 and a JSON hand-off file. It runs locally by default, solo (no sign-in, the one person is
 Admin) or in team mode with four roles; only PowerUser and Admin see cone prices and costs. A third way, off by
-default: a public demo build (`THREAD_DEMO=1`, README › *Public demo*) runs on a free hosted web service and keeps
-nothing past a sleep or restart. `SPEC.md` holds the
+default: a public demo build (`THREAD_DEMO=1`, README › *Public demo*) runs on a free hosted web service whose disk is
+wiped, so its runs are lost at a sleep, restart or redeploy. `SPEC.md` holds the
 approved scope, formulas and known answers; `docs/SETTLED.md` holds the settled decisions, read before changing or
 ranking anything. The calculator conventions note v1.3 governs the stack, roles, saved results, exports, the hand-off
 file, units and ports; its public copy is `docs/CONVENTIONS.md`.
