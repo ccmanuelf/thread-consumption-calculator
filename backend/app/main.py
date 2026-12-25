@@ -30,10 +30,12 @@ MAX_BODY_BYTES = 256_000
 MAX_OPERATIONS = 200
 # The public demo's limits (README › Public demo), so one visitor cannot fill its disk, memory or CPU: each visitor
 # keeps their newest runs and everyone together at most a total, oldest out; each client makes at most so many
-# requests a minute that calculate, save or export; and at most so many PDF or XLSX exports run at once, the rest wait.
+# requests a minute that save or export, and, on a budget of its own, so many live previews (one answers each pause in
+# typing); and at most so many PDF or XLSX exports run at once, the rest wait.
 DEMO_KEEP_PER_VISITOR = 50
 DEMO_KEEP_TOTAL = 5000
 DEMO_REQUESTS_PER_MINUTE = 60
+DEMO_PREVIEWS_PER_MINUTE = 300
 DEMO_HEAVY_JOBS = 2
 HSTS = "max-age=31536000"
 SECURITY_HEADERS = {
@@ -134,6 +136,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
                "Content-Security-Policy": SECURITY_HEADERS["Content-Security-Policy"].format(scripts=scripts)}
     keep_own, keep_all = (DEMO_KEEP_PER_VISITOR, DEMO_KEEP_TOTAL) if demo else (None, None)
     pacer = auth.RequestPacer(DEMO_REQUESTS_PER_MINUTE)
+    preview_pacer = auth.RequestPacer(DEMO_PREVIEWS_PER_MINUTE)
     heavy = threading.BoundedSemaphore(DEMO_HEAVY_JOBS)
     if run_mode not in ("solo", "team"):
         raise ValueError("The mode is solo or team")
@@ -168,19 +171,24 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             response.headers["Strict-Transport-Security"] = HSTS
         return response
 
+    def refused(request: Request, status: int, problem: str) -> JSONResponse:
+        """A refusal the server makes before any route, in the page's language as the routes' refusals are."""
+        lang = words.language(request.headers.get("accept-language"))
+        return JSONResponse({"detail": words.problem(problem, lang)}, status_code=status)
+
     async def checked(request: Request, call_next: Any) -> Response:
         if host_name(request.headers.get("host", "")) not in hosts:
-            return JSONResponse({"detail": "Unknown host; see THREAD_ALLOWED_HOSTS in the README"}, status_code=400)
+            return refused(request, 400, "Unknown host; see THREAD_ALLOWED_HOSTS in the README")
         length = request.headers.get("content-length")
         if length is not None and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-            return JSONResponse({"detail": "The request is too large"}, status_code=413)
+            return refused(request, 413, "The request is too large")
         if length is None and "transfer-encoding" in request.headers:
             # A body without a length could pass the size limit above, so it is refused. The page always sends one.
-            return JSONResponse({"detail": "Send the request with a Content-Length"}, status_code=411)
+            return refused(request, 411, "Send the request with a Content-Length")
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
-                return JSONResponse({"detail": "Cross-site requests are refused"}, status_code=403)
+                return refused(request, 403, "Cross-site requests are refused")
         visitor = request.cookies.get(auth.VISITOR_COOKIE) if demo else None
         fresh = demo and not auth.is_visitor(visitor)
         if fresh:
@@ -215,12 +223,20 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             return user
         return check
 
-    def paced(request: Request) -> None:
-        """The public demo's pace on the routes that calculate, save or export: each client (auth.client_address) at
-        most DEMO_REQUESTS_PER_MINUTE requests in any minute."""
-        if demo and not pacer.allow(auth.client_address(request.headers.getlist("x-forwarded-for"),
-                                                        request.client.host if request.client else None)):
+    def within(budget: auth.RequestPacer, request: Request) -> None:
+        if demo and not budget.allow(auth.client_address(request.headers.getlist("x-forwarded-for"),
+                                                         request.client.host if request.client else None)):
             raise HTTPException(429, "Too many requests; wait a minute and try again", headers={"Retry-After": "60"})
+
+    def paced(request: Request) -> None:
+        """The public demo's pace on the routes that save or export: each client (auth.client_address) at most
+        DEMO_REQUESTS_PER_MINUTE requests in any minute."""
+        within(pacer, request)
+
+    def preview_paced(request: Request) -> None:
+        """The live preview's own budget in the public demo, DEMO_PREVIEWS_PER_MINUTE a minute per client: the page
+        sends one after each pause in typing, so quick editing must not use up the budget for saving and exporting."""
+        within(preview_pacer, request)
 
     def shared_kept() -> None:
         """The public demo's shared rows stay as shipped: a visitor changes a value for one run only."""
@@ -405,7 +421,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
     # ----- runs and saved results -----
 
     @app.post("/api/preview")
-    def preview(*, _paced: None = Depends(paced), body: RunRequest, lang: Literal["en", "es"] = "en",
+    def preview(*, _paced: None = Depends(preview_paced), body: RunRequest, lang: Literal["en", "es"] = "en",
                 units: Literal["us", "metric"] = "us",
                 user: auth.Who = Depends(needs("creator"))) -> dict[str, Any]:
         """The live answer while the person types: calculated, never saved."""
@@ -426,10 +442,13 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
         return for_viewer(shown(saved), user, lang, units)
 
     @app.get("/api/runs")
-    def list_runs(before: int | None = Query(None, ge=1), user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
-        # One page, newest first; `before` (the last id the page holds) asks for the next. In the demo each visitor
-        # lists only their own results.
-        return [shown(r) for r in store.results(user.key if demo else None, before)]
+    def list_runs(response: Response, before: int | None = Query(None, ge=1),
+                  user: auth.Who = Depends(who)) -> list[dict[str, Any]]:
+        # One page, newest first; `before` (the last id the page holds) asks for the next, and X-More-Results says
+        # whether one follows ("1") or not ("0"). In the demo each visitor lists only their own results.
+        page, more = store.results_page(user.key if demo else None, before)
+        response.headers["X-More-Results"] = "1" if more else "0"
+        return [shown(r) for r in page]
 
     def find(result_id: int, user: auth.Who) -> dict[str, Any]:
         saved = store.result(result_id)

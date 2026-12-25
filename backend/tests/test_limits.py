@@ -1,9 +1,12 @@
 """What keeps one visitor from taking the public demo down, through the real wiring (a real server, real requests, the
-real database file): the storage caps, the request pace, one heavy export at a time, the Secure cookie and HSTS. And
-two bounds that hold everywhere: the saved-results list comes in pages of 50, and an operation's name is at most 120
-characters, as the order's name is."""
+real database file): the storage caps, the request pace (the live preview on a budget of its own), one heavy export at
+a time, the Secure cookie and HSTS. And what holds everywhere: the saved-results list comes in pages of 50 and says
+whether older ones remain, an operation's name is at most 120 characters, as the order's name is, and the server's
+own refusals before any route read in the page's language."""
 
 import copy
+import http.client
+import json
 import threading
 import time
 from collections.abc import Iterator
@@ -36,6 +39,7 @@ def small_demo(site: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> I
     monkeypatch.setattr(main, "DEMO_KEEP_PER_VISITOR", 3, raising=False)
     monkeypatch.setattr(main, "DEMO_KEEP_TOTAL", 5, raising=False)
     monkeypatch.setattr(main, "DEMO_REQUESTS_PER_MINUTE", 1000, raising=False)
+    monkeypatch.setattr(main, "DEMO_PREVIEWS_PER_MINUTE", 1000, raising=False)
     yield from start(site, tmp_path, demo=True)
 
 
@@ -45,6 +49,7 @@ def plain(site: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterat
     monkeypatch.setattr(main, "DEMO_KEEP_PER_VISITOR", 3, raising=False)
     monkeypatch.setattr(main, "DEMO_KEEP_TOTAL", 5, raising=False)
     monkeypatch.setattr(main, "DEMO_REQUESTS_PER_MINUTE", 5, raising=False)
+    monkeypatch.setattr(main, "DEMO_PREVIEWS_PER_MINUTE", 5, raising=False)
     monkeypatch.setattr(main, "DEMO_HEAVY_JOBS", 2, raising=False)
     yield from start(site, tmp_path, demo=False)
 
@@ -130,6 +135,7 @@ def test_the_caps_are_the_demo_only(plain: tuple[Store, tuple[str, int]]) -> Non
 def test_the_shipped_caps() -> None:
     assert (main.DEMO_KEEP_PER_VISITOR, main.DEMO_KEEP_TOTAL) == (50, 5000)
     assert main.DEMO_REQUESTS_PER_MINUTE == 60 and main.DEMO_HEAVY_JOBS == 2
+    assert main.DEMO_PREVIEWS_PER_MINUTE == 300
 
 
 def test_saved_results_are_indexed_by_who_saved_them_also_in_an_older_file(tmp_path: Path) -> None:
@@ -137,7 +143,7 @@ def test_saved_results_are_indexed_by_who_saved_them_also_in_an_older_file(tmp_p
     store = Store(f"sqlite:///{path}")
     names = {i["name"]: i["column_names"] for i in inspect(store.engine).get_indexes("saved_results")}
     assert ["created_by"] in names.values()
-    # A file made before the index: opening it adds the index, and nothing else changes.
+    # A file made before the index: opening it adds the index again.
     with store.engine.begin() as db:
         for name, columns in names.items():
             if columns == ["created_by"]:
@@ -169,6 +175,25 @@ def test_the_saved_list_comes_in_pages_of_50_newest_first(plain: tuple[Store, tu
     assert first[0]["order"] == saved["results"]["order"]
     assert client.json("GET", "/api/runs?before=1")[1] == []
     assert client.json("GET", "/api/runs?before=0")[0] == 422
+
+
+@pytest.mark.parametrize(("saved", "more"), [(49, "0"), (50, "0"), (51, "1")])
+def test_the_saved_list_says_whether_older_results_remain(plain: tuple[Store, tuple[str, int]], saved: int,
+                                                          more: str) -> None:
+    """A page says whether another one follows, so a person with exactly 50 results is not offered an empty page."""
+    store, server = plain
+    version, _ = store.latest_settings()
+    client = Client(server)
+    status, first = client.json("POST", "/api/runs", seam_run())
+    assert status == 200
+    for _ in range(saved - 1):
+        store.save_result(auth.SOLO_USER, version, first["inputs"], [], first["results"])
+    status, headers, raw = client.call("GET", "/api/runs")
+    assert status == 200 and len(json.loads(raw)) == min(saved, 50)
+    assert headers["x-more-results"] == more
+    if more == "1":
+        status, headers, raw = client.call("GET", f"/api/runs?before={json.loads(raw)[-1]['id']}")
+        assert status == 200 and len(json.loads(raw)) == saved - 50 and headers["x-more-results"] == "0"
 
 
 def test_the_list_reads_only_its_columns_and_the_order(tmp_path: Path) -> None:
@@ -220,34 +245,99 @@ def test_an_operation_name_is_at_most_120_characters_as_the_order_name_is(
     assert "Fila 1: el nombre de la operación debe ser texto de hasta 120 caracteres" in raw.decode()
 
 
+# ----- the server's own refusals (everywhere) -----
+
+def raw_call(server: tuple[str, int], method: str, path: str, headers: dict[str, str], body: bytes | None = None,
+             chunked: bool = False) -> tuple[int, str]:
+    host, port = server
+    connection = http.client.HTTPConnection(host, port, timeout=10)
+    try:
+        sent = {"Host": f"{host}:{port}", "Content-Type": "application/json", **headers}
+        connection.request(method, path, body=iter([body or b"{}"]) if chunked else body, headers=sent,
+                           encode_chunked=chunked)
+        response = connection.getresponse()
+        return response.status, json.loads(response.read())["detail"]
+    finally:
+        connection.close()
+
+
+REFUSALS = [
+    ("host", 400, "Unknown host; see THREAD_ALLOWED_HOSTS in the README",
+     "Nombre de servidor desconocido; vea THREAD_ALLOWED_HOSTS en el README"),
+    ("size", 413, "The request is too large", "La solicitud es demasiado grande"),
+    ("length", 411, "Send the request with a Content-Length", "Envíe la solicitud con su longitud declarada"),
+    ("origin", 403, "Cross-site requests are refused", "Se rechazan las solicitudes desde otro sitio"),
+]
+
+
+@pytest.mark.parametrize(("case", "status", "english", "spanish"), REFUSALS)
+def test_the_servers_own_refusals_read_in_the_pages_language(plain: tuple[Store, tuple[str, int]], case: str,
+                                                              status: int, english: str, spanish: str) -> None:
+    _, server = plain
+    for lang, text in (("en", english), ("es", spanish)):
+        headers = {"Accept-Language": lang}
+        if case == "host":
+            answer = raw_call(server, "GET", "/api/me", {**headers, "Host": "other.example"})
+        elif case == "size":
+            answer = raw_call(server, "POST", "/api/preview", {**headers, "Content-Length": "999999"}, b"{}")
+        elif case == "length":
+            answer = raw_call(server, "POST", "/api/preview", {**headers, "Transfer-Encoding": "chunked"},
+                              chunked=True)
+        else:
+            answer = raw_call(server, "POST", "/api/preview", {**headers, "Origin": "http://other.example"}, b"{}")
+        assert answer == (status, text), (case, lang)
+
+
 # ----- the request pace (demo only) -----
 
-def test_the_demo_paces_each_client_to_60_requests_a_minute(demo: tuple[Store, tuple[str, int]]) -> None:
+def test_the_demo_paces_each_client_to_60_saves_and_exports_a_minute(demo: tuple[Store, tuple[str, int]]) -> None:
     _, server = demo
     client = visitor(server)
     proxy = {"X-Forwarded-For": "203.0.113.7"}
-    for n in range(60):
-        status, _, raw = client.call("POST", "/api/preview", seam_run(), headers=proxy)
+    status, _, raw = client.call("POST", "/api/runs", seam_run(), headers=proxy)
+    assert status == 200, raw
+    for n in range(59):
+        status, _, raw = client.call("GET", "/api/runs/1/export?format=csv", headers=proxy)
         assert status == 200, (n, raw)
-    for path, method in (("/api/preview", "POST"), ("/api/runs", "POST"), ("/api/runs/1/export?format=csv", "GET")):
+    for path, method in (("/api/runs", "POST"), ("/api/runs/1/export?format=csv", "GET")):
         status, headers, raw = client.call(method, path, seam_run() if method == "POST" else None, headers=proxy)
         assert status == 429, path
         assert headers["retry-after"] == "60"
         assert "Too many requests; wait a minute and try again" in raw.decode()
-    status, _, raw = client.call("POST", "/api/preview", seam_run(),
-                                 headers={**proxy, "Accept-Language": "es"})
+    status, _, raw = client.call("POST", "/api/runs", seam_run(), headers={**proxy, "Accept-Language": "es"})
     assert status == 429
     assert "Demasiadas solicitudes; espere un minuto e inténtelo de nuevo" in raw.decode()
     # The proxy appends the real address: entries before it are the sender's own words and change nothing.
-    status, _, _ = client.call("POST", "/api/preview", seam_run(),
-                               headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.7"})
+    status, _, _ = client.call("POST", "/api/runs", seam_run(), headers={"X-Forwarded-For": "198.51.100.1, 203.0.113.7"})
     assert status == 429
     # Another client keeps its own count.
-    status, _, _ = client.call("POST", "/api/preview", seam_run(),
-                               headers={"X-Forwarded-For": "203.0.113.7, 203.0.113.8"})
+    status, _, _ = client.call("POST", "/api/runs", seam_run(), headers={"X-Forwarded-For": "203.0.113.7, 203.0.113.8"})
     assert status == 200
-    # Reading is not paced.
+    # The live preview has a budget of its own, and reading is not paced.
+    assert client.call("POST", "/api/preview", seam_run(), headers=proxy)[0] == 200
     assert client.call("GET", "/api/runs", headers=proxy)[0] == 200
+
+
+def test_the_demo_gives_the_live_preview_its_own_300_a_minute(demo: tuple[Store, tuple[str, int]]) -> None:
+    """The preview answers a few hundred milliseconds after each pause in typing, so quick editing sends many: they
+    count against a budget of their own, and saving and exporting keep theirs."""
+    _, server = demo
+    client = visitor(server)
+    proxy = {"X-Forwarded-For": "203.0.113.9"}
+    for n in range(300):
+        status, _, raw = client.call("POST", "/api/preview", seam_run(), headers=proxy)
+        assert status == 200, (n, raw)
+        if n == 60:  # past the save-and-export budget, a save still goes through
+            assert client.call("POST", "/api/runs", seam_run(), headers=proxy)[0] == 200
+    status, headers, raw = client.call("POST", "/api/preview", seam_run(), headers=proxy)
+    assert status == 429
+    assert headers["retry-after"] == "60"
+    assert "Too many requests; wait a minute and try again" in raw.decode()
+    status, _, raw = client.call("POST", "/api/preview", seam_run(), headers={**proxy, "Accept-Language": "es"})
+    assert status == 429
+    assert "Demasiadas solicitudes; espere un minuto e inténtelo de nuevo" in raw.decode()
+    # Saving keeps its own budget after the previews ran out.
+    assert client.call("POST", "/api/runs", seam_run(), headers=proxy)[0] == 200
 
 
 def test_the_pace_is_the_demo_only(plain: tuple[Store, tuple[str, int]]) -> None:

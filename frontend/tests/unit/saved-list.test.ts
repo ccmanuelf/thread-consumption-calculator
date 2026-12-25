@@ -7,8 +7,8 @@ import { SAVED_PAGE } from '@/api'
 import { i18n } from '@/i18n'
 import SavedScreen from '@/screens/SavedScreen.vue'
 
-// The saved list comes in pages, newest first (backend/app/store.py RESULTS_PAGE): a full page shows a button that
-// asks for the next one below the last id shown, and the button goes once a page comes back short.
+// The saved list comes in pages, newest first (backend/app/store.py RESULTS_PAGE): while the server says older results
+// remain (X-More-Results), a button asks for the next page below the last id shown, and it goes once none remain.
 
 const calls = vi.hoisted(() => ({ before: [] as (number | undefined)[], total: 0 }))
 vi.mock('@/api', async (original) => {
@@ -20,7 +20,7 @@ vi.mock('@/api', async (original) => {
       results: vi.fn(async (before?: number) => {
         calls.before.push(before)
         const top = before === undefined ? calls.total : before - 1
-        return Array.from({ length: Math.min(real.SAVED_PAGE, top) }, (_, i) => row(top - i))
+        return { rows: Array.from({ length: Math.min(real.SAVED_PAGE, top) }, (_, i) => row(top - i)), more: top > real.SAVED_PAGE }
       }),
     },
   }
@@ -64,6 +64,17 @@ describe('the saved list', () => {
       expect(ids()).toEqual(Array.from({ length: 120 }, (_, i) => 120 - i))
       expect(button()).toBeNull()
     })
+
+  it.each([50, 100])('shows no button when exactly %i results leave nothing older', async (total) => {
+    const { ids, button } = await mount(total)
+    expect(ids()).toHaveLength(50)
+    if (total === 100) {
+      button()!.click()
+      await wait()
+      expect(ids()).toHaveLength(100)
+    }
+    expect(button()).toBeNull()
+  })
 
   it('shows no button when the first page is not full', async () => {
     const { ids, button } = await mount(7)

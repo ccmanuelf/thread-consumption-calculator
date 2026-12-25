@@ -15,7 +15,7 @@ function backendRoutes() {
 
 function pageCalls() {
   const source = read('src/api.ts')
-  const calls = [...source.matchAll(/call<[^>]*>\('([A-Z]+)', [`']([^`'?]+)/g)]
+  const calls = [...source.matchAll(/(?:call|exchange)<[^>]*>\('([A-Z]+)', [`']([^`'?]+)/g)]
     .map(([, method, path]) => `${method} ${path!.replace(/\$\{[^}]+\}/g, '{}')}`)
   // The export is a link the browser follows, not a call().
   const links = [...source.matchAll(/^\s+`(\/api\/[^`?]+)\?/gm)].map(([, path]) => `GET ${path!.replace(/\$\{[^}]+\}/g, '{}')}`)

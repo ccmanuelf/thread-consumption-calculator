@@ -246,12 +246,22 @@ class Store:
 
     def results(self, created_by: str | None = None, before: int | None = None) -> list[dict[str, Any]]:
         """One page of saved results, newest first: RESULTS_PAGE of them, below the id `before` when given; with
-        created_by, only the ones saved by that name (a demo visitor's). The database hands back the list's columns
-        and each result's order only, never the stored inputs or the rest of the results."""
+        created_by, only the ones saved by that name (a demo visitor's)."""
+        return self.results_page(created_by, before)[0]
+
+    def results_page(self, created_by: str | None = None,
+                     before: int | None = None) -> tuple[list[dict[str, Any]], bool]:
+        """The page `results` gives, and whether older results remain below it: one row more than the page is read
+        to tell. The database hands back the list's columns and each result's order only, never the stored inputs or
+        the rest of the results."""
+        rows = self._listed(created_by, before, RESULTS_PAGE + 1)
+        return rows[:RESULTS_PAGE], len(rows) > RESULTS_PAGE
+
+    def _listed(self, created_by: str | None, before: int | None, limit: int) -> list[dict[str, Any]]:
         order = self._order_of(SavedResult.results).label("order")
         with self.session() as db:
             query = select(SavedResult.id, SavedResult.created_at, SavedResult.created_by,
-                           SavedResult.settings_version, order).order_by(SavedResult.id.desc()).limit(RESULTS_PAGE)
+                           SavedResult.settings_version, order).order_by(SavedResult.id.desc()).limit(limit)
             if created_by is not None:
                 query = query.where(SavedResult.created_by == created_by)
             if before is not None:

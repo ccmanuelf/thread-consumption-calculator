@@ -7,7 +7,7 @@ import CalcLayout from '@/components/calc/CalcLayout.vue'
 import ItemsPanel from '@/components/thread/ItemsPanel.vue'
 import ResultDetails from '@/components/thread/ResultDetails.vue'
 import ThreadAnswer from '@/components/thread/ThreadAnswer.vue'
-import { api, SAVED_PAGE } from '@/api'
+import { api } from '@/api'
 import { units } from '@/composables/useUnits'
 import { language } from '@/i18n'
 import { personName, sampleText } from '@/lib/shipped'
@@ -21,18 +21,19 @@ const emit = defineEmits<{ approved: [] }>()
 const { t } = useI18n()
 const list = ref<SavedSummary[]>([])
 const open = ref<SavedResult | null>(null)
-// A full page may have more below it: the button asks for the next page.
+// The server says whether older results remain below the page: the button asks for the next page.
 const more = ref(false)
 
 async function refresh() {
-  list.value = await api.results()
-  more.value = list.value.length === SAVED_PAGE
+  const page = await api.results()
+  list.value = page.rows
+  more.value = page.more
 }
 
 async function older() {
   const page = await api.results(list.value[list.value.length - 1].id)
-  list.value = [...list.value, ...page]
-  more.value = page.length === SAVED_PAGE
+  list.value = [...list.value, ...page.rows]
+  more.value = page.more
 }
 
 async function show(id: number) {

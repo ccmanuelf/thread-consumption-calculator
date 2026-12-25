@@ -19,7 +19,7 @@ vi.mock('@/api', async (original) => {
       me: vi.fn(async () => who.me),
       settings: vi.fn(async () => ({ version: 1, editable: false, settings, history: [] })),
       lastInputs: vi.fn(async () => ({ inputs: null })),
-      results: vi.fn(async () => []),
+      results: vi.fn(async () => ({ rows: [], more: false })),
       users: vi.fn(async () => []),
     },
   }
