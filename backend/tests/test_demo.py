@@ -1,13 +1,18 @@
 """The public demo (THREAD_DEMO=1) through the real wiring: a real server, real cookies, the real database file."""
 
 import copy
+import io
 import os
+import re
+import zipfile
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from conftest import serve
+from pdftext import pdf_text
 from test_api import Client, seam_run
 
 from app import auth
@@ -43,6 +48,23 @@ def visitor(server: tuple[str, int]) -> Client:
 
 def without_stamps(saved: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in saved.items() if k not in ("id", "created_at")}
+
+
+def readable(fmt: str, raw: bytes) -> bytes:
+    """Every byte an export carries, unpacked: the XLSX's zipped parts, and the PDF's raw bytes, its unzipped streams
+    and the text it draws (its fonts write glyph codes, not letters)."""
+    if fmt == "xlsx":
+        with zipfile.ZipFile(io.BytesIO(raw)) as book:
+            return b"".join(book.read(name) for name in book.namelist())
+    if fmt == "pdf":
+        streams = []
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+            try:
+                streams.append(zlib.decompress(m.group(1).rstrip(b"\r\n")))
+            except zlib.error:
+                streams.append(m.group(1))
+        return b"".join([raw, *streams, pdf_text(raw).encode()])
+    return raw
 
 
 def test_the_demo_is_solo_with_a_poweruser_visitor_and_says_so(demo_server: tuple[str, int]) -> None:
@@ -91,11 +113,20 @@ def test_each_visitor_sees_only_their_own_results_and_last_inputs(demo_server: t
     assert status == 200 and again["created_by"] == "Solo user"
     status, last = a.json("GET", "/api/last-inputs")
     assert last == {"inputs": seam_run()["inputs"]}
-    # The visitor id never shows: not in what the page reads, nor in an export.
+    # The visitor id is not shown on screen or in an export: not in the result or the list the page reads, nor in the
+    # CSV, XLSX, PDF or JSON export (each unpacked), in either language.
     secret = str(a.cookie).split("=", 1)[1]
-    for path in (f"/api/runs/{rid}", "/api/runs", *(f"/api/runs/{rid}/export?format={f}" for f in ("csv", "json"))):
+    for path, fmt in ((f"/api/runs/{rid}", "json"), ("/api/runs", "json"),
+                      *((f"/api/runs/{rid}/export?format={f}&lang={lang}", f)
+                        for f in ("csv", "xlsx", "pdf", "json") for lang in ("en", "es"))):
         status, _, raw = a.call("GET", path)
-        assert status == 200 and secret.encode() not in raw, path
+        assert status == 200, path
+        body = readable(fmt, raw)
+        assert secret.encode() not in body and b"visitor:" not in body, path
+    # The unpacking reads what the exports really hold: the person's name is there.
+    for fmt in ("xlsx", "pdf"):
+        _, _, raw = a.call("GET", f"/api/runs/{rid}/export?format={fmt}")
+        assert b"Solo user" in readable(fmt, raw), fmt
 
 
 def test_shared_settings_are_read_only_and_say_why_in_the_page_language(demo_server: tuple[str, int]) -> None:

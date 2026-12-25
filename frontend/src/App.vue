@@ -24,7 +24,8 @@ const role = computed(() => me.value?.role ?? null)
 const signedIn = computed(() => me.value !== null && me.value.user !== null)
 const canRun = computed(() => atLeast(role.value, 'creator'))
 const canChange = computed(() => atLeast(role.value, 'poweruser'))
-// The public demo: nothing is kept, nobody signs in, and the shared settings stay as shipped (README › Public demo).
+// The public demo (README › Public demo): nobody signs in, the shared settings stay as shipped, and each browser's own
+// runs are kept only on the demo's free host, which loses its disk on sleep, restart and redeploy.
 const demo = computed(() => me.value?.demo === true)
 const showsAccounts = computed(() => me.value?.mode === 'team' && role.value === 'admin' && !demo.value)
 const canApprove = computed(() => canChange.value && !demo.value)

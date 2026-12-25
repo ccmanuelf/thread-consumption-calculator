@@ -80,7 +80,10 @@ def is_visitor(value: str | None) -> bool:
 
 
 def visitor_owner(visitor: str) -> str:
-    """What a visitor's saved results and last inputs are stored under (their created_by); never shown."""
+    """What a visitor's saved results and last inputs are stored under (their created_by).
+
+    Not shown on screen or in an export: results read as the solo user's (test_demo.py checks the list, the result,
+    and the CSV, XLSX, PDF and JSON exports)."""
     return f"visitor:{visitor}"
 
 

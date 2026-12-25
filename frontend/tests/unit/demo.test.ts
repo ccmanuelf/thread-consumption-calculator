@@ -51,7 +51,7 @@ const tabNames = (host: HTMLElement) => [...host.querySelectorAll('[role="tab"]'
 describe('the public demo', () => {
   it.each([
     ['en', 'Public demo: nothing is kept. Run and export as many times as you like.'],
-    ['es', 'Demostración pública: no se guarda nada. Calcula y exporta cuantas veces quieras.'],
+    ['es', 'Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.'],
   ] as const)('shows the demo line in %s, with no Accounts and no sign-in parts', async (lang, line) => {
     const host = await mount(demoMe, lang)
     expect(host.querySelector('[data-testid="demo-line"]')!.textContent!.trim()).toBe(line)

@@ -204,7 +204,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, store: Store | None = None,
             raise HTTPException(403, "The public demo has no sign-in and no accounts")
 
     def shown(saved: dict[str, Any]) -> dict[str, Any]:
-        """In the demo a result reads as the solo user's: the visitor id it is stored under never shows."""
+        """In the demo a result reads as the solo user's, so the visitor id it is stored under is not shown on screen or
+        in an export (test_demo.py checks the list, the result, and the CSV, XLSX, PDF and JSON exports)."""
         if demo:
             saved["created_by"] = auth.SOLO_USER
         return saved
