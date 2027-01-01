@@ -61,6 +61,7 @@
     "usesSample": "The sample's seams use the study's thread; every other value is the site's setting or the sample's. Calculate shows each value.",
     "default": "{value} (default)",
     "itemUses": "{tex} tex, waste {waste}%",
+    "seamWidth": "Seam width the stitch assumes",
     "version": "Settings version",
     "steps": "Each step, with this order's numbers",
     "total": "Thread for the order by weight, all items ({unit})",
@@ -439,6 +440,9 @@
     "step": {
       "A": "A",
       "B": "B",
+      "T": "T (thickness part of B)",
+      "T_from": "thickness part taken from class",
+      "seam_width_mm": "seam width (mm)",
       "active": "active",
       "amann": "Amann",
       "at4": "at 4 st/cm",

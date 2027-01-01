@@ -3,7 +3,7 @@
 The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
 finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
 exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
-Dec 23, 2026.
+Jan 1, 2027.
 
 ## Method and values
 
@@ -16,10 +16,13 @@ Dec 23, 2026.
 5. Special machines map to the nearest stitch class by default, flagged; a per-needle chart is a switchable option once
    its checks pass (Dec 15).
 6. Thickness for 5xx and 6xx: 1 mm by default (shown as 0.0394 in, mm under the metric switch), configurable, flagged
-   above 1 mm (Dec 15 and 16).
+   away from 1 mm (Dec 15 and 16). Only the thickness part T of B follows the thickness, sized to published studies;
+   classes neither AUTEX study measured borrow the nearest studied split, flagged (Jan 1, 2027, after the audit:
+   thickness had raised over-edge results 43-53% from 1.5 to 2.4 mm, where the 2019 study measured 6.6-9.0%).
 7. 605 coefficients: the AMANN fit by default; the Coats table is switchable (Dec 15).
-8. 515 and 516: each part by formula, added, times a safety-stitch factor (516: 0.7285; 515: 0.6741), flagged as
-   derived (Dec 15).
+8. 515 and 516: each part by formula, added; the safety-stitch factor is 1 (the plain sum), still a setting (Jan 1,
+   2027, after the audit; was 0.7285 and 0.6741 from Dec 15). A 516 is two thread sets sewn in one pass: parallel
+   running saves time, not thread.
 9. Waste is a % on each thread item in the catalog, 15% to start, set by the configurator; never one figure per
    garment (Dec 15).
 10. Count-based operations (buttons, buttonholes, eyelets, bartacks and similar): thread per event times event count,
@@ -243,6 +246,5 @@ calculator (changeable):
 
 ## Open, not faults yet
 
-- How the thickness term grows for heavy materials: noted for a later look, not decided.
 - The hand-off file names no product (the Mac sweep's B): its fields are the conventions' shared contract, kept as the
   committed examples; adding one is the owner's call.

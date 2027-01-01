@@ -37,5 +37,8 @@
   "example item; replace with your own": "hilo de ejemplo; reemplácelo con el suyo",
   "Spun polyester thread, 63.5 tex": "Hilo de poliéster hilado, 63.5 tex",
   "the thread of the published-study sample; flat placeholder price": "el hilo de la muestra del estudio publicado; precio redondo de ejemplo",
-  "event library": "biblioteca de eventos"
+  "event library": "biblioteca de eventos",
+  "R = A + ((B − T) + (T × t)) / s, fitted to AMANN's published totals at 1 mm; T is the thickness part of B, sized to published studies (over-edge and cover stitches); without T, all of B follows thickness": "R = A + ((B − T) + (T × t)) / s, ajustada a los totales publicados por AMANN a 1 mm; T es la parte de B que sigue el grosor, medida en estudios publicados (sobrehilado y recubrimiento); sin T, todo B sigue el grosor",
+  "R401 + R503, the sum of its parts": "R401 + R503, la suma de sus partes",
+  "R401 + R504, the sum of its parts": "R401 + R504, la suma de sus partes"
 }

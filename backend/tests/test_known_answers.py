@@ -125,14 +125,16 @@ def test_reference_example_1() -> None:
 
 
 def test_reference_example_2() -> None:
+    # The reference page's 27.579 put all of B on the thickness; since Jan 2027 only T does (SPEC, *The thickness
+    # term*): R = 3.39 + ((25.6 − 3.005) + (3.005 × 2)) / (25.4 / 12).
     s = settings()
     item(s, "needle-example", waste_percent=20)
     item(s, "looper-example", waste_percent=20)
     r = calculate({"operations": [seam("504", 50, "in", density={"value": 12, "unit": "SPI"},
                                        thickness={"value": 2, "unit": "mm"})]}, s)
-    assert r["operations"][0]["ratio"] == pytest.approx(27.579, abs=5e-4)
-    assert r["per_garment_m"] == pytest.approx(42.030, abs=5e-4)
-    assert r["per_garment_m"] / 0.9144 == pytest.approx(45.965, abs=5e-4)
+    assert r["operations"][0]["ratio"] == pytest.approx(16.9042, abs=5e-5)
+    assert r["per_garment_m"] == pytest.approx(25.7620, abs=5e-5)
+    assert r["per_garment_m"] / 0.9144 == pytest.approx(28.1736, abs=5e-5)
 
 
 def test_reference_example_3_order_and_cones() -> None:
@@ -279,21 +281,106 @@ def test_ka7_no_flag_at_the_published_basis() -> None:
 
 
 def test_ka516() -> None:
-    r = calculate({"operations": [seam("516", 1, "m", density={"value": 7, "unit": "st/cm"}, thickness=T1MM)]},
-                  settings())
-    op = r["operations"][0]
-    assert op["ratio"] == pytest.approx(27.455 * 0.7285, abs=1e-9)
-    assert op["ratio"] == pytest.approx(20.00, abs=0.005)
-    assert "6.1450 + R504 21.3100 = 27.4550" in op["trace"][-2]
-    assert op["positions"]["needle"] / op["net_m"] == pytest.approx(0.16, abs=0.005)
-    assert any("derived" in f for f in op["flags"])
+    # A 516 is a 401 and a 504 sewn side by side with no thread shared: its thread is theirs added (AUTEX 2019,
+    # doi 10.2478/aut-2019-0060, eq. 39; Coats 401 5.5 + 504 14.0 = 19.5 against its 516 20.0). At 4 st/cm and 1 mm
+    # the parts are AMANN's printed totals, 5.14 and 13.63.
+    op = calculate({"operations": [seam("516", 1, "m", density={"value": 4, "unit": "st/cm"}, thickness=T1MM)]},
+                   settings())["operations"][0]
+    assert op["ratio"] == pytest.approx(5.14 + 13.63, abs=1e-9)
+    assert "R401 5.1400 + R504 13.6300 = 18.7700" in op["trace"][-2]
+    assert op["flags"] == []
+    ratio = next(v for v in op["values"] if v["name"] == "ratio")
+    assert ratio["source"] == "table" and ratio["note"] == "sum of its parts, 401 + 504"
+    op = calculate({"operations": [seam("516", 1, "m", density={"value": 7, "unit": "st/cm"}, thickness=T1MM)]},
+                   settings())["operations"][0]
+    assert op["ratio"] == pytest.approx(6.145 + 21.31, abs=1e-9)
+    assert op["positions"]["needle"] / op["net_m"] == pytest.approx(0.1637, abs=5e-5)
 
 
 def test_ka515() -> None:
-    op = calculate({"operations": [seam("515", 1, "m", density={"value": 7, "unit": "st/cm"}, thickness=T1MM)]},
+    # The reference table's 515, 17.5, is Coats' 401 5.5 plus 503 12.0 exactly; the calculator adds its own parts.
+    op = calculate({"operations": [seam("515", 1, "m", density={"value": 4, "unit": "st/cm"}, thickness=T1MM)]},
                    settings())["operations"][0]
-    assert "6.1450 + R503 19.8150 = 25.9600" in op["trace"][-2]
-    assert op["ratio"] == pytest.approx(17.50, abs=0.005)
+    assert op["ratio"] == pytest.approx(5.14 + 12.30, abs=1e-9)
+    assert "R401 5.1400 + R503 12.3000 = 17.4400" in op["trace"][-2]
+
+
+def test_safety_stitch_never_below_its_parts() -> None:
+    # The audit's case: at every density in the calibration range, a 516 is its two parts, never less.
+    for density in (4, 5, 6):
+        ops = [seam(c, 1, "m", density={"value": density, "unit": "st/cm"}, thickness=T1MM) for c in ("401", "504", "516")]
+        r401, r504, r516 = (o["ratio"] for o in calculate({"operations": ops}, settings())["operations"])
+        assert r516 == pytest.approx(r401 + r504, abs=1e-9)
+
+
+def test_changed_safety_factor_is_flagged_as_derived() -> None:
+    s = settings()
+    s["safety"]["516"]["factor"] = 0.9
+    op = calculate({"operations": [seam("516", 1, "m", density={"value": 4, "unit": "st/cm"}, thickness=T1MM)]},
+                   s)["operations"][0]
+    assert op["ratio"] == pytest.approx(18.77 * 0.9, abs=1e-9)
+    assert any("derived" in f and "factor 0.9" in f for f in op["flags"])
+
+
+# ---------- The thickness term (AUTEX 2019 doi 10.2478/aut-2019-0060; AUTEX 2020 doi 10.2478/aut-2020-0044) ----------
+
+
+def test_thickness_split_leaves_one_mm_unchanged() -> None:
+    # At the calibration thickness T drops out: every class reads A + B / s, as before the split.
+    rows = settings()["coefficients"]["rows"]
+    for cls, row in rows.items():
+        for density in (4, 6):
+            s_mm = 10 / density
+            op = calculate({"operations": [seam(cls, 1, "m", density={"value": density, "unit": "st/cm"},
+                                                thickness=T1MM)]}, settings())["operations"][0]
+            assert op["ratio"] == pytest.approx(row["A"] + row["B"] / s_mm, abs=1e-9), cls
+
+
+@pytest.mark.parametrize("cls, study_rise", [("503", 6.63), ("504", 7.27), ("514", 9.01)])
+def test_thickness_rise_follows_the_study(cls: str, study_rise: float) -> None:
+    # The study measured these rises from 1.5 to 2.4 mm; the split is sized to its fitted slopes, so the app lands
+    # within one percentage point at 4 st/cm (it was 49 to 52% before the split).
+    def ratio(t: float) -> float:
+        return calculate({"operations": [seam(cls, 1, "m", density={"value": 4, "unit": "st/cm"},
+                                              thickness={"value": t, "unit": "mm"})]}, settings())["operations"][0]["ratio"]
+    rise = (ratio(2.4) / ratio(1.5) - 1) * 100
+    assert rise == pytest.approx(study_rise, abs=1.0)
+
+
+def test_thickness_part_trace_and_seam_width() -> None:
+    op = calculate({"operations": [seam("504", 1, "m", density={"value": 4, "unit": "st/cm"},
+                                        thickness={"value": 2, "unit": "mm"})]}, settings())["operations"][0]
+    assert op["ratio"] == pytest.approx(3.39 + ((25.6 - 3.005) + (3.005 * 2)) / 2.5, abs=1e-9)
+    assert op["trace"][-2].startswith("R = A + ((B − T) + (T × t)) / s = 3.39 + ((25.6 − 3.005) + (3.005 × 2")
+    width = next(v for v in op["values"] if v["name"] == "seam width")
+    assert (width["value"], width["unit"]) == (5, "mm")
+    # A row kept without T puts all of B on the thickness, so it names no seam width.
+    s = settings()
+    del s["coefficients"]["rows"]["504"]["T"]
+    op = calculate({"operations": [seam("504", 1, "m", density={"value": 4, "unit": "st/cm"}, thickness=T1MM)]},
+                   s)["operations"][0]
+    assert not any(v["name"] == "seam width" for v in op["values"])
+    assert not any("thickness part follows" in f for f in op["flags"])
+
+
+def test_borrowed_thickness_part_is_flagged_only_off_calibration() -> None:
+    def flags(t: float) -> list[str]:
+        return calculate({"operations": [seam("512", 1, "m", density={"value": 4, "unit": "st/cm"},
+                                              thickness={"value": t, "unit": "mm"})]}, settings())["operations"][0]["flags"]
+    assert not any("thickness part follows" in f for f in flags(1))
+    assert any("class 512: the thickness part follows class 514's published study" in f for f in flags(2))
+    # The default, 0.0394 in (1.00076 mm), is the calibration thickness as the page shows it: no flag, as KA-U.
+    def flags_in(t: float) -> list[str]:
+        return calculate({"operations": [seam("512", 1, "m", density={"value": 4, "unit": "st/cm"},
+                                              thickness={"value": t, "unit": "in"})]}, settings())["operations"][0]["flags"]
+    assert not any("thickness part follows" in f for f in flags_in(0.0394))
+    assert any("thickness part follows" in f for f in flags_in(0.04))
+
+
+def test_lockstitch_keeps_all_of_b_on_thickness() -> None:
+    op = calculate({"operations": [seam("301", 1, "m", density={"value": 4, "unit": "st/cm"},
+                                        thickness={"value": 2, "unit": "mm"})]}, settings())["operations"][0]
+    assert op["ratio"] == pytest.approx(1.9 + 1.8 * 2 / 2.5, abs=1e-9)
 
 
 def test_ka_e1_belt_loop_bartacks() -> None:
@@ -318,9 +405,9 @@ def test_ka_u_thickness_in_inches() -> None:
         return op["ratio"], [f for f in op["flags"] if "thickness" in f]
 
     r, flags = ratio({"value": 0.0394, "unit": "in"})
-    assert r == pytest.approx(21.5126, abs=1e-4) and flags == []
+    assert r == pytest.approx(21.5013, abs=1e-4) and flags == []
     r, flags = ratio({"value": 0.04, "unit": "in"})
-    assert r == pytest.approx(21.7740, abs=1e-4) and len(flags) == 1
+    assert r == pytest.approx(21.5358, abs=1e-4) and len(flags) == 1
     r, flags = ratio(T1MM)
     assert r == pytest.approx(21.4996, abs=1e-4) and flags == []
 

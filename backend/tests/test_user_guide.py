@@ -178,7 +178,7 @@ def test_guide_example_matches_the_engine(lang: str, index: int, block: str) -> 
 
 def test_both_guides_carry_the_same_examples() -> None:
     en, es = (blocks(GUIDES[lang].read_text()) for lang in ("en", "es"))
-    assert len(en) == len(es) == 6
+    assert len(en) == len(es) == 7
     numbers = re.compile(r"\d+(?:\.\d+)?")
     for a, b in zip(en, es):
         assert numbers.findall(a) == numbers.findall(b)
@@ -194,7 +194,7 @@ def test_an_altered_quick_check_example_fails() -> None:
     block = next(b for b in blocks(GUIDES["en"].read_text()) if "\nSeam:" in b)
     check(block, "en")
     with pytest.raises(AssertionError):
-        check(block.replace("0.595 lb", "0.596 lb"), "en")
+        check(block.replace("0.594 lb", "0.596 lb"), "en")
     with pytest.raises(AssertionError):
         check(block.replace("25 in × 2", "25 in × 3"), "en")
     with pytest.raises(AssertionError):

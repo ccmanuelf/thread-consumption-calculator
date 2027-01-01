@@ -61,6 +61,7 @@
     "usesSample": "Las costuras de la muestra usan el hilo del estudio; cada otro valor es el del sitio o el de la muestra. Calcular muestra cada valor.",
     "default": "{value} (por defecto)",
     "itemUses": "{tex} tex, desperdicio {waste}%",
+    "seamWidth": "Ancho de costura que supone la puntada",
     "version": "Versión de ajustes",
     "steps": "Cada paso, con los números de esta orden",
     "total": "Hilo para la orden en peso, todos los hilos ({unit})",
@@ -439,6 +440,9 @@
     "step": {
       "A": "A",
       "B": "B",
+      "T": "T (parte de B que sigue el grosor)",
+      "T_from": "parte de B que sigue el grosor, tomada de la clase",
+      "seam_width_mm": "ancho de costura (mm)",
       "active": "activo",
       "amann": "Amann",
       "at4": "a 4 st/cm",

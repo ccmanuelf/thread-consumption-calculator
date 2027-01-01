@@ -36,7 +36,7 @@ describe('the guide reader', () => {
   it('both guides have the same sections and examples, and no raw HTML', () => {
     const shape = (md: string) => readGuide(md).map(b => b.kind)
     expect(shape(es)).toEqual(shape(en))
-    expect(readGuide(en).filter(b => b.kind === 'example')).toHaveLength(6)
+    expect(readGuide(en).filter(b => b.kind === 'example')).toHaveLength(7)
     expect(en).not.toMatch(/<[a-z]/i)
     expect(es).not.toMatch(/<[a-z]/i)
   })
@@ -177,7 +177,7 @@ describe('the worked examples drawn on the Guide tab', () => {
 
   it('keeps every "×" in one part with the count after it and the length or name before it', () => {
     const marked = lines.filter(line => line.includes('×'))
-    expect(marked).toHaveLength(18)
+    expect(marked).toHaveLength(20)
     for (const line of marked) {
       const parts = exampleParts(line)
       for (const part of parts.filter(part => part.text.includes('×')))
