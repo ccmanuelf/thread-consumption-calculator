@@ -415,7 +415,7 @@ function openPlanner() {
 .t::placeholder { color: var(--subtle-foreground); }
 .t:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-color: var(--ring); }
 input.num { text-align: right; }
-input.t[aria-invalid="true"] { border-color: var(--warning-line); background: var(--warning-soft); }
+input.t[aria-invalid="true"] { border-color: var(--warning); background: var(--warning-soft); }
 .seams { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .seam { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px 8px; }
 .sh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
