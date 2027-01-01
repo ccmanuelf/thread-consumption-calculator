@@ -203,7 +203,7 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
         await page.getByRole('tab', { name: guide, exact: true }).click()
         const boxes = page.getByTestId('guide').locator('pre')
         const written = examples(file)
-        expect(written).toHaveLength(6)
+        expect(written).toHaveLength(7)
         await expect(boxes).toHaveCount(written.length)
         expect(await boxes.allTextContents()).toEqual(written)
         expect(await boxProblems(page, `${language} at ${width} px`)).toEqual([])
@@ -218,7 +218,7 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
         const { checked, problems } = await splitPairs(page, `${language} at ${width} px`)
         // Every pair the markdown holds is measured, in every box and on every line, not only the last.
         expect(checked).toEqual(examples(file).flatMap(pairs))
-        expect(checked).toHaveLength(46)
+        expect(checked).toHaveLength(51)
         expect(problems).toEqual([])
       })
 
@@ -229,12 +229,12 @@ for (const [width, height] of [[360, 800], [1280, 800]] as const) {
         await page.getByRole('tab', { name: guide, exact: true }).click()
         await expect(page.getByTestId('guide').locator('pre')).toHaveCount(examples(file).length)
         const { checked, marks, problems } = await splitTimes(page, `${language} at ${width} px`)
-        // Every group the markdown holds is measured, and every "×" drawn in a box belongs to one of them: eight
+        // Every group the markdown holds is measured, and every "×" drawn in a box belongs to one of them: nine
         // lengths and one named event per language.
         expect(checked).toEqual(examples(file).flatMap(timesGroups))
-        expect(checked).toHaveLength(9)
-        expect(marks).toBe(9)
-        expect(checked.filter(group => /^\d/.test(group))).toHaveLength(8)
+        expect(checked).toHaveLength(10)
+        expect(marks).toBe(10)
+        expect(checked.filter(group => /^\d/.test(group))).toHaveLength(9)
         expect(problems).toEqual([])
       })
     }
