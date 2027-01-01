@@ -207,7 +207,7 @@ def test_every_warning_wording_reads_back_as_its_code(code):
     translates; the Spanish keeps every parameter."""
     en, es = words.FLAGS[code]
     params = {"value": 3.5, "unit": "SPI", "lo": 10.16, "hi": 15.24, "limit": 0.0394, "machine": "Machine A",
-              "cls": "516", "parts": "401 + 504", "factor": 0.7285, "table": "Coats", "basis": 17.78, "event": "Button"}
+              "cls": "516", "parts": "401 + 504", "factor": 0.7285, "table": "Coats", "basis": 17.78, "event": "Button", "source": "514"}
     text = words._FORMAT.format(en, **params)
     assert words.flag_code(text)["code"] == code
     spanish = words.flag_text(text, "es")

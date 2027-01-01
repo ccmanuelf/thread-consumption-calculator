@@ -116,6 +116,15 @@ def _check_settings(body: Any) -> list[str]:
         row = _dict(problems, f"coefficients {cls}", row)
         _num(problems, f"coefficients {cls} A", row.get("A"), strict=False)
         _num(problems, f"coefficients {cls} B", row.get("B"), strict=False)
+        if "T" in row:
+            _num(problems, f"coefficients {cls} T", row.get("T"), strict=False)
+            if plain_number(row.get("T")) and plain_number(row.get("B")) and row["T"] > row["B"]:
+                problems.append(f"coefficients {cls} T must be no larger than B")
+        if "seam_width_mm" in row:
+            _num(problems, f"coefficients {cls} seam_width_mm", row.get("seam_width_mm"))
+    for cls, row in (coefficients.get("rows") or {}).items():
+        if isinstance(row, dict) and "T_from" in row and row["T_from"] not in classes:
+            problems.append(f"coefficients {cls} T_from names no class with coefficients: {row['T_from']!r}")
 
     shares = _dict(problems, "shares", body["shares"])
     tables_ = _dict(problems, "shares.tables", shares.get("tables"))

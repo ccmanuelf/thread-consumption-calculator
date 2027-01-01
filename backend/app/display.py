@@ -18,11 +18,11 @@ from app import words
 VALUE_NAMES = {
     "en": {"stitch class": "stitch class", "count per garment": "count per garment", "stitch density": "stitch density",
            "material thickness": "material thickness", "ratio path": "ratio from", "ratio": "ratio", "shares": "shares",
-           "event": "event", "thread per event": "thread per event"},
+           "event": "event", "thread per event": "thread per event", "seam width": "seam width"},
     "es": {"stitch class": "clase de puntada", "count per garment": "veces por prenda",
            "stitch density": "densidad de puntada", "material thickness": "grosor del material",
            "ratio path": "razón desde", "ratio": "razón", "shares": "reparto", "event": "evento",
-           "thread per event": "hilo por evento"},
+           "thread per event": "hilo por evento", "seam width": "ancho de costura"},
 }
 UNIT_WORDS = {"es": {"per garment": "por prenda", "garments": "prendas"}}
 PATH_NAMES = {

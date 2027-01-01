@@ -23,7 +23,7 @@ Garments in the order: 500
 Seam: 301; 60 in
 Seam: 504; 25 in × 2
 Expect thread per garment by weight: 0.00119 lb
-Expect thread for the order by weight: 0.595 lb
+Expect thread for the order by weight: 0.594 lb
 ```
 
 ## Run a style
@@ -75,13 +75,20 @@ After a step that throws work away, a note at the bottom of the screen says what
 
 ## Where each ratio comes from
 
-Each seam takes its ratio from one of three paths, picked under **Ratio from**. **Calculated from the stitch**, the default, uses R = A + ((B × t) ÷ (s)), where s is the stitch length from the density and t the thickness, with A and B per stitch class from the AMANN maker table. **Thread maker's table** uses the Coats ratio for the class, published at 7 stitches per cm; at any other density the result is flagged as a basis mismatch. **Measured** uses a ratio you measured, described in the next section. A class with no value in the chosen table stops the run and names the class and the table: no value is ever borrowed from a neighbouring class.
+Each seam takes its ratio from one of three paths, picked under **Ratio from**. **Calculated from the stitch**, the default, uses R = A + ((B × t) ÷ (s)), where s is the stitch length from the density and t the thickness, with A and B per stitch class from the AMANN maker table. For over-edge and cover stitches only part of B, T, follows the thickness and the rest is the seam width (shown under **What it uses**): R = A + (((B − T) + (T × t)) ÷ (s)). T is sized to published studies of these stitches, so at 1 mm the two forms agree; a class no study measured (406, 407, 512, 607) takes the split of the nearest studied class and is flagged away from 1 mm. A safety stitch (515, 516) is its two stitches sewn side by side with no thread shared, so its ratio is theirs added. **Thread maker's table** uses the Coats ratio for the class, published at 7 stitches per cm; at any other density the result is flagged as a basis mismatch. **Measured** uses a ratio you measured, described in the next section. A class with no value in the chosen table stops the run and names the class and the table: no value is ever borrowed from a neighbouring class.
 
 ```example
 Waste: 10 %
 Operation: Seam; 301; 100 in × 1; 10 SPI; 1 mm
 Expect ratio: 2.6087
 Expect per garment with waste: 7.2886 m
+```
+
+```example
+Waste: 20 %
+Operation: Seam; 504; 50 in × 1; 12 SPI; 2 mm
+Expect ratio: 16.9042
+Expect per garment with waste: 25.7620 m
 ```
 
 ```example

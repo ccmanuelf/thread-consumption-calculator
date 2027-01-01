@@ -202,6 +202,17 @@ def as_text(parts: list[dict]) -> str:
 
 
 
+def coefficient_term(b: Builder, row: dict, cls: str, t_q: Term, s_q: Term, sfx: str, cs: str) -> Term:
+    """A class's thread per seam length from its coefficients. With a thickness part T (SPEC, *The thickness term*):
+    A + (((B − T) + (T × t)) ÷ s); without one, all of B follows the thickness: A + (B × (t ÷ s))."""
+    a = b.q("coef_a", row["A"], None, sfx, cs, src="table:coefficients", cls=cls)
+    coef_b = b.q("coef_b", row["B"], None, sfx, cs, src="table:coefficients", cls=cls)
+    if "T" not in row:
+        return add(a, mul(coef_b, div(t_q, s_q)))
+    coef_t = b.q("coef_t", row["T"], None, sfx, cs, src="table:coefficients", cls=cls)
+    return add(a, div(add(sub(coef_b, coef_t), mul(coef_t, t_q)), s_q))
+
+
 def leaf(q: Q) -> Term:
     """One quantity on its own, for a result that is a single looked-up or typed value."""
     return _leaf(q)
@@ -232,6 +243,7 @@ N = {
     "t_mm": ("Material thickness (mm)", "Grosor del material (mm)"),
     "coef_a": ("Coefficient A, class {cls}", "Coeficiente A, clase {cls}"),
     "coef_b": ("Coefficient B, class {cls}", "Coeficiente B, clase {cls}"),
+    "coef_t": ("Thickness part of B, class {cls}", "Parte de B que sigue el grosor, clase {cls}"),
     "ratio_part": ("Thread per seam length, class {cls}", "Hilo por largo de costura, clase {cls}"),
     "factor": ("Safety-stitch factor", "Factor de puntada de seguridad"),
     "ratio": ("Thread per seam length", "Hilo por largo de costura"),
@@ -423,22 +435,22 @@ def build(results: dict, lang: str, units: str, shows_costs: bool) -> Builder:
             kind = basis.get("ratio_kind")
             if kind == "parametric":
                 cls = op["stitch_class"]
-                ratio = b.f("ratio", add(b.q("coef_a", basis["A"], None, sfx, cs, src="table:coefficients", cls=cls),
-                                         mul(b.q("coef_b", basis["B"], None, sfx, cs, src="table:coefficients", cls=cls),
-                                             div(t_q, s_mm.result))), 4, "ratio", op["ratio"], sfx, cs)
+                ratio = b.f("ratio", coefficient_term(b, basis, cls, t_q, s_mm.result, sfx, cs),
+                            4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "safety":
                 part_rs = []
                 for p in basis["parts"]:
                     pc = f"{cs}_{p['class']}"
-                    pr = b.f("ratio_part", add(b.q("coef_a", p["A"], None, sfx, pc, src="table:coefficients", cls=p["class"]),
-                                               mul(b.q("coef_b", p["B"], None, sfx, pc, src="table:coefficients", cls=p["class"]),
-                                                   div(t_q, s_mm.result))), 6, "ratio", p["ratio"], sfx, pc, cls=p["class"])
+                    pr = b.f("ratio_part", coefficient_term(b, p, p["class"], t_q, s_mm.result, sfx, pc),
+                             6, "ratio", p["ratio"], sfx, pc, cls=p["class"])
                     fs.append(pr)
                     part_rs.append((p, pr))
-                ratio = b.f("ratio", mul(add(*[pr.result for _, pr in part_rs]),
-                                         b.q("factor", basis["factor"], None, sfx, cs, src="table:safety")),
-                            4, "ratio", op["ratio"], sfx, cs)
+                parts_sum = add(*[pr.result for _, pr in part_rs])
+                # The published method adds the two parts; a factor shows only when a configurator set one.
+                term = parts_sum if basis["factor"] == 1 else \
+                    mul(parts_sum, b.q("factor", basis["factor"], None, sfx, cs, src="table:safety"))
+                ratio = b.f("ratio", term, 4, "ratio", op["ratio"], sfx, cs)
                 fs.append(ratio)
             elif kind == "table":
                 ratio = b.f("ratio_table", leaf(b.q("ratio_table", op["ratio"], None, sfx, cs + "_t",

@@ -126,13 +126,21 @@ def thickness_in_mm(value: float, unit: str) -> float:
     raise sm.MathInputError(f"unknown thickness unit {unit!r}")
 
 
+def thickness_part(row: dict[str, Any]) -> float:
+    """T, the part of B that follows the material thickness; the rest of B (the seam width's part) does not. A row
+    without T puts all of B on the thickness, as a lockstitch or chain stitch does (SPEC, *The thickness term*)."""
+    return row["T"] if "T" in row else row["B"]
+
+
 def parametric_ratio(coefficients: dict[str, Any], stitch_class: str, s_mm: float, t_mm: float) -> float:
-    """R = A + B × t / s. A class without coefficients is an error, never a neighbor's line."""
+    """R = A + ((B − T) + (T × t)) / s. At the calibration thickness (1 mm) this is A + B / s, whatever T is.
+    A class without coefficients is an error, never a neighbor's line."""
     row = coefficients["rows"].get(stitch_class)
     if row is None:
         raise KeyError(f"class {stitch_class} has no coefficients in the {coefficients['name']} table; "
                        f"no neighboring class is used")
-    return row["A"] + row["B"] * t_mm / s_mm
+    t_part = thickness_part(row)
+    return row["A"] + ((row["B"] - t_part) + (t_part * t_mm)) / s_mm
 
 
 def amann_shares(share_rows: dict[str, Any], stitch_class: str, st_per_cm: float) -> dict[str, float]:
@@ -418,6 +426,24 @@ class Calculator:
             return None
         return op
 
+    @staticmethod
+    def _coefficient_basis(row: dict[str, Any]) -> dict[str, Any]:
+        """A coefficient row as a result records it: A and B, and T when the row splits B (SPEC, *The thickness
+        term*)."""
+        out = {"A": row["A"], "B": row["B"]}
+        if "T" in row:
+            out["T"] = row["T"]
+        return out
+
+    def _borrowed_flag(self, op: OpResult, coefficients: dict[str, Any], stitch_class: str, t_mm: float) -> None:
+        """A class whose thickness part is taken from a studied neighbor is an estimate once thickness matters; at
+        the calibration thickness T drops out, so nothing is flagged there."""
+        row = coefficients["rows"].get(stitch_class, {})
+        source = row.get("T_from")
+        if source and "T" in row and abs(t_mm - self.s["calibration"]["thickness_mm"]["value"]) > 1e-9:
+            op.flags.append(f"class {stitch_class}: the thickness part follows class {source}'s published study; "
+                            "estimated until verified")
+
     def _parametric(self, op: OpResult, stitch_class: str, s_mm: float, t_mm: float,
                     st_per_cm: float) -> tuple[float, dict[str, float]]:
         coefficients = self.s["coefficients"]
@@ -433,21 +459,39 @@ class Calculator:
             ratio = total * factor
             positions = {p: sum(r * sh[p] for _, r, sh in parts) / total for p in POSITIONS}
             op.basis.update({"ratio_kind": "safety", "factor": factor, "table": coefficients["name"],
-                             "parts": [{"class": part, "A": coefficients["rows"][part]["A"],
-                                        "B": coefficients["rows"][part]["B"], "ratio": r, "shares": sh}
+                             "parts": [{"class": part, **self._coefficient_basis(coefficients["rows"][part]),
+                                        "ratio": r, "shares": sh}
                                        for part, r, sh in parts]})
-            op.trace.append(" + ".join(f"R{part} {r:.4f}" for part, r, _ in parts)
-                            + f" = {total:.4f}; × factor {factor:g} = {ratio:.4f}")
-            self._value(op, "ratio", ratio, "m/m", "derived",
-                        f"sum of parts × safety-stitch factor {factor:g}; derived until verified")
-            op.flags.append(f"class {stitch_class} ratio is derived from {' + '.join(safety['parts'])} "
-                            f"× factor {factor:g}; flagged until verified")
+            joined = " + ".join(safety["parts"])
+            if factor == 1:
+                # The published method (SPEC, *Safety stitches*): a safety stitch is its two stitches sewn side by
+                # side, with no thread shared, so its thread is theirs added.
+                op.trace.append(" + ".join(f"R{part} {r:.4f}" for part, r, _ in parts) + f" = {ratio:.4f}")
+                self._value(op, "ratio", ratio, "m/m", "table", f"sum of its parts, {joined}")
+            else:
+                op.trace.append(" + ".join(f"R{part} {r:.4f}" for part, r, _ in parts)
+                                + f" = {total:.4f}; × factor {factor:g} = {ratio:.4f}")
+                self._value(op, "ratio", ratio, "m/m", "derived",
+                            f"sum of parts × safety-stitch factor {factor:g}; derived until verified")
+                op.flags.append(f"class {stitch_class} ratio is derived from {joined} "
+                                f"× factor {factor:g}; flagged until verified")
+            for part, _, _ in parts:
+                self._borrowed_flag(op, coefficients, part, t_mm)
             return ratio, positions
         ratio = parametric_ratio(coefficients, stitch_class, s_mm, t_mm)
         row = coefficients["rows"][stitch_class]
-        op.basis.update({"ratio_kind": "parametric", "A": row["A"], "B": row["B"], "table": coefficients["name"]})
-        op.trace.append(f"R = A + B × t / s = {row['A']:g} + {row['B']:g} × {t_mm:.5f} / {s_mm:.4f} = {ratio:.4f}")
-        self._value(op, "ratio", ratio, "m/m", "table", "R = A + B × t / s", table=coefficients["name"])
+        op.basis.update({"ratio_kind": "parametric", **self._coefficient_basis(row), "table": coefficients["name"]})
+        if "T" in row:
+            op.trace.append(f"R = A + ((B − T) + (T × t)) / s = {row['A']:g} + (({row['B']:g} − {row['T']:g}) + "
+                            f"({row['T']:g} × {t_mm:.5f})) / {s_mm:.4f} = {ratio:.4f}")
+            self._value(op, "ratio", ratio, "m/m", "table", "R = A + ((B − T) + (T × t)) / s",
+                        table=coefficients["name"])
+        else:
+            op.trace.append(f"R = A + B × t / s = {row['A']:g} + {row['B']:g} × {t_mm:.5f} / {s_mm:.4f} = {ratio:.4f}")
+            self._value(op, "ratio", ratio, "m/m", "table", "R = A + B × t / s", table=coefficients["name"])
+        if "seam_width_mm" in row:
+            self._value(op, "seam width", row["seam_width_mm"], "mm", "table", table=coefficients["name"])
+        self._borrowed_flag(op, coefficients, stitch_class, t_mm)
         shares, share_table = self._shares_for(stitch_class, st_per_cm)
         self._value(op, "shares", {p: round(v, 4) for p, v in shares.items()}, "%", "table", table=share_table)
         return ratio, shares

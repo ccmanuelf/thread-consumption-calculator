@@ -202,6 +202,9 @@ const uses = computed(() => {
     { key: 'density', label: t('run.field.density'), value: distinct('stitch density') },
     { key: 'thickness', label: t('run.field.thickness'), value: distinct('material thickness') },
     { key: 'path', label: t('run.ratioPath'), value: distinct('ratio path') },
+    // The seam width an over-edge or cover stitch's coefficients assume (SPEC, *The thickness term*), by class.
+    { key: 'width', label: t('quick.seamWidth'), value: [...new Set(r.operations.flatMap(op => op.values
+      .filter(v => v.name === 'seam width').map(v => `${op.stitch_class}: ${figure(Number(v.value), 0, language.value)} ${v.unit}`)))].join(' · ') },
     ...r.items.map(item => ({ key: `item-${item.item}`, label: item.name, value: t('quick.itemUses', { tex: figure(item.tex, 1, language.value), waste: figure(item.waste_percent, 1, language.value) }) })),
     { key: 'version', label: t('quick.version'), value: String(view.value.settings_version) },
   ]

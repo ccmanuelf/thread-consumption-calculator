@@ -84,9 +84,10 @@ garments, fabrics, threads or machines, only what a line leader reads from the o
 
 - Estimates, not measurements. Real use depends on thread type, tension, machine and operator.
 - The parametric fit is exact only at 1 mm and 4–6 st/cm (about 10–15 SPI); outside that the result is flagged.
-- For overlock and coverstitch (5xx, 6xx) the B term mostly carries seam width, so thickness above 1 mm inflates
-  results. Thickness stays 1 mm by default and is flagged above it.
-- Safety-stitch factors, machine mappings and event values are derived or estimated, and flagged until verified.
+- For overlock and coverstitch (5xx, 6xx) the B term mostly carries seam width, so only its thickness part T follows
+  the thickness (*The thickness term*). Thickness stays 1 mm by default and is flagged away from it.
+- Machine mappings, event values, borrowed thickness parts and a safety-stitch factor other than 1 are derived or
+  estimated, and flagged until verified.
 - No rounding inside a chain of calculations; values are rounded only for display.
 - The working detail folds (【M】 Dec 21): under the answer, the math, the operations table and the thread-per-item
   table start folded, each behind its own Show button, so the answer comes first; See the math opens the math. The
@@ -100,7 +101,9 @@ Stitch length: s (mm) = 25.4 / SPI, or 10 / (st/cm).
 
 Ratio R (thread length per seam length), by path:
 
-- parametric: R = A + B × t / s, t the thickness in mm. 【M】 The default path for every job.
+- parametric: R = A + ((B − T) + (T × t)) / s, t the thickness in mm and T the part of B that follows the thickness
+  (*The thickness term*, below); a class without T puts all of B on the thickness, R = A + B × t / s. 【M】 The default
+  path for every job.
 - table: the published value at its stated density and basis.
 - measured: thread length unraveled ÷ sample seam length; or by weighing, R = (grams used × 1,000 / tex) ÷ seam length
   sewn (m), with no waste % added.
@@ -158,9 +161,24 @@ Coats table (switchable), one ratio per class at 7 st/cm: 101 4.0 (100/0), 301 2
 (25/75), 406 18.0 (30/70), 503 12.0 (55/45), 504 14.0 (20/80), 512 18.0 (25/75), 516 20.0 (20/80), 602 25.0 (20/80),
 605 28.0 (30/70). Coats counts cover thread with the looper.
 
-Safety stitches 【M】: each part by formula, added, times a correction factor, flagged as derived.
-R(516) = (R401 + R504) × 0.7285, calibrated to Coats' 20.0 at 7 st/cm and 1 mm. R(515) = (R401 + R503) × 0.6741,
-calibrated to a published reference table's 17.5 on the same basis.
+Safety stitches 【M】 (Jan 2027, reopened from Dec 15): a safety stitch is its two stitches sewn side by side in one
+pass, with no thread shared (401: one needle and one looper; 504: one needle and two loopers), so running in parallel
+saves time, not thread. R(516) = R401 + R504 and R(515) = R401 + R503, at every density. The published study the
+sample follows models 516 this way (AUTEX Research Journal 2019, doi 10.2478/aut-2019-0060, eq. 39), and its fitted
+516 less its 504 equals AMANN's 401 across 3 to 5 st/cm; Coats' 401 5.5 + 504 14.0 = 19.5 against its 516 20.0, and the
+reference table's 515 17.5 is Coats' 401 + 503. The factor stays a setting (1 by default); a configurator's factor
+other than 1 multiplies the sum and is flagged as derived. The earlier 0.7285 and 0.6741 fitted AMANN parts to Coats'
+7 st/cm totals, a table mismatch, not a safety-stitch property.
+
+The thickness term 【M】 (Jan 2027, reopened from Dec 15): for over-edge and cover stitches most of B is the seam width,
+which does not grow with the material. Each such class splits B into T, the part that follows the thickness, and
+B − T, which does not; at 1 mm the two forms agree. T = the study's fitted slope × 2.5 mm (its effect at 4 st/cm): 503
+2.6675, 504 3.005, 514 4.7925 (AUTEX 2019, regressions on 1.5 to 2.4 mm, +6.6 to +9.0%), 602 1.22 and 605 2.885
+(AUTEX Research Journal 2020, doi 10.2478/aut-2020-0044). Classes no study measured take the nearest studied class's
+share of B, flagged as estimated away from 1 mm: 512 from 514, 406 and 407 from 602, 607 from 605. Lockstitch and
+chain stitch (101, 103, 301, 401) keep all of B on the thickness. Each split class also names the seam width its
+coefficients assume (AMANN's basis), shown under What it uses; there is no seam width input. A store made before this
+moves once to it as a new settings version by "seed", and only values still as the old seed shipped them move.
 
 Special machines 【M】: a configurator maps each one to its nearest stitch class, and its results are flagged as mapped.
 
@@ -223,7 +241,7 @@ Expected values are in meters unless marked. Tolerance is plus or minus half a u
 | Input | Expected | Tolerance | Source |
 |---|---|---|---|
 | Reference example 1: 301, 100 in, 10 SPI, 1 mm, 10% waste | R 2.6087; 7.2886 m (7.971 yd) | last decimal | Reference page (Sources) |
-| Reference example 2: 504, 50 in, 12 SPI, 2 mm, 20% | R 27.579; 42.030 m (45.965 yd) | last decimal | Reference page |
+| Reference example 2: 504, 50 in, 12 SPI, 2 mm, 20% | R 16.9042; 25.7620 m (28.1736 yd) | last decimal | Method with the thickness term; the reference page's 27.579 put all of B on the thickness |
 | Reference example 3: example 1 × 1,000, 5,000 m cone | 7,288.6 m; 2 cones | last decimal | Reference page |
 | Each AMANN class at 4 and 6 st/cm, 1 mm | AMANN's printed totals | ± 0.01 | AMANN (Sources) |
 | KA-1 measured: 401, 19.5 and 62.0 cm of thread in a 15 cm sample, 100 cm seam, 15% | 624.833 cm | ± 0.0005 cm | Arithmetic on the method |
@@ -238,11 +256,14 @@ Expected values are in meters unless marked. Tolerance is plus or minus half a u
 | KA-8: 100 m at tex 40 | 4 g; 109.361 yd | last decimal | Tex definition; yard = 0.9144 m |
 | Worked example (below) | every value in the table below | last decimal | Method above |
 | KA-W: worked example, needle item 10%, looper and cover item 20% | 8.8201 m and 43.3873 m per garment | last decimal | Method |
-| KA-516: 516, 7 st/cm, 1 mm | 6.145 + 21.310 = 27.455; R 20.00 | last decimal | Coats 20.0 |
-| KA-515: 515, 7 st/cm, 1 mm | 6.145 + 19.815 = 25.960; R 17.50 | last decimal | Reference table 17.5 |
+| KA-516: 516, 4 st/cm, 1 mm | 5.14 + 13.63 = 18.77, no flag; at 7 st/cm 27.455 | last decimal | AMANN 401 + 504; AUTEX 2019 eq. 39 |
+| KA-515: 515, 4 st/cm, 1 mm | 5.14 + 12.30 = 17.44 | last decimal | AMANN 401 + 503; reference table 17.5 = Coats 5.5 + 12.0 |
+| KA-T1: every class at 4 and 6 st/cm, 1 mm | A + B / s, as before the thickness term | last decimal | Method |
+| KA-T2: 503, 504, 514 at 4 st/cm, 1.5 then 2.4 mm | rise within 1 point of 6.63%, 7.27%, 9.01% | ± 1 point | AUTEX 2019 |
+| KA-T3: 512 at 2 mm | flagged: thickness part follows 514's study; none at 1 mm | no rule applies | Method |
 | KA-E1: 6 belt loop bartacks at 0.48 m, 50/50, 15% | 2.88 m net (1.44 / 1.44); 3.312 m with waste | last decimal | Event library |
 | KA-E2: straight bartack, 42 stitches, P 100 mm, t 2 mm, 301 coefficients | 0.3412 m | last decimal | Juki stitch count + method |
-| KA-U: 514, 12 SPI, t 0.0394 in, then 0.04 in | R 21.5126, no flag; R 21.7740, flagged | last decimal | Method |
+| KA-U: 514, 12 SPI, t 0.0394 in, then 0.04 in | R 21.5013, no flag; R 21.5358, flagged | last decimal | Method |
 | KA-LB: 11,065.22 m at tex 27 | 298.7609 g; 0.6587 lb | last decimal | Tex definition; lb = 453.59237 g |
 
 Worked example: a generic T-shirt, size M, four operations (not a full garment). 12 SPI, t = 1 mm, 15% waste on each

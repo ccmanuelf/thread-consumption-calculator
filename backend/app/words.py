@@ -181,6 +181,10 @@ FLAGS: dict[str, tuple[str, str]] = {
                        "{machine} se asigna a la clase {cls}; el resultado es una aproximación"),
     "safety_derived": ("class {cls} ratio is derived from {parts} × factor {factor:g}; flagged until verified",
                        "la razón de la clase {cls} se deriva de {parts} × factor {factor}; marcada hasta verificarse"),
+    "thickness_borrowed": ("class {cls}: the thickness part follows class {source}'s published study; estimated until "
+                           "verified",
+                           "clase {cls}: la parte del grosor sigue el estudio publicado de la clase {source}; estimada "
+                           "hasta verificarse"),
     "basis_mismatch": ("basis mismatch: the {table} ratio is published at {basis:g} {unit}, used here at {value:g} {unit}",
                        "base distinta: la razón de {table} se publica a {basis} {unit} y aquí se usa a {value} {unit}"),
     "measured_this_run": ("measured ratio, used for this run only until a PowerUser or Admin approves it",
@@ -224,6 +228,7 @@ NOTES: dict[str, tuple[str, str]] = {
     "mapped": ("{machine} mapped to its nearest stitch class", "{machine} asignada a su clase de puntada más cercana"),
     "safety": ("sum of parts × safety-stitch factor {factor:g}; derived until verified",
                "suma de las partes × factor de puntada de seguridad {factor}; derivada hasta verificarse"),
+    "safety_sum": ("sum of its parts, {parts}", "suma de sus partes, {parts}"),
     "published": ("published at {basis:g} st/cm", "publicada a {basis} st/cm"),
     "this_run": ("entered for this run only", "escrita solo para este cálculo"),
     "unravel": ("unraveled thread ÷ sample length, this run only",
@@ -237,6 +242,10 @@ NOTES: dict[str, tuple[str, str]] = {
     "seed": ("Seed file", "Archivo inicial"),
     "changed": ("Settings changed", "Ajustes cambiados"),
     "measured_approved": ("Measured ratio approved: {name}", "Razón medida aprobada: {name}"),
+    "shipped_update": ("Shipped update: a safety stitch is the sum of its parts, and the thickness part of over-edge "
+                       "and cover stitches follows published studies",
+                       "Actualización incluida: una puntada de seguridad es la suma de sus partes, y la parte del "
+                       "grosor del sobrehilado y el recubrimiento sigue estudios publicados"),
 }
 # Wordings an earlier version wrote for the same notes: the page sent the approval note in the approver's language.
 NOTE_ALIASES: list[tuple[str, str]] = [("approved_from", "aprobada desde el resultado {result}, fila {row}")]
@@ -401,6 +410,9 @@ PROBLEMS: list[tuple[str, str]] = [
     ("safety {cls} needs at least one part", "la puntada de seguridad {cls} necesita al menos una parte"),
     ("safety {cls} part {part} has no coefficients", "la parte {part} de la puntada de seguridad {cls} no tiene coeficientes"),
     ("machine {n} maps to {cls}, which has no coefficients", "la máquina {n} se asigna a {cls}, que no tiene coeficientes"),
+    ("coefficients {cls} T must be no larger than B", "en coefficients {cls}, T no debe ser mayor que B"),
+    ("coefficients {cls} T_from names no class with coefficients: {name}",
+     "en coefficients {cls}, T_from no nombra ninguna clase con coeficientes: {name}"),
     ("event id {id} is used twice", "el id de evento {id} se usa dos veces"),
     ("catalog id {id} is used twice", "el id de catálogo {id} se usa dos veces"),
     ("measured ratio {n}: stitch class {cls} is unknown", "razón medida {n}: la clase de puntada {cls} es desconocida"),

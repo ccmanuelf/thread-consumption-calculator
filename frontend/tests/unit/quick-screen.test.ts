@@ -15,7 +15,7 @@ import RunScreen from '@/screens/RunScreen.vue'
 // browser tests (e2e quick.spec.ts).
 
 const sent = vi.hoisted(() => [] as { inputs: Inputs, changes: unknown[] }[])
-const answer = vi.hoisted(() => ({ items: [] as unknown[] }))
+const answer = vi.hoisted(() => ({ items: [] as unknown[], operations: [] as unknown[] }))
 vi.mock('@/api', async (original) => {
   const real = await original<typeof import('@/api')>()
   return {
@@ -30,7 +30,7 @@ vi.mock('@/api', async (original) => {
         return {
           id: null, created_at: null, created_by: 'x', settings_version: 1, inputs, one_run_changes: [], math: [],
           results: { order: { name: '', quantity: inputs.order.quantity ?? 1, quantity_source: inputs.order.quantity == null ? 'default' : 'entered', unit: 'garments' },
-            operations: [], items: answer.items, warnings: [], positions_total_m: {}, net_per_garment_m: 0, per_garment_m: 0, settings_differences: [], one_run_changes: [] },
+            operations: answer.operations, items: answer.items, warnings: [], positions_total_m: {}, net_per_garment_m: 0, per_garment_m: 0, settings_differences: [], one_run_changes: [] },
         } as unknown as SavedResult
       }),
       lastInputs: vi.fn(async () => ({ inputs: null })),
@@ -57,6 +57,7 @@ const spun = { item: 'spun-polyester-63', name: 'Spun polyester thread, 63.5 tex
 beforeEach(() => {
   sent.length = 0
   answer.items = [spun]
+  answer.operations = []
   backToSample()
   units.value = 'us'
   i18n.global.locale.value = 'en'
@@ -313,6 +314,22 @@ describe('the quick check\'s answer', () => {
     await nextTick()
     expect(text()).toContain('The system is configurable')
     expect(host.querySelector('[data-testid="quick-load-sample"]')).not.toBeNull()
+  })
+
+  it('names the seam width each over-edge stitch assumes under What it uses, by class', async () => {
+    const values = (width?: number) => [{ name: 'ratio path', value: 'parametric', unit: '', source: 'default' },
+      ...(width ? [{ name: 'seam width', value: width, unit: 'mm', source: 'table' }] : [])]
+    answer.operations = [
+      { row: 1, kind: 'seam', stitch_class: '504', values: values(5), flags: [], positions: {}, net_m: 1, ratio: 13.63 },
+      { row: 2, kind: 'seam', stitch_class: '514', values: values(7), flags: [], positions: {}, net_m: 1, ratio: 18.87 },
+      { row: 3, kind: 'seam', stitch_class: '301', values: values(), flags: [], positions: {}, net_m: 1, ratio: 2.62 },
+    ]
+    const host = mountScreen(QuickScreen, { settings, canRun: true })
+    await wait()
+    const text = host.textContent ?? ''
+    expect(text).toContain('Seam width the stitch assumes')
+    expect(text).toContain('504: 5 mm · 514: 7 mm')
+    expect(text).not.toContain('301:')
   })
 
   it('gives one line per thread item when the run has several', async () => {

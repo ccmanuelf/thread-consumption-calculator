@@ -61,6 +61,7 @@
     "usesSample": "Las costuras de la muestra usan el hilo del estudio; cada otro valor es el del sitio o el de la muestra. Calcular muestra cada valor.",
     "default": "{value} (por defecto)",
     "itemUses": "{tex} tex, desperdicio {waste}%",
+    "seamWidth": "Ancho de costura que supone la puntada",
     "version": "Versión de ajustes",
     "steps": "Cada paso, con los números de esta orden",
     "total": "Hilo para la orden en peso, todos los hilos ({unit})",

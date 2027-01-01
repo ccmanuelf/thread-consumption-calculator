@@ -23,7 +23,7 @@ Prendas en la orden: 500
 Costura: 301; 60 in
 Costura: 504; 25 in × 2
 Esperado hilo por prenda en peso: 0.00119 lb
-Esperado hilo para la orden en peso: 0.595 lb
+Esperado hilo para la orden en peso: 0.594 lb
 ```
 
 ## Calcular un estilo
@@ -75,13 +75,20 @@ Después de un paso que descarta trabajo, una nota al pie de la pantalla dice qu
 
 ## De dónde sale cada razón
 
-Cada costura toma su razón de uno de tres métodos, elegido en **Razón desde**. **Calculada de la puntada**, la de por defecto, usa R = A + ((B × t) ÷ (s)), donde s es el largo de puntada según la densidad y t el grosor, con A y B por clase de puntada de la tabla del fabricante AMANN. **Tabla del fabricante de hilo** usa la razón de Coats para la clase, publicada a 7 puntadas por cm; a cualquier otra densidad el resultado se marca como base distinta. **Medida** usa una razón que usted midió, descrita en la sección siguiente. Una clase sin valor en la tabla elegida detiene el cálculo y nombra la clase y la tabla: nunca se toma prestado el valor de una clase vecina.
+Cada costura toma su razón de uno de tres métodos, elegido en **Razón desde**. **Calculada de la puntada**, la de por defecto, usa R = A + ((B × t) ÷ (s)), donde s es el largo de puntada según la densidad y t el grosor, con A y B por clase de puntada de la tabla del fabricante AMANN. En el sobrehilado y el recubrimiento solo una parte de B, T, sigue el grosor y el resto es el ancho de costura (se ve en **Lo que usa**): R = A + (((B − T) + (T × t)) ÷ (s)). T se mide en estudios publicados de estas puntadas, así que a 1 mm las dos formas coinciden; una clase que ningún estudio midió (406, 407, 512, 607) toma la división de la clase estudiada más cercana y se marca fuera de 1 mm. Una puntada de seguridad (515, 516) son sus dos puntadas cosidas lado a lado sin hilo compartido, así que su razón es la suma de ambas. **Tabla del fabricante de hilo** usa la razón de Coats para la clase, publicada a 7 puntadas por cm; a cualquier otra densidad el resultado se marca como base distinta. **Medida** usa una razón que usted midió, descrita en la sección siguiente. Una clase sin valor en la tabla elegida detiene el cálculo y nombra la clase y la tabla: nunca se toma prestado el valor de una clase vecina.
 
 ```example
 Desperdicio: 10 %
 Operación: Costura; 301; 100 in × 1; 10 SPI; 1 mm
 Esperado razón: 2.6087
 Esperado por prenda con desperdicio: 7.2886 m
+```
+
+```example
+Desperdicio: 20 %
+Operación: Costura; 504; 50 in × 1; 12 SPI; 2 mm
+Esperado razón: 16.9042
+Esperado por prenda con desperdicio: 25.7620 m
 ```
 
 ```example
