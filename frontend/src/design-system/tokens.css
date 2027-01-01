@@ -49,7 +49,7 @@
   --success-soft: #e6f4ec;
   --warning: #9a4a00;
   --warning-soft: #fff0e0;
-  --warning-line: #f0a65c;        /* edge of a warning card or field */
+  --warning-line: #f0a65c;        /* edge of a warning card; an invalid field uses --warning (3:1) */
   --warning-dot: #f07b1a;         /* small marks: dots, hatching past a limit */
   --destructive: #be2a22;         /* danger (shadcn name) */
   --destructive-soft: #fcebe9;

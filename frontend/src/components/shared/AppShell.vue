@@ -62,7 +62,7 @@ watchEffect(() => {
               :key="item.value"
               type="button"
               :aria-pressed="language === item.value"
-              :aria-label="t(item.name)"
+              :aria-label="`${item.short}, ${t(item.name)}`"
               @click="language = item.value"
             >
               {{ item.short }}
