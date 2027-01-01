@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from app import words
+from app.consumption import differences
 
 SEED_FILE = Path(__file__).resolve().parent / "seed_settings.json"
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "thread.sqlite"
@@ -115,6 +116,7 @@ OLD_SAFETY_FACTORS = {"515": 0.6741, "516": 0.7285}
 OLD_SAFETY_NOTES = {"515": "(R401 + R503) × factor", "516": "(R401 + R504) × factor"}
 OLD_COEFFICIENTS_NOTE = "R = A + B × t / s, fitted to AMANN's published totals at 1 mm"
 SHIPPED_UPDATE = "shipped_update"
+SHIPPED_UPDATE_NONE = "shipped_update_none"
 
 
 def shipped_update(stored: dict[str, Any], seed: dict[str, Any]) -> dict[str, Any] | None:
@@ -144,6 +146,16 @@ def shipped_update(stored: dict[str, Any], seed: dict[str, Any]) -> dict[str, An
         if moved and coefficients.get("note") == OLD_COEFFICIENTS_NOTE:
             coefficients["note"] = seed["coefficients"]["note"]
     return out if moved else None
+
+
+def _put(into: dict[str, Any], source: dict[str, Any], path: list[str]) -> None:
+    """Copies the value at a dot path of source into the same path of into, making the dicts on the way."""
+    node, value = into, source
+    for key in path:
+        value = value[key]
+    for key in path[:-1]:
+        node = node.setdefault(key, {})
+    node[path[-1]] = json.loads(json.dumps(value))
 
 
 def upgraded(stored: dict[str, Any], seed: dict[str, Any]) -> dict[str, Any]:
@@ -198,19 +210,22 @@ class Store:
 
     def _ship_update(self) -> None:
         """Moves a store made before the Jan 2027 update once: a new version by "seed" from the latest one, with only
-        the old shipped values moved (shipped_update). Once a version carries that note it never runs again, so a value
-        someone sets back later stays."""
+        the old shipped values moved (shipped_update). A store made from today's seed has nothing to move and never
+        checks. An older store is checked once: when every value it would move had been changed, the version still
+        goes in, with a note that says nothing moved, so a value someone sets back later stays."""
         with self._settings_lock, self.session() as db:
+            seed = self.seed()
+            first = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id).limit(1)).one()
+            if shipped_update(json.loads(first.body), seed) is None:
+                return
             for note in db.scalars(select(SettingsVersion.note)):
-                coded = words.read_note(note)[1]
-                if coded and coded["code"] == SHIPPED_UPDATE:
+                if (words.read_note(note)[1] or {}).get("code") in (SHIPPED_UPDATE, SHIPPED_UPDATE_NONE):
                     return
             row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id.desc()).limit(1)).one()
-            body = shipped_update(json.loads(row.body), self.seed())
-            if body is not None:
-                db.add(SettingsVersion(created_at=now(), created_by="seed", note=words.stored_note(SHIPPED_UPDATE),
-                                       body=json.dumps(body)))
-                db.commit()
+            body = shipped_update(json.loads(row.body), seed)
+            note = words.stored_note(SHIPPED_UPDATE if body is not None else SHIPPED_UPDATE_NONE)
+            db.add(SettingsVersion(created_at=now(), created_by="seed", note=note, body=body and json.dumps(body) or row.body))
+            db.commit()
 
     # ----- settings -----
 
@@ -226,15 +241,17 @@ class Store:
 
     def first_settings(self) -> dict[str, Any]:
         """The defaults a run's settings are compared with, upgraded the same way: the settings this store started from
-        (its first version, the seed it was made with), with the shipped update's moves when the store took it (the
-        same moves made on that first version), so an older store lists only what someone changed."""
+        (its first version, the seed it was made with), with the values the shipped update moved, and only those (as
+        the update version moved them from the one before it), so an older store lists only what someone changed."""
         with self.session() as db:
-            row = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id).limit(1)).one()
-            first = json.loads(row.body)
-            took_update = any((words.read_note(n)[1] or {}).get("code") == SHIPPED_UPDATE
-                              for n in db.scalars(select(SettingsVersion.note)))
-            if took_update:
-                first = shipped_update(first, self.seed()) or first
+            rows = db.scalars(select(SettingsVersion).order_by(SettingsVersion.id)).all()
+            first = json.loads(rows[0].body)
+            for before, row in zip(rows, rows[1:]):
+                if (words.read_note(row.note)[1] or {}).get("code") == SHIPPED_UPDATE:
+                    moved = json.loads(row.body)
+                    for change in differences(json.loads(before.body), moved):
+                        _put(first, moved, change["path"].split("."))
+                    break
             return upgraded(first, self.seed())
 
     def settings_version(self, version: int) -> dict[str, Any] | None:

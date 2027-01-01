@@ -96,3 +96,49 @@ def test_an_older_version_reads_as_its_results_were_worked_out(tmp_path: Path) -
 def test_a_new_store_takes_no_update() -> None:
     assert shipped_update(Store.seed(), Store.seed()) is None
     assert upgraded(OLD_SEED, Store.seed())["coefficients"]["rows"]["504"].get("T") is None
+
+
+def test_a_fresh_store_never_moves_a_value_set_back(tmp_path: Path) -> None:
+    path = tmp_path / "thread.sqlite"
+    store = Store(f"sqlite:///{path}")
+    version, body = store.latest_settings()
+    body["safety"]["516"]["factor"] = 0.7285
+    del body["coefficients"]["rows"]["504"]["T"]
+    store.save_settings(body, "Solo user", words.stored_note("changed"), version)
+    reopened = Store(f"sqlite:///{path}")
+    _, again = reopened.latest_settings()
+    assert again["safety"]["516"]["factor"] == 0.7285 and "T" not in again["coefficients"]["rows"]["504"]
+    assert notes(reopened) == ["changed", "seed"]
+
+
+def test_an_old_store_with_nothing_to_move_is_checked_once(tmp_path: Path) -> None:
+    path = tmp_path / "thread.sqlite"
+    mine = json.loads(json.dumps(OLD_SEED))
+    mine["safety"]["516"]["factor"] = 0.8
+    mine["safety"]["515"]["factor"] = 0.7
+    for row in mine["coefficients"]["rows"].values():
+        row["B"] = row["B"] + 0.5
+    old_store(path, mine)
+    store = Store(f"sqlite:///{path}")
+    assert notes(store) == ["shipped_update_none", "changed", "seed"]
+    version, body = store.latest_settings()
+    assert body["safety"]["516"]["factor"] == 0.8
+    # Setting a value back to the old seed's later stays: the store was checked.
+    body["safety"]["516"]["factor"] = 0.7285
+    store.save_settings(body, "Solo user", words.stored_note("changed"), version)
+    _, again = Store(f"sqlite:///{path}").latest_settings()
+    assert again["safety"]["516"]["factor"] == 0.7285
+
+
+def test_defaults_move_only_where_the_update_moved(tmp_path: Path) -> None:
+    # A factor someone had changed did not move, so its default stays the old seed's and the change still reads as
+    # theirs; a row whose A or B someone changed took no T, so no T reads as changed.
+    path = tmp_path / "thread.sqlite"
+    mine = json.loads(json.dumps(OLD_SEED))
+    mine["safety"]["516"]["factor"] = 0.8
+    mine["coefficients"]["rows"]["504"]["B"] = 24.0
+    old_store(path, mine)
+    store = Store(f"sqlite:///{path}")
+    _, body = store.latest_settings()
+    found = {d["path"]: (d["default"], d["used"]) for d in differences(store.first_settings(), body)}
+    assert found == {"safety.516.factor": (0.7285, 0.8), "coefficients.rows.504.B": (25.6, 24.0)}

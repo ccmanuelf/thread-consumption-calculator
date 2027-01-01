@@ -278,6 +278,16 @@ class Calculator:
         self._value(op, "material thickness", number, unit, source)
         return number, unit
 
+    def _thickness_limit(self, unit: str) -> float:
+        """The calibration thickness in the unit a value was entered in, as the page shows it (0.0394 in for 1 mm)."""
+        limit_mm = self.s["calibration"]["thickness_mm"]["value"]
+        return round(sm.mm_to_inches(limit_mm), 4) if unit == "in" else limit_mm
+
+    def _off_calibration(self, thickness: tuple[float, str]) -> bool:
+        """A thickness away from the calibration value, compared in the unit it was entered in (KA-U)."""
+        value, unit = thickness
+        return value != self._thickness_limit(unit)
+
     def _calibration_flags(self, op: OpResult, density: tuple[float, str], thickness: tuple[float, str]) -> None:
         """Compares each entered value with the limit shown in the same unit (SPEC section 3, KA-U)."""
         cal = self.s["calibration"]
@@ -288,10 +298,9 @@ class Calculator:
         if value < lo or value > hi:
             op.flags.append(f"stitch density {value:g} {unit} is outside the calibration range {lo:g}–{hi:g} {unit}; "
                             "the ratio is extrapolated")
-        limit_mm = cal["thickness_mm"]["value"]
         value, unit = thickness
-        limit = round(sm.mm_to_inches(limit_mm), 4) if unit == "in" else limit_mm
-        if value != limit:
+        limit = self._thickness_limit(unit)
+        if self._off_calibration(thickness):
             op.flags.append(f"material thickness {value:g} {unit} differs from the calibration value {limit:g} {unit}; "
                             "the ratio is extrapolated")
 
@@ -404,7 +413,7 @@ class Calculator:
         op.trace.append(f"s = {s_mm:.4f} mm ({st_per_cm:.4f} st/cm); t = {t_mm:.5f} mm")
         try:
             if path == "parametric":
-                ratio, shares = self._parametric(op, stitch_class, s_mm, t_mm, st_per_cm)
+                ratio, shares = self._parametric(op, stitch_class, s_mm, t_mm, st_per_cm, thickness)
                 self._calibration_flags(op, density, thickness)
             elif path == "table":
                 ratio, shares = self._table(op, raw, stitch_class, density)
@@ -435,17 +444,19 @@ class Calculator:
             out["T"] = row["T"]
         return out
 
-    def _borrowed_flag(self, op: OpResult, coefficients: dict[str, Any], stitch_class: str, t_mm: float) -> None:
-        """A class whose thickness part is taken from a studied neighbor is an estimate once thickness matters; at
-        the calibration thickness T drops out, so nothing is flagged there."""
+    def _borrowed_flag(self, op: OpResult, coefficients: dict[str, Any], stitch_class: str,
+                       thickness: tuple[float, str]) -> None:
+        """A class whose thickness part is taken from a studied neighbor is an estimate once thickness matters. At the
+        calibration thickness, as entered (1 mm, or the default 0.0394 in), it is not flagged, as the thickness
+        calibration flag is not."""
         row = coefficients["rows"].get(stitch_class, {})
         source = row.get("T_from")
-        if source and "T" in row and abs(t_mm - self.s["calibration"]["thickness_mm"]["value"]) > 1e-9:
+        if source and "T" in row and self._off_calibration(thickness):
             op.flags.append(f"class {stitch_class}: the thickness part follows class {source}'s published study; "
                             "estimated until verified")
 
-    def _parametric(self, op: OpResult, stitch_class: str, s_mm: float, t_mm: float,
-                    st_per_cm: float) -> tuple[float, dict[str, float]]:
+    def _parametric(self, op: OpResult, stitch_class: str, s_mm: float, t_mm: float, st_per_cm: float,
+                    thickness: tuple[float, str]) -> tuple[float, dict[str, float]]:
         coefficients = self.s["coefficients"]
         if stitch_class in SAFETY_CLASSES and stitch_class in self.s["safety"]:
             safety = self.s["safety"][stitch_class]
@@ -476,7 +487,7 @@ class Calculator:
                 op.flags.append(f"class {stitch_class} ratio is derived from {joined} "
                                 f"× factor {factor:g}; flagged until verified")
             for part, _, _ in parts:
-                self._borrowed_flag(op, coefficients, part, t_mm)
+                self._borrowed_flag(op, coefficients, part, thickness)
             return ratio, positions
         ratio = parametric_ratio(coefficients, stitch_class, s_mm, t_mm)
         row = coefficients["rows"][stitch_class]
@@ -489,9 +500,9 @@ class Calculator:
         else:
             op.trace.append(f"R = A + B × t / s = {row['A']:g} + {row['B']:g} × {t_mm:.5f} / {s_mm:.4f} = {ratio:.4f}")
             self._value(op, "ratio", ratio, "m/m", "table", "R = A + B × t / s", table=coefficients["name"])
-        if "seam_width_mm" in row:
+        if "T" in row and "seam_width_mm" in row:
             self._value(op, "seam width", row["seam_width_mm"], "mm", "table", table=coefficients["name"])
-        self._borrowed_flag(op, coefficients, stitch_class, t_mm)
+        self._borrowed_flag(op, coefficients, stitch_class, thickness)
         shares, share_table = self._shares_for(stitch_class, st_per_cm)
         self._value(op, "shares", {p: round(v, 4) for p, v in shares.items()}, "%", "table", table=share_table)
         return ratio, shares

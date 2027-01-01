@@ -3,7 +3,7 @@
 The decisions this calculator is built on, one line each: what was decided, why where it matters, and when. A review
 finding that conflicts with a line here is a settled choice, not a fault. Every rule is read by its purpose, not its
 exact words. No private values live here. Follows the calculator conventions note v1.3 (docs/CONVENTIONS.md). Updated
-Dec 23, 2026.
+Jan 1, 2027.
 
 ## Method and values
 
@@ -17,8 +17,8 @@ Dec 23, 2026.
    its checks pass (Dec 15).
 6. Thickness for 5xx and 6xx: 1 mm by default (shown as 0.0394 in, mm under the metric switch), configurable, flagged
    away from 1 mm (Dec 15 and 16). Only the thickness part T of B follows the thickness, sized to published studies;
-   unstudied classes borrow the nearest studied split, flagged (Jan 1, 2027, after the audit: thickness had raised
-   over-edge results 43-53% where the studies measured 3-9%).
+   classes neither AUTEX study measured borrow the nearest studied split, flagged (Jan 1, 2027, after the audit:
+   thickness had raised over-edge results 43-53% from 1.5 to 2.4 mm, where the 2019 study measured 6.6-9.0%).
 7. 605 coefficients: the AMANN fit by default; the Coats table is switchable (Dec 15).
 8. 515 and 516: each part by formula, added; the safety-stitch factor is 1 (the plain sum), still a setting (Jan 1,
    2027, after the audit; was 0.7285 and 0.6741 from Dec 15). A 516 is two thread sets sewn in one pass: parallel

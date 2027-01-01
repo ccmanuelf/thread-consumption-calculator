@@ -440,6 +440,9 @@
     "step": {
       "A": "A",
       "B": "B",
+      "T": "T (thickness part of B)",
+      "T_from": "thickness part taken from class",
+      "seam_width_mm": "seam width (mm)",
       "active": "active",
       "amann": "Amann",
       "at4": "at 4 st/cm",

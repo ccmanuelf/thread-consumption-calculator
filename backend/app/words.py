@@ -183,8 +183,8 @@ FLAGS: dict[str, tuple[str, str]] = {
                        "la razón de la clase {cls} se deriva de {parts} × factor {factor}; marcada hasta verificarse"),
     "thickness_borrowed": ("class {cls}: the thickness part follows class {source}'s published study; estimated until "
                            "verified",
-                           "clase {cls}: la parte del grosor sigue el estudio publicado de la clase {source}; estimada "
-                           "hasta verificarse"),
+                           "clase {cls}: la parte de B que sigue el grosor viene del estudio publicado de la clase {source}; "
+                           "estimada hasta verificarse"),
     "basis_mismatch": ("basis mismatch: the {table} ratio is published at {basis:g} {unit}, used here at {value:g} {unit}",
                        "base distinta: la razón de {table} se publica a {basis} {unit} y aquí se usa a {value} {unit}"),
     "measured_this_run": ("measured ratio, used for this run only until a PowerUser or Admin approves it",
@@ -246,6 +246,9 @@ NOTES: dict[str, tuple[str, str]] = {
                        "and cover stitches follows published studies",
                        "Actualización incluida: una puntada de seguridad es la suma de sus partes, y la parte del "
                        "grosor del sobrehilado y el recubrimiento sigue estudios publicados"),
+    "shipped_update_none": ("Shipped update checked: every value it moves had been changed here, so nothing moved",
+                            "Actualización incluida revisada: cada valor que mueve ya se había cambiado aquí, así que "
+                            "nada cambió"),
 }
 # Wordings an earlier version wrote for the same notes: the page sent the approval note in the approver's language.
 NOTE_ALIASES: list[tuple[str, str]] = [("approved_from", "aprobada desde el resultado {result}, fila {row}")]
@@ -410,9 +413,9 @@ PROBLEMS: list[tuple[str, str]] = [
     ("safety {cls} needs at least one part", "la puntada de seguridad {cls} necesita al menos una parte"),
     ("safety {cls} part {part} has no coefficients", "la parte {part} de la puntada de seguridad {cls} no tiene coeficientes"),
     ("machine {n} maps to {cls}, which has no coefficients", "la máquina {n} se asigna a {cls}, que no tiene coeficientes"),
-    ("coefficients {cls} T must be no larger than B", "en coefficients {cls}, T no debe ser mayor que B"),
+    ("coefficients {cls} T must be no larger than B", "en los coeficientes de la clase {cls}, T no debe ser mayor que B"),
     ("coefficients {cls} T_from names no class with coefficients: {name}",
-     "en coefficients {cls}, T_from no nombra ninguna clase con coeficientes: {name}"),
+     "en los coeficientes de la clase {cls}, T_from no nombra ninguna clase con coeficientes: {name}"),
     ("event id {id} is used twice", "el id de evento {id} se usa dos veces"),
     ("catalog id {id} is used twice", "el id de catálogo {id} se usa dos veces"),
     ("measured ratio {n}: stitch class {cls} is unknown", "razón medida {n}: la clase de puntada {cls} es desconocida"),

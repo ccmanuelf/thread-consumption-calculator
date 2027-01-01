@@ -440,6 +440,9 @@
     "step": {
       "A": "A",
       "B": "B",
+      "T": "T (parte de B que sigue el grosor)",
+      "T_from": "parte de B que sigue el grosor, tomada de la clase",
+      "seam_width_mm": "ancho de costura (mm)",
       "active": "activo",
       "amann": "Amann",
       "at4": "a 4 st/cm",

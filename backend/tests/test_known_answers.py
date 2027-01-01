@@ -354,6 +354,12 @@ def test_thickness_part_trace_and_seam_width() -> None:
     assert op["trace"][-2].startswith("R = A + ((B − T) + (T × t)) / s = 3.39 + ((25.6 − 3.005) + (3.005 × 2")
     width = next(v for v in op["values"] if v["name"] == "seam width")
     assert (width["value"], width["unit"]) == (5, "mm")
+    # A row kept without T puts all of B on the thickness, so it names no seam width.
+    s = settings()
+    del s["coefficients"]["rows"]["504"]["T"]
+    op = calculate({"operations": [seam("504", 1, "m", density={"value": 4, "unit": "st/cm"}, thickness=T1MM)]},
+                   s)["operations"][0]
+    assert not any(v["name"] == "seam width" for v in op["values"])
     assert not any("thickness part follows" in f for f in op["flags"])
 
 
@@ -363,6 +369,12 @@ def test_borrowed_thickness_part_is_flagged_only_off_calibration() -> None:
                                               thickness={"value": t, "unit": "mm"})]}, settings())["operations"][0]["flags"]
     assert not any("thickness part follows" in f for f in flags(1))
     assert any("class 512: the thickness part follows class 514's published study" in f for f in flags(2))
+    # The default, 0.0394 in (1.00076 mm), is the calibration thickness as the page shows it: no flag, as KA-U.
+    def flags_in(t: float) -> list[str]:
+        return calculate({"operations": [seam("512", 1, "m", density={"value": 4, "unit": "st/cm"},
+                                              thickness={"value": t, "unit": "in"})]}, settings())["operations"][0]["flags"]
+    assert not any("thickness part follows" in f for f in flags_in(0.0394))
+    assert any("thickness part follows" in f for f in flags_in(0.04))
 
 
 def test_lockstitch_keeps_all_of_b_on_thickness() -> None:
